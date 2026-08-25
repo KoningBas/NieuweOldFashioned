@@ -71,7 +71,7 @@ export function Step3DateLocation({
           />
 
           {selectedDateInvalid && (
-            <p id="event-date-error" role="alert" className="mt-2 md:mt-3 text-sm text-red-300/90">
+            <p id="event-date-error" role="alert" className="mt-2 md:mt-3 text-sm text-danger">
               Deze datum is niet beschikbaar. Kies een andere datum.
             </p>
           )}
@@ -82,11 +82,11 @@ export function Step3DateLocation({
           <div className="grid grid-cols-2 gap-3 md:gap-4">
             <label className="block">
               <span className={labelClass}>Plaats</span>
-              <input type="text" value={eventCity} onChange={(e) => onCityChange(e.target.value)} className={fieldClass} />
+              <input type="text" value={eventCity} autoComplete="address-level2" onChange={(e) => onCityChange(e.target.value)} className={fieldClass} />
             </label>
             <label className="block">
               <span className={labelClass}>Postcode</span>
-              <input type="text" value={eventPostcode} onChange={(e) => onPostcodeChange(e.target.value)} className={fieldClass} />
+              <input type="text" value={eventPostcode} autoComplete="postal-code" onChange={(e) => onPostcodeChange(e.target.value)} className={fieldClass} />
             </label>
           </div>
 
@@ -110,7 +110,7 @@ export function Step3DateLocation({
         <button type="button" onClick={onBack} className="rounded-full px-6 py-2.5 text-base border border-white/20 text-white hover:border-gold-light active:opacity-90 transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2">
           Terug
         </button>
-        <button type="button" disabled={!canProceed} onClick={onNext} className="btn-primary rounded-full px-6 py-2.5 text-base font-body font-semibold disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2">
+        <button type="button" disabled={!canProceed} onClick={onNext} className="btn-primary rounded-full px-6 py-2.5 text-base font-body font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2">
           Verder
         </button>
       </div>

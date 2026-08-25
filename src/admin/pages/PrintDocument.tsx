@@ -142,7 +142,7 @@ export function PrintDocument({ kind }: { kind: 'quote' | 'invoice' }) {
           </thead>
           <tbody>
             {doc.lines.map((l) => (
-              <tr key={l.id} className="border-b border-white/10">
+              <tr key={l.id} className="border-b border-line-strong">
                 <td className="py-2.5 pr-3">{l.description}</td>
                 <td className="py-2.5 pr-3 text-right">{l.quantity}</td>
                 <td className="py-2.5 pr-3 text-muted">{l.unit}</td>
@@ -167,7 +167,7 @@ export function PrintDocument({ kind }: { kind: 'quote' | 'invoice' }) {
         </div>
 
         {/* Footer terms */}
-        <footer className="mt-10 border-t border-white/15 pt-5 text-sm leading-relaxed text-muted">
+        <footer className="mt-10 border-t border-line-strong pt-5 text-sm leading-relaxed text-muted">
           {kind === 'quote' ? (
             <p>
               Deze offerte is geldig tot {fmtDate(doc.deadline)}. Alle bedragen zijn inclusief btw.

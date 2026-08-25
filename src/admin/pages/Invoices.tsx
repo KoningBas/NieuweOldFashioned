@@ -3,7 +3,9 @@ import { Link } from 'react-router-dom';
 import { supabase } from '../../shared/lib/supabase';
 import { AdminLayout } from '../layout/AdminLayout';
 import { SkeletonRows } from '../components/Skeleton';
-import { IconCheck, IconPrinter } from '../components/icons';
+import { IconCheck, IconPrinter, IconReceipt } from '../components/icons';
+import { EmptyState } from '../components/EmptyState';
+import { SEGMENT_GROUP, segmentClass, segmentCountClass } from '../components/segmented';
 import { invalidateNavCounts } from '../layout/navCounts';
 import { logActivity } from '../lib/activity';
 import { formatDateNL, formatEuro, toDateOnly } from '../../shared/lib/format';
@@ -65,19 +67,17 @@ export function Invoices() {
 
   return (
     <AdminLayout title="Facturen">
-      <div className="mb-6 inline-flex gap-1 rounded-xl border border-white/10 bg-surface-elevated p-1" role="tablist" aria-label="Filter facturen">
+      <div className={`mb-6 ${SEGMENT_GROUP}`} role="tablist" aria-label="Filter facturen">
         {(['open', 'betaald', 'alle'] as Filter[]).map((f) => (
           <button
             key={f}
             role="tab"
             aria-selected={filter === f}
             onClick={() => setFilter(f)}
-            className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm capitalize transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2 ${
-              filter === f ? 'bg-gold font-medium text-surface' : 'text-muted hover:text-white'
-            }`}
+            className={`capitalize ${segmentClass(filter === f)}`}
           >
             {f}
-            <span className={`rounded-full px-1.5 text-xs ${filter === f ? 'bg-surface/20 text-surface' : 'bg-white/10 text-muted'}`}>{counts[f]}</span>
+            <span className={segmentCountClass(filter === f)}>{counts[f]}</span>
           </button>
         ))}
       </div>
@@ -89,14 +89,14 @@ export function Invoices() {
           Facturen niet beschikbaar. Voer migratie <code className="font-mono">0004_quotes_invoices.sql</code> uit in de Supabase SQL-editor.
         </p>
       ) : visible.length === 0 ? (
-        <div className="rounded-xl border border-white/5 bg-surface-elevated p-10 text-center text-muted">
+        <EmptyState icon={IconReceipt}>
           {invoices.length === 0
             ? 'Nog geen facturen. Maak er een via het Factuur-tabblad van een uitgevoerde klus.'
             : 'Geen facturen binnen dit filter.'}
-        </div>
+        </EmptyState>
       ) : (
-        <div className="overflow-hidden rounded-xl border border-white/5 bg-surface-elevated">
-          <div className="hidden gap-4 border-b border-white/5 px-5 py-3 text-xs font-medium uppercase tracking-wider text-muted md:grid md:grid-cols-[7rem_minmax(0,1.5fr)_1fr_1fr_0.9fr_1fr_auto]">
+        <div className="overflow-hidden rounded-xl border border-line bg-surface-elevated shadow-panel">
+          <div className="hidden gap-4 border-b border-line px-5 py-3 text-[0.6875rem] font-semibold uppercase tracking-[0.1em] text-muted md:grid md:grid-cols-[7rem_minmax(0,1.5fr)_1fr_1fr_0.9fr_1fr_auto]">
             <span>Nummer</span><span>Klant</span><span>Datum</span><span>Vervalt</span>
             <span className="text-right">Bedrag</span><span>Status</span><span className="w-24" aria-hidden="true" />
           </div>
@@ -104,7 +104,7 @@ export function Invoices() {
             {visible.map((inv) => {
               const overdue = !inv.paid_on && inv.due_on < today;
               return (
-                <li key={inv.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 border-b border-white/5 px-5 py-4 last:border-b-0 md:grid-cols-[7rem_minmax(0,1.5fr)_1fr_1fr_0.9fr_1fr_auto]">
+                <li key={inv.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 border-b border-line px-5 py-4 last:border-b-0 md:grid-cols-[7rem_minmax(0,1.5fr)_1fr_1fr_0.9fr_1fr_auto]">
                   <span className="font-medium text-white md:order-none">
                     <Link
                       to={`/aanvragen/${inv.request_id}?tab=factuur`}
@@ -133,7 +133,7 @@ export function Invoices() {
                       target="_blank"
                       rel="noopener"
                       aria-label={`Print factuur ${inv.invoice_number}`}
-                      className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-white/10 text-muted transition-colors duration-150 hover:border-white/25 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2"
+                      className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-line-strong text-muted transition-colors duration-150 hover:border-white/25 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2"
                     >
                       <IconPrinter size={15} />
                     </a>

@@ -26,14 +26,14 @@ import {
 } from '../lib/reservering';
 
 const veldClass =
-  'w-full rounded-lg bg-surface border border-white px-3 py-2 text-sm md:px-3.5 md:py-2.5 md:text-base text-white placeholder:text-white/70 transition-colors duration-200 hover:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white focus-visible:-outline-offset-1 motion-reduce:transition-none';
+  'w-full rounded-lg bg-surface border border-white/15 px-3 py-2 text-sm md:px-3.5 md:py-2.5 md:text-base text-white placeholder:text-muted transition-colors duration-200 hover:border-white/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:-outline-offset-1 motion-reduce:transition-none';
 const labelClass = 'block text-sm md:text-base text-white mb-1.5';
-const foutClass = 'mt-1 text-xs md:text-sm text-red-300';
-const hintClass = 'mt-1 block text-xs md:text-sm text-white';
+const foutClass = 'mt-1 text-xs md:text-sm text-danger';
+const hintClass = 'mt-1 block text-xs md:text-sm text-prose';
 const knopClass =
-  'rounded-full px-5 py-2.5 text-sm md:text-base border border-white text-white transition-colors duration-200 hover:bg-white/10 active:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-2 motion-reduce:transition-none';
+  'rounded-full px-5 py-2.5 text-sm md:text-base border border-white/20 text-white transition-colors duration-200 hover:border-gold-light active:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2 motion-reduce:transition-none';
 const primairKnopClass =
-  'btn-primary rounded-full px-6 py-2.5 text-sm md:text-base font-body font-semibold disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-2';
+  'btn-primary rounded-full px-6 py-2.5 text-sm md:text-base font-body font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2';
 
 export function ReserveringSection() {
   const [stap, setStap] = useState<Stap>(1);
@@ -146,17 +146,17 @@ export function ReserveringSection() {
     <section id="reserveren" className="py-10 md:py-20 px-6 md:px-10 scroll-mt-24">
       <div className="max-w-3xl mx-auto">
         <div className="max-w-xl mx-auto flex flex-col items-center text-center mb-6 md:mb-9">
-          <p className="uppercase tracking-[0.3em] text-white text-sm mb-2">Reserveren</p>
-          <h2 className="font-heading text-2xl md:text-4xl tracking-[-0.02em] mb-2 md:mb-3 text-balance">
+          <p className="eyebrow mb-3 md:mb-4">Reserveren</p>
+          <h2 className="font-heading text-3xl md:text-5xl tracking-[-0.02em] mb-4 md:mb-6 text-balance">
             Reserveer een workshop
           </h2>
-          <p className="text-white text-sm md:text-base leading-[1.6] text-pretty">
+          <p className="text-prose text-base md:text-xl leading-[1.6] md:leading-[1.7] text-pretty">
             Twee stapjes, dan staat je aanvraag klaar in een mailtje. Je hoeft alleen nog op verzenden
             te drukken.
           </p>
         </div>
 
-        <div className="rounded-2xl bg-surface border border-white p-4 md:p-7">
+        <div className="rounded-2xl bg-surface border border-white/10 p-4 md:p-7 shadow-[0_25px_60px_-20px_rgba(0,0,0,0.6)]">
           {verstuurd ? (
             <Bevestiging naam={form.naam.trim()} gekopieerd={gekopieerd} onKopieer={kopieer} onOpnieuw={opnieuw} />
           ) : (
@@ -199,7 +199,6 @@ export function ReserveringSection() {
                             }}
                             ctx={actieveCtx}
                             compact
-                            wit
                           />
                         </div>
 
@@ -379,7 +378,7 @@ export function ReserveringSection() {
                         onClick={verstuur}
                         className={primairKnopClass}
                       >
-                        {bezig ? 'Bezig...' : 'Verstuur aanvraag'}
+                        {bezig ? 'Bezig…' : 'Verstuur aanvraag'}
                       </button>
                     }
                   />
@@ -389,11 +388,11 @@ export function ReserveringSection() {
           )}
         </div>
 
-        <p className="mt-4 md:mt-5 text-center text-sm md:text-base text-white/80 leading-[1.6]">
+        <p className="mt-4 md:mt-5 text-center text-base text-prose leading-[1.6]">
           Op locatie, vanaf 15 personen?{' '}
           <a
             href="/locatie/#offerte"
-            className="rounded text-white underline underline-offset-4 decoration-white/60 transition-colors duration-200 hover:decoration-white active:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-2 motion-reduce:transition-none"
+            className="rounded text-gold-light underline underline-offset-4 decoration-gold/40 transition-colors duration-200 hover:text-white hover:decoration-white/60 active:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2 motion-reduce:transition-none"
           >
             Vraag een offerte aan &rarr;
           </a>
@@ -419,7 +418,7 @@ function StapVoet({
         {rechts}
       </div>
       {hint && (
-        <p aria-live="polite" className="text-xs md:text-sm text-white leading-[1.6]">
+        <p aria-live="polite" className="text-xs md:text-sm text-prose leading-[1.6]">
           {hint}
         </p>
       )}
@@ -439,7 +438,7 @@ function Samenvatting({ form }: { form: ReserveringForm }) {
   ].filter((d): d is string => Boolean(d));
 
   return (
-    <p className="mt-4 rounded-lg border border-white bg-surface px-3.5 py-2.5 text-xs md:text-sm text-white leading-[1.6]">
+    <p className="mt-4 rounded-lg border border-white/10 bg-surface px-3.5 py-2.5 text-xs md:text-sm text-prose leading-[1.6]">
       {delen.join(' · ')}
     </p>
   );
@@ -458,14 +457,16 @@ function KeuzeKaart({ gekozen, titel, onder, onClick }: KeuzeKaartProps) {
       type="button"
       onClick={onClick}
       aria-pressed={gekozen}
-      className={`rounded-lg border bg-surface px-3 py-2.5 text-left transition-colors duration-200 motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-2 ${
-        gekozen ? 'border-gold' : 'border-white hover:bg-white/5'
+      className={`rounded-lg border bg-surface px-3 py-2.5 text-left transition-colors duration-200 motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2 ${
+        gekozen
+          ? 'border-gold shadow-[0_0_0_1px_rgba(200,146,42,0.4)]'
+          : 'border-white/10 hover:border-white/25'
       }`}
     >
       <span className={`block font-heading text-sm md:text-lg leading-tight ${gekozen ? 'text-gold-light' : 'text-white'}`}>
         {titel}
       </span>
-      <span className={`block text-xs md:text-sm mt-0.5 ${gekozen ? 'text-gold-light/80' : 'text-white'}`}>{onder}</span>
+      <span className={`block text-xs md:text-sm mt-0.5 ${gekozen ? 'text-gold-light/80' : 'text-prose'}`}>{onder}</span>
     </button>
   );
 }
@@ -480,16 +481,16 @@ interface BevestigingProps {
 function Bevestiging({ naam, gekopieerd, onKopieer, onOpnieuw }: BevestigingProps) {
   return (
     <div className="text-center py-4 md:py-6" role="status">
-      <h3 className="font-heading text-xl md:text-3xl text-white mb-2.5">Je mailprogramma is geopend</h3>
-      <p className="text-white text-sm md:text-base leading-[1.6] max-w-md mx-auto">
+      <h3 className="font-heading text-xl md:text-3xl text-gold-light mb-2.5">Je mailprogramma is geopend</h3>
+      <p className="text-prose text-sm md:text-base leading-[1.6] max-w-md mx-auto">
         {naam === '' ? 'De aanvraag staat klaar' : `Bedankt ${naam}, je aanvraag staat klaar`} in een mailtje.
         Druk daar nog op <span className="font-semibold">verzenden</span> — dan is hij bij ons.
       </p>
-      <p className="text-white text-xs md:text-sm leading-[1.6] max-w-md mx-auto mt-3">
+      <p className="text-prose text-xs md:text-sm leading-[1.6] max-w-md mx-auto mt-3">
         Ging je mailprogramma niet open? Kopieer de aanvraag en mail hem naar{' '}
         <a
           href={`mailto:${RESERVERING_EMAIL}`}
-          className="rounded text-white underline underline-offset-4 decoration-white/60 transition-colors duration-200 hover:decoration-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-2 motion-reduce:transition-none"
+          className="rounded text-gold-light underline underline-offset-4 decoration-gold/40 transition-colors duration-200 hover:text-white hover:decoration-white/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2 motion-reduce:transition-none"
         >
           {RESERVERING_EMAIL}
         </a>
@@ -503,7 +504,7 @@ function Bevestiging({ naam, gekopieerd, onKopieer, onOpnieuw }: BevestigingProp
         <button
           type="button"
           onClick={onOpnieuw}
-          className="rounded-full px-5 py-2.5 text-sm md:text-base text-white transition-colors duration-200 hover:bg-white/10 active:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-2 motion-reduce:transition-none"
+          className="rounded-full px-5 py-2.5 text-sm md:text-base text-prose transition-colors duration-200 hover:text-white active:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2 motion-reduce:transition-none"
         >
           Nieuwe aanvraag
         </button>

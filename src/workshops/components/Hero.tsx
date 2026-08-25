@@ -12,7 +12,7 @@ export function Hero() {
         {/* Background image */}
         {!imageFailed && (
           <img
-            src="/OldImages/AbgarLocatie.jpg"
+            src="/OldImages/Oldmuur.png"
             alt=""
             aria-hidden="true"
             className="absolute inset-0 h-full w-full object-cover"
@@ -39,7 +39,7 @@ export function Hero() {
       {/* Text overlay */}
       <div className="pointer-events-none absolute inset-0 flex max-w-4xl mx-auto flex-col gap-4 px-6 sm:px-8 items-center text-center justify-end lg:justify-center pt-32 lg:pt-0 pb-16 lg:pb-0 z-30">
         <p
-          className="font-body text-base sm:text-lg text-gold-light uppercase tracking-[0.28em]"
+          className="eyebrow"
           style={{ textShadow: '0 1px 12px rgba(0,0,0,0.95), 0 4px 24px rgba(0,0,0,0.7)' }}
         >
           Vanaf 4 personen

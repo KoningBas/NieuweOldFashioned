@@ -131,8 +131,8 @@ export function QuoteWizard() {
   return (
     <section id="offerte" className="py-8 md:py-28 px-5 md:px-10">
       <div className="max-w-4xl mx-auto">
-        <p className="hidden md:block uppercase tracking-[0.3em] text-gold-light text-base mb-3 md:mb-4">Offerte aanvragen</p>
-        <h2 className="font-heading text-xl md:text-5xl tracking-[-0.02em] whitespace-nowrap md:whitespace-normal mb-4 md:mb-12">Vraag direct een offerte aan</h2>
+        <p className="eyebrow mb-3 md:mb-4">Offerte aanvragen</p>
+        <h2 className="font-heading text-3xl md:text-5xl tracking-[-0.02em] text-balance mb-6 md:mb-12">Vraag direct een offerte aan</h2>
 
         <StepIndicator current={state.step} />
 

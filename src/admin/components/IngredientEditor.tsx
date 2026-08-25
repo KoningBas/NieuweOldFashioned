@@ -1,6 +1,6 @@
 // Recipe rows behind a cocktail. The packing generator multiplies `amount` by
-// the planned number of cocktails, then divides by `pack_size` to land on
-// bottles or crates instead of millilitres.
+// the planned number of cocktails and keeps the unit you typed here, so a
+// recipe in millilitres stays millilitres all the way to the crate.
 //
 // Rows write themselves back shortly after you stop typing, one row per write.
 // Deleting is immediate — the undo toast puts the row back by its own id rather
@@ -36,7 +36,7 @@ export function IngredientEditor({ cocktailId }: { cocktailId: string }) {
       if (!row) return null;
       const { error: err } = await supabase.from('cocktail_ingredients').update({
         name: row.name, amount: row.amount, unit: row.unit, category: row.category,
-        perishability: row.perishability, pack_size: row.pack_size, pack_unit: row.pack_unit,
+        perishability: row.perishability,
       }).eq('id', row.id);
       return err ? `Opslaan mislukt: ${err.message}` : null;
     },
@@ -96,30 +96,28 @@ export function IngredientEditor({ cocktailId }: { cocktailId: string }) {
   return (
     <div className="flex flex-col gap-3">
       <p className="max-w-prose text-sm text-muted">
-        Hoeveelheid per cocktail. Vul de inkoopverpakking in als je groter inkoopt dan je schenkt:
-        30 ml uit een fles van 700 ml wordt dan automatisch omgerekend naar hele flessen.
+        Hoeveelheid per cocktail. Inkooplijst en paklijst rekenen hiermee door in dezelfde eenheid:
+        45 ml maal 200 cocktails wordt 9000 ml.
       </p>
 
       {rows.length === 0 ? (
         <p className="text-sm text-muted">Nog geen ingrediënten. Zonder recept telt deze cocktail niet mee in de paklijst.</p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-white/5">
-          <table className="w-full min-w-[52rem] border-collapse text-left">
+        <div className="overflow-x-auto rounded-lg border border-line">
+          <table className="w-full min-w-[40rem] border-collapse text-left">
             <thead>
-              <tr className="border-b border-white/10 text-xs uppercase tracking-wider text-muted">
+              <tr className="border-b border-line-strong text-xs uppercase tracking-wider text-muted">
                 <th className="px-3 py-2.5 font-medium">Ingrediënt</th>
                 <th className="w-24 px-2 py-2.5 text-right font-medium">Per stuk</th>
                 <th className="w-20 px-2 py-2.5 font-medium">Eenheid</th>
                 <th className="w-48 px-2 py-2.5 font-medium">Categorie</th>
                 <th className="w-40 px-2 py-2.5 font-medium">Houdbaarheid</th>
-                <th className="w-24 px-2 py-2.5 text-right font-medium">Verpakking</th>
-                <th className="w-24 px-2 py-2.5 font-medium">Inkoop</th>
                 <th className="w-12 px-2 py-2.5"><span className="sr-only">Verwijderen</span></th>
               </tr>
             </thead>
             <tbody>
               {rows.map((row) => (
-                <tr key={row.id} className="border-b border-white/5 last:border-b-0">
+                <tr key={row.id} className="border-b border-line last:border-b-0">
                   <td className="px-2 py-1">
                     <input aria-label="Naam" value={row.name} onChange={(e) => patch(row.id, { name: e.target.value })} className={CELL_INPUT_CLS} placeholder="Bourbon" />
                   </td>
@@ -140,12 +138,6 @@ export function IngredientEditor({ cocktailId }: { cocktailId: string }) {
                     <select aria-label="Houdbaarheid" value={row.perishability} onChange={(e) => patch(row.id, { perishability: e.target.value as Perishability })} className={CELL_INPUT_CLS}>
                       {PERISHABILITY_ORDER.map((p) => <option key={p} value={p}>{PERISHABILITY_LABELS[p]}</option>)}
                     </select>
-                  </td>
-                  <td className="px-2 py-1">
-                    <input aria-label="Verpakkingsinhoud" type="number" step="0.01" inputMode="decimal" value={row.pack_size ?? ''} placeholder="–" onChange={(e) => patch(row.id, { pack_size: e.target.value === '' ? null : Number(e.target.value) })} className={`${CELL_INPUT_CLS} text-right`} />
-                  </td>
-                  <td className="px-2 py-1">
-                    <input aria-label="Inkoopeenheid" value={row.pack_unit ?? ''} placeholder="–" onChange={(e) => patch(row.id, { pack_unit: e.target.value || null })} className={CELL_INPUT_CLS} />
                   </td>
                   <td className="px-2 py-1 text-center">
                     <button
@@ -170,7 +162,7 @@ export function IngredientEditor({ cocktailId }: { cocktailId: string }) {
         <button
           type="button"
           onClick={addRow}
-          className="inline-flex h-11 items-center gap-2 rounded-lg border border-white/15 px-4 text-[0.9375rem] text-white/85 transition-colors duration-200 hover:border-white/30 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2"
+          className="inline-flex h-11 items-center gap-2 rounded-lg border border-line-strong px-4 text-[0.9375rem] text-white/85 transition-colors duration-200 hover:border-white/30 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2"
         >
           <IconPlus size={16} aria-hidden="true" />
           Ingrediënt toevoegen

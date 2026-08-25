@@ -18,7 +18,9 @@ export function AdminLayout({ title, children, actions, back }: Props) {
       <Sidebar />
       <MobileNav />
       <div className="min-h-screen min-w-0 flex-1">
-        <header className="border-b border-white/5 px-5 py-5 md:px-10 md:py-7">
+        {/* Sticky, so on a long agenda or list you keep the page name and its
+            actions within reach instead of scrolling back for them. */}
+        <header className="sticky top-0 z-20 border-b border-line bg-surface/80 px-5 py-4 backdrop-blur-md md:px-10 md:py-5">
           {back && (
             <Link
               to={back.to}
@@ -29,7 +31,7 @@ export function AdminLayout({ title, children, actions, back }: Props) {
             </Link>
           )}
           <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-            <h1 className="font-heading text-2xl md:text-3xl">{title}</h1>
+            <h1 className="font-heading text-2xl leading-tight md:text-[1.75rem]">{title}</h1>
             {actions && <div className="flex flex-wrap items-center gap-3">{actions}</div>}
           </div>
         </header>

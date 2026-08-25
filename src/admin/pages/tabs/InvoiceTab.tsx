@@ -129,7 +129,7 @@ export function InvoiceTab({ request, onLogged, onStatusChanged }: Props) {
 
   if (!invoice) {
     return (
-      <div className="rounded-xl border border-white/5 bg-surface-elevated p-8 text-center">
+      <div className="rounded-xl border border-line bg-surface-elevated shadow-panel p-8 text-center">
         <p className="mb-1 text-white/85">Nog geen factuur voor deze klus.</p>
         <p className="mb-5 text-sm text-muted">De factuur kopieert de offerteregels van dit moment en staat daarna vast.</p>
         <button
@@ -149,7 +149,7 @@ export function InvoiceTab({ request, onLogged, onStatusChanged }: Props) {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <span className="font-heading text-xl text-white">{invoice.invoice_number}</span>
+        <span className="text-lg font-semibold tracking-[-0.01em] text-white">{invoice.invoice_number}</span>
         <span className={`rounded-full border px-2.5 py-1 text-xs font-medium uppercase tracking-wide ${
           invoice.paid_on ? 'border-ok/40 bg-ok/20 text-ok'
           : overdue ? 'border-danger/30 bg-danger/10 text-danger'
@@ -164,7 +164,7 @@ export function InvoiceTab({ request, onLogged, onStatusChanged }: Props) {
             href={`/admin/print/factuur/${invoice.id}`}
             target="_blank"
             rel="noopener"
-            className="inline-flex h-11 items-center gap-2 rounded-lg border border-white/15 px-4 text-[0.9375rem] text-white/85 transition-colors duration-200 hover:border-white/30 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2"
+            className="inline-flex h-11 items-center gap-2 rounded-lg border border-line-strong px-4 text-[0.9375rem] text-white/85 transition-colors duration-200 hover:border-white/30 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2"
           >
             <IconPrinter size={16} /> Voorbeeld
           </a>
@@ -180,10 +180,10 @@ export function InvoiceTab({ request, onLogged, onStatusChanged }: Props) {
         </div>
       </div>
 
-      <div className="overflow-x-auto rounded-xl border border-white/5 bg-surface-elevated">
+      <div className="overflow-x-auto rounded-xl border border-line bg-surface-elevated shadow-panel">
         <table className="w-full min-w-[34rem] border-collapse text-left">
           <thead>
-            <tr className="border-b border-white/10 text-xs uppercase tracking-wider text-muted">
+            <tr className="border-b border-line-strong text-xs uppercase tracking-wider text-muted">
               <th className="px-4 py-3 font-medium">Omschrijving</th>
               <th className="w-24 px-2 py-3 text-right font-medium">Aantal</th>
               <th className="w-28 px-2 py-3 font-medium">Eenheid</th>
@@ -193,7 +193,7 @@ export function InvoiceTab({ request, onLogged, onStatusChanged }: Props) {
           </thead>
           <tbody>
             {lines.map((l) => (
-              <tr key={l.id} className="border-b border-white/5 last:border-b-0">
+              <tr key={l.id} className="border-b border-line last:border-b-0">
                 <td className="px-4 py-3 text-[0.9375rem] text-white">{l.description}</td>
                 <td className="px-2 py-3 text-right text-[0.9375rem] text-white/85">{l.quantity}</td>
                 <td className="px-2 py-3 text-[0.9375rem] text-muted">{l.unit}</td>
@@ -205,15 +205,15 @@ export function InvoiceTab({ request, onLogged, onStatusChanged }: Props) {
         </table>
       </div>
 
-      <div className="ml-auto w-full max-w-xs rounded-xl border border-white/5 bg-surface-elevated p-5">
+      <div className="ml-auto w-full max-w-xs rounded-xl border border-line bg-surface-elevated shadow-panel p-5">
         <dl className="flex flex-col gap-2 text-[0.9375rem]">
           <div className="flex justify-between text-muted"><dt>Subtotaal excl. btw</dt><dd>{formatEuro(totals.totalEx)}</dd></div>
           {totals.groups.map((g) => (
             <div key={g.rate} className="flex justify-between text-muted"><dt>Btw {g.rate}%</dt><dd>{formatEuro(g.vat)}</dd></div>
           ))}
-          <div className="mt-1 flex justify-between border-t border-white/10 pt-3 text-lg font-medium text-white">
+          <div className="mt-1 flex justify-between border-t border-line-strong pt-3 text-lg font-medium text-white">
             <dt>Totaal incl. btw</dt>
-            <dd className="font-heading text-gold-light">{formatEuro(totals.totalIncl)}</dd>
+            <dd className="font-semibold text-gold-light">{formatEuro(totals.totalIncl)}</dd>
           </div>
         </dl>
       </div>

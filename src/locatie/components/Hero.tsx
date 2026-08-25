@@ -39,7 +39,7 @@ export function Hero() {
       {/* Text overlay */}
       <div className="pointer-events-none absolute inset-0 flex max-w-4xl mx-auto flex-col gap-4 px-6 sm:px-8 items-center text-center justify-end lg:justify-center pt-32 lg:pt-0 pb-16 lg:pb-0 z-30">
         <p
-          className="font-body text-base sm:text-lg text-gold-light uppercase tracking-[0.28em]"
+          className="eyebrow"
           style={{ textShadow: '0 1px 12px rgba(0,0,0,0.95), 0 4px 24px rgba(0,0,0,0.7)' }}
         >
           Op jouw locatie
@@ -60,7 +60,7 @@ export function Hero() {
             textShadow: '0 1px 8px rgba(0,0,0,0.95), 0 4px 24px rgba(0,0,0,0.75), 0 12px 48px rgba(0,0,0,0.5)',
           }}
         >
-          The Old Fashioned komt naar jouw feest, bruiloft, bedrijfsborrel of thuisfeest &mdash; met bartenders, materialen en een cocktailmenu op maat.
+          Bruiloft, bedrijfsborrel of gewoon thuis: wij bouwen de bar op waar jij hem wilt hebben. Het cocktailmenu kiezen we samen.
         </p>
         <div className="flex flex-wrap gap-3 pt-4 justify-center pointer-events-auto">
           <a
@@ -73,7 +73,7 @@ export function Hero() {
             href="#cocktailkaart"
             className="btn-ghost rounded-md px-8 py-4 text-base sm:text-lg font-body no-underline w-full sm:w-auto text-center"
           >
-            Bekijk de cocktailkaart
+            Onze cocktails
           </a>
         </div>
       </div>

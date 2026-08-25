@@ -37,7 +37,7 @@ export function Disclosure({ summary, actions, children }: Props) {
         {actions}
       </div>
       {open && (
-        <div id={panelId} className="border-t border-white/5 bg-surface/40 px-5 py-5">
+        <div id={panelId} className="border-t border-line bg-surface/40 px-5 py-5">
           {children}
         </div>
       )}

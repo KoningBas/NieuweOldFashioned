@@ -12,14 +12,14 @@ export function Footer() {
           <div className="flex items-center gap-4">
             <a
               href="https://www.instagram.com/theoldfashioned.rijssen/"
-              className="text-white transition-colors hover:text-gold focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold focus-visible:outline-offset-2 rounded"
+              className="-m-2.5 grid h-11 w-11 place-items-center rounded text-white transition-colors hover:text-gold-light focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:-outline-offset-2"
               aria-label="Instagram"
             >
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5" /><path d="M16 11.37A4 4 0 1112.63 8 4 4 0 0116 11.37z" /><line x1="17.5" y1="6.5" x2="17.51" y2="6.5" /></svg>
             </a>
             <a
               href="https://www.facebook.com/theoldfashioned.rijssen/"
-              className="text-white transition-colors hover:text-gold focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold focus-visible:outline-offset-2 rounded"
+              className="-m-2.5 grid h-11 w-11 place-items-center rounded text-white transition-colors hover:text-gold-light focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:-outline-offset-2"
               aria-label="Facebook"
             >
               <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M18 2h-3a5 5 0 00-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 011-1h3z" /></svg>
@@ -31,11 +31,11 @@ export function Footer() {
         <div className="flex flex-col gap-4">
           <h3 className="font-heading text-lg text-white">Navigatie</h3>
           <ul className="list-none p-0 m-0 flex flex-col gap-2">
-            <li><a href="/" className="font-body text-base no-underline text-muted transition-colors hover:text-white">Home</a></li>
-            <li><a href="/locatie/" className="font-body text-base no-underline text-muted transition-colors hover:text-white">Cocktails op Locatie</a></li>
-            <li><a href="#onze-aanpak" className="font-body text-base no-underline text-muted transition-colors hover:text-white">Zo werken wij</a></li>
-            <li><a href="#cocktailkaart" className="font-body text-base no-underline text-muted transition-colors hover:text-white">De cocktailkaart</a></li>
-            <li><a href="#offerte" className="font-body text-base no-underline text-muted transition-colors hover:text-white">Offerte aanvragen</a></li>
+            <li><a href="/" className="rounded font-body text-base no-underline text-muted transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2">Home</a></li>
+            <li><a href="/locatie/" className="rounded font-body text-base no-underline text-muted transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2">Cocktails op Locatie</a></li>
+            <li><a href="#onze-aanpak" className="rounded font-body text-base no-underline text-muted transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2">Zo werken wij</a></li>
+            <li><a href="#cocktailkaart" className="rounded font-body text-base no-underline text-muted transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2">De cocktailkaart</a></li>
+            <li><a href="#offerte" className="rounded font-body text-base no-underline text-muted transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2">Offerte aanvragen</a></li>
           </ul>
         </div>
 
@@ -44,7 +44,7 @@ export function Footer() {
           <h3 className="font-heading text-lg text-white">Contact</h3>
           <a
             href="mailto:Theqingzakelijk@gmail.com"
-            className="font-body text-base no-underline text-gold transition-colors hover:text-gold-light"
+            className="rounded font-body text-base no-underline text-gold transition-colors hover:text-gold-light focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2"
           >
             Theqingzakelijk@gmail.com
           </a>

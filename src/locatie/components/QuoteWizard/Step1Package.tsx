@@ -14,6 +14,18 @@ export function Step1Package({ packages, selectedPackageId, eventType, onSelectP
     <div>
       <h3 className="font-heading text-base md:text-3xl mb-3 md:mb-6">Kies je pakket</h3>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-5 mb-5 md:mb-12">
+        {packages.length === 0 && (
+          <p className="text-prose text-base leading-[1.6] md:col-span-2">
+            De pakketten laden. Zie je dit langer dan een paar tellen, mail dan{' '}
+            <a
+              href="mailto:Theqingzakelijk@gmail.com"
+              className="rounded text-gold-light underline underline-offset-4 decoration-gold/40 transition-colors duration-200 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2"
+            >
+              Theqingzakelijk@gmail.com
+            </a>
+            .
+          </p>
+        )}
         {packages.map((pkg) => {
           const selected = pkg.id === selectedPackageId;
           return (
@@ -40,8 +52,8 @@ export function Step1Package({ packages, selectedPackageId, eventType, onSelectP
         })}
       </div>
 
-      <h3 className="font-heading text-base md:text-3xl mb-2 md:mb-6">Type evenement</h3>
       <label className="block mb-5 md:mb-12">
+        <span className="block font-heading text-base md:text-3xl mb-2 md:mb-6">Type evenement</span>
         <input
           type="text"
           value={eventType}
@@ -55,7 +67,7 @@ export function Step1Package({ packages, selectedPackageId, eventType, onSelectP
         type="button"
         disabled={!selectedPackageId || !eventType.trim()}
         onClick={onNext}
-        className="btn-primary w-full md:w-auto rounded-full px-6 py-3 md:py-2.5 text-base font-body font-semibold disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2"
+        className="btn-primary w-full md:w-auto rounded-full px-6 py-3 md:py-2.5 text-base font-body font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2"
       >
         Verder
       </button>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { KaartDialog } from '../../shared/components/KaartDialog';
 
 const SFEER_PHOTOS: { src: string; alt: string; className?: string }[] = [
   { src: '/OldImages/CocktailPour.jpg', alt: 'Bartender schenkt een cocktail over uit een gouden shaker' },
@@ -86,13 +87,13 @@ export function SfeerSection() {
       className="py-12 md:py-28 px-6 md:px-10 bg-surface-elevated/40 scroll-mt-24"
     >
       <div className="max-w-3xl mx-auto flex flex-col items-center text-center">
-        <p className="uppercase tracking-[0.3em] text-gold-light text-base mb-3 md:mb-4">De cocktailkaart</p>
+        <p className="eyebrow mb-3 md:mb-4">De cocktailkaart</p>
         <h2 className="font-heading text-3xl md:text-5xl tracking-[-0.02em] mb-4 md:mb-6 text-balance">
           Proef de sfeer van onze cocktails
         </h2>
         <p className="text-prose text-base md:text-xl leading-[1.6] md:leading-[1.7] max-w-xl text-pretty">
           Van rijke klassiekers tot eigenzinnige creaties met rook, vuur en verse
-          seizoensingredienten &mdash; onze kaart brengt de sfeer van The Old Fashioned
+          seizoensingrediënten &mdash; onze kaart brengt de sfeer van The Old Fashioned
           naar jouw evenement.
         </p>
       </div>
@@ -122,7 +123,7 @@ export function SfeerSection() {
           {SFEER_PHOTOS.map((p, i) => (
             <span
               key={p.src}
-              className={`h-1.5 rounded-full transition-all duration-300 ${i === active ? 'w-5 bg-gold-light' : 'w-1.5 bg-white/25'}`}
+              className={`h-1.5 rounded-full transition-[width,background-color] duration-300 motion-reduce:transition-none ${i === active ? 'w-5 bg-gold-light' : 'w-1.5 bg-white/25'}`}
             />
           ))}
         </div>
@@ -184,32 +185,26 @@ export function SfeerSection() {
               onClick={() => scrollDeskTo(i)}
               aria-label={`Ga naar fotogroep ${i + 1}`}
               aria-current={i === deskActive}
-              className="group grid place-items-center py-3 px-2 focus-visible:outline-none"
+              className="group grid place-items-center min-h-11 min-w-8 px-2 focus-visible:outline-none"
             >
               <span
-                className={`block h-1.5 rounded-full transition-[width,background-color] duration-300 group-focus-visible:ring-2 group-focus-visible:ring-gold-light group-focus-visible:ring-offset-2 group-focus-visible:ring-offset-background ${i === deskActive ? 'w-5 bg-gold-light' : 'w-1.5 bg-white/25 group-hover:bg-white/45'}`}
+                className={`block h-1.5 rounded-full transition-[width,background-color] duration-300 motion-reduce:transition-none group-focus-visible:ring-2 group-focus-visible:ring-gold-light group-focus-visible:ring-offset-2 group-focus-visible:ring-offset-surface ${i === deskActive ? 'w-5 bg-gold-light' : 'w-1.5 bg-white/25 group-hover:bg-white/45'}`}
               />
             </button>
           ))}
         </div>
       </div>
 
+      {/* The menu itself is a flat image the owner maintains by hand. KaartDialog
+          hides its own button if that file is missing, so this never becomes the
+          dead download button it replaced. */}
       <div className="max-w-3xl mx-auto flex flex-col items-center text-center">
-        <button
-          type="button"
-          disabled
-          aria-disabled="true"
-          title="Binnenkort beschikbaar"
-          className="inline-flex items-center gap-3 rounded-md px-8 py-4 font-body text-base sm:text-lg border-2 border-white/20 text-muted cursor-not-allowed opacity-60 select-none"
-        >
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-            <polyline points="7 10 12 15 17 10" />
-            <line x1="12" y1="15" x2="12" y2="3" />
-          </svg>
-          Download de cocktailkaart
-        </button>
-        <span className="mt-4 text-sm uppercase tracking-[0.22em] text-muted/80">PDF volgt binnenkort</span>
+        <KaartDialog
+          src="/kaarten/cocktailkaart.png"
+          label="Bekijk de cocktailkaart"
+          alt="De cocktailkaart van The Old Fashioned voor cocktails op locatie"
+        />
+        <p className="text-muted text-sm mt-3">Nieuwe kaart binnenkort beschikbaar.</p>
       </div>
     </section>
   );

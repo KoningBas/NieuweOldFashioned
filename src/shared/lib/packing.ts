@@ -38,9 +38,14 @@ export const PERISHABILITY_LABELS: Record<Perishability, string> = {
 
 export const PERISHABILITY_ORDER: Perishability[] = ['houdbaar', 'vers', 'diepvries'];
 
-/** Weight/volume units keep one decimal; countable units round up to whole. */
+/** Categories you actually go out and buy. Glaswerk, barmateriaal and the rest
+ *  come back in the crate, so they never belong on a shopping list. */
+export const SHOPPING_CATEGORIES: PackingCategory[] = ['sterke_drank', 'mixers', 'vers'];
+
+/** Only the large units keep a decimal. Millilitres and grams are already fine
+ *  enough that half of one is noise, so they round up to whole numbers. */
 function roundQuantity(value: number, unit: string): number {
-  const fractional = ['kg', 'l', 'g', 'ml', 'cl'].includes(unit.toLowerCase());
+  const fractional = ['kg', 'l'].includes(unit.toLowerCase());
   return fractional ? Math.ceil(value * 10) / 10 : Math.ceil(value);
 }
 
@@ -70,9 +75,11 @@ interface PlannedCocktail {
 }
 
 /**
- * Sum ingredients across the planned cocktails, then convert to shopping
- * units: 200 x 30 ml with a 700 ml bottle becomes 9 bottles (always rounded
- * up — running out mid-event is the expensive failure).
+ * Sum ingredients across the planned cocktails and keep the recipe's own unit.
+ *
+ * Deliberately no bottle maths. "9 flessen" hides which 9 and how full; the
+ * number you check against a crate, and the number you hand a wholesaler, is
+ * the volume. 200 x 45 ml stays 9000 ml.
  */
 export function aggregateIngredients(
   planned: PlannedCocktail[],
@@ -96,28 +103,15 @@ export function aggregateIngredients(
   }
 
   let sort = startSort;
-  return [...merged.values()].map(({ total, ing }) => {
-    if (ing.pack_size && ing.pack_size > 0) {
-      return {
-        name: ing.name,
-        category: ing.category,
-        perishability: ing.perishability,
-        quantity: Math.ceil(total / ing.pack_size),
-        unit: ing.pack_unit || 'st',
-        origin: 'cocktails' as const,
-        sort_order: sort++,
-      };
-    }
-    return {
-      name: ing.name,
-      category: ing.category,
-      perishability: ing.perishability,
-      quantity: roundQuantity(total, ing.unit),
-      unit: ing.unit,
-      origin: 'cocktails' as const,
-      sort_order: sort++,
-    };
-  });
+  return [...merged.values()].map(({ total, ing }) => ({
+    name: ing.name,
+    category: ing.category,
+    perishability: ing.perishability,
+    quantity: roundQuantity(total, ing.unit),
+    unit: ing.unit,
+    origin: 'cocktails' as const,
+    sort_order: sort++,
+  }));
 }
 
 /**

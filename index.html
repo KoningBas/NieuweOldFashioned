@@ -28,6 +28,7 @@
             'gold-light': '#E8B86D',
             'muted': '#8A7A6A',
             'prose': '#C4B7A6',
+            'danger': '#E8877A',
           },
           fontFamily: {
             heading: ['"Bodoni Moda"', 'Georgia', 'serif'],
@@ -237,7 +238,7 @@
       #mobile-menu .menu-row, #mobile-menu .menu-foot { transform: none; }
     }
 
-    /* Primary button — shiny blue */
+    /* Primary button — shiny gold */
     .btn-primary {
       display: inline-block;
       border: none;
@@ -245,8 +246,8 @@
       background-image: linear-gradient(325deg, #C8922A 0%, #F0C060 55%, #C8922A 90%);
       background-size: 280% auto;
       background-position: left center;
-      color: #fff;
-      font-weight: 500;
+      color: #0D0D0D;
+      font-weight: 600;
       box-shadow: 0px 0px 20px rgba(200,146,42,0.5), 0px 5px 5px -1px rgba(180,120,20,0.25), inset 4px 4px 8px rgba(255,220,130,0.5), inset -4px -4px 8px rgba(160,100,10,0.35);
       transition: background-position 0.7s ease;
       cursor: pointer;
@@ -254,6 +255,18 @@
     .btn-primary:hover { background-position: right top; }
     .btn-primary:active { opacity: 0.9; }
     .btn-primary:focus-visible { outline: 2px solid #E8B86D; outline-offset: 2px; }
+    /* Disabled drops the gold entirely. Dimming the gradient left a glowing
+       ghost button that still read as the thing to press. */
+    .btn-primary:disabled,
+    .btn-primary[aria-disabled='true'] {
+      background-image: none;
+      background-color: transparent;
+      color: #8A7A6A;
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.18);
+      cursor: not-allowed;
+    }
+    .btn-primary:disabled:hover,
+    .btn-primary[aria-disabled='true']:hover { background-color: transparent; }
 
     /* Ghost button */
     .btn-ghost {
@@ -269,35 +282,20 @@
     .btn-ghost:active { opacity: 0.85; }
     .btn-ghost:focus-visible { outline: 2px solid rgba(255,255,255,0.7); outline-offset: 2px; }
 
-    /* Text link arrow */
-    .link-arrow {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      color: #E8B86D;
-      text-decoration: none;
-      font-family: 'Cormorant Garamond', Georgia, serif;
-      font-size: 1.125rem;
-      transition: gap 0.2s ease, opacity 0.2s;
-    }
-    .link-arrow:hover { gap: 10px; opacity: 0.85; }
-
     /* Card image hover */
     .card-img {
       transition: transform 0.5s cubic-bezier(0,0,0,1);
     }
 
-    /* Occasion card hover */
-    .occasion-card { transition: filter 0.3s ease; }
-    .occasion-card:hover { filter: brightness(1.12); }
-
-    /* Fade-in sections */
-    .fade-section {
+    /* Fade-in sections. Visible is the base state: only a page that has
+       already installed the observer (html.js-reveal) hides anything, so a
+       crawler, a headless render or a broken script still sees every section. */
+    .js-reveal .fade-section {
       opacity: 0;
       transform: translateY(20px);
       transition: opacity 0.6s ease, transform 0.6s ease;
     }
-    .fade-section.visible {
+    .js-reveal .fade-section.visible {
       opacity: 1;
       transform: translateY(0);
     }
@@ -331,14 +329,29 @@
     .tile--link:hover .tile-arrow { transform: translateX(5px); }
     .tile--link:active { transform: translateY(-1px); }
     .tile--link:focus-visible { outline: 2px solid #E8B86D; outline-offset: 3px; }
-    .tile-hint { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 0.72rem;
-      letter-spacing: 0.18em; text-transform: uppercase; color: rgba(255,255,255,0.55); }
-
     @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .btn-primary, .btn-ghost { transition: none !important; }
       .tile-img, .tile--link, .tile-arrow, .card-img { transition: none !important; }
       .tile--link:hover, .tile--link:active { transform: none; }
       .tile--link:hover .tile-img { transform: none; }
-      .fade-section { opacity: 1; transform: none; transition: opacity 0.2s ease; }
+      .js-reveal .fade-section { opacity: 1; transform: none; transition: opacity 0.2s ease; }
+    }
+
+    /* Section kicker. Sixteen copies of this used to disagree on size, tracking
+       and gold; they are one class now. The negative right margin cancels the
+       trailing letter-space so centred kickers sit on the true centre. */
+    .eyebrow {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      text-transform: uppercase;
+      color: #E8B86D;
+      font-size: 0.85rem;
+      letter-spacing: 0.26em;
+      line-height: 1.4;
+      margin-right: -0.26em;
+    }
+    @media (min-width: 768px) {
+      .eyebrow { font-size: 0.95rem; letter-spacing: 0.3em; margin-right: -0.3em; }
     }
 
     /* Focus states */
@@ -346,8 +359,6 @@
     .menu-link:focus-visible { outline: 2px solid #C8922A; outline-offset: 2px; border-radius: 4px; }
     .menu-foot:focus-visible { outline: 2px solid #C8922A; outline-offset: 3px; border-radius: 4px; }
     footer a:focus-visible { outline: 2px solid #C8922A; outline-offset: 2px; border-radius: 2px; }
-    .no-scrollbar::-webkit-scrollbar { display: none; }
-    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
   </style>
 </head>
 <body>
@@ -361,20 +372,20 @@
     <!-- LEFT: hamburger (mobile) + wordmark (desktop) -->
     <div class="flex items-center">
       <button id="hamburger" type="button"
-              class="nav-btn md:hidden rounded-md text-white flex flex-col justify-center items-center gap-[5px] w-[38px] h-[38px]"
+              class="nav-btn md:hidden rounded-md text-white flex flex-col justify-center items-center gap-[5px] w-11 h-11"
               aria-label="Menu openen" aria-expanded="false" aria-controls="mobile-menu">
         <span class="hb-bar hb-top"></span>
         <span class="hb-bar hb-mid"></span>
         <span class="hb-bar hb-bot"></span>
       </button>
-      <a href="/" class="wordmark hidden md:flex items-center h-10 no-underline">
+      <a href="/" class="wordmark hidden md:flex items-center h-11 no-underline">
         <span class="font-heading text-xl text-white">The Old Fashioned</span>
       </a>
     </div>
 
     <!-- CENTER: wordmark (mobile) + links (desktop) -->
     <nav aria-label="Hoofdnavigatie" class="flex items-center justify-center">
-      <a href="/" class="wordmark wordmark-mobile flex md:hidden items-center h-9 no-underline">
+      <a href="/" class="wordmark wordmark-mobile flex md:hidden items-center h-11 no-underline">
         <span class="font-heading text-[0.95rem] sm:text-lg text-white whitespace-nowrap">The Old Fashioned</span>
       </a>
       <ul class="hidden md:flex items-center gap-1 list-none p-0 m-0">
@@ -417,7 +428,8 @@
       <!-- Background image -->
       <img
         src="OldImages/Oldmuur.png"
-        alt="The Old Fashioned Bar sfeer"
+        alt=""
+        aria-hidden="true"
         class="card-img absolute inset-0 h-full w-full object-cover"
       >
       <!-- Dark overlay gradient -->
@@ -429,12 +441,12 @@
     </div>
     <!-- Text overlay -->
     <div class="pointer-events-none absolute inset-0 flex max-w-4xl mx-auto flex-col gap-4 px-6 sm:px-8 items-center text-center justify-end lg:justify-center pt-32 lg:pt-0 pb-16 lg:pb-0 z-30">
-      <p class="font-body text-sm sm:text-base text-gold-light uppercase tracking-[0.28em]" style="text-shadow: 0 1px 12px rgba(0,0,0,0.95), 0 4px 24px rgba(0,0,0,0.7);">Cocktailbar Rijssen</p>
+      <p class="eyebrow" style="text-shadow: 0 1px 12px rgba(0,0,0,0.95), 0 4px 24px rgba(0,0,0,0.7);">Cocktailbar Rijssen</p>
       <h1 class="font-heading text-5xl sm:text-6xl lg:text-7xl leading-tight text-white text-balance" style="letter-spacing: -0.02em; text-shadow: 0 2px 6px rgba(0,0,0,0.95), 0 8px 48px rgba(0,0,0,0.85), 0 20px 80px rgba(0,0,0,0.6);">
         The Old Fashioned
       </h1>
       <p class="font-body text-base sm:text-lg leading-relaxed mt-1 max-w-xl text-balance" style="color: rgba(255,255,255,0.92); text-shadow: 0 1px 8px rgba(0,0,0,0.95), 0 4px 24px rgba(0,0,0,0.75), 0 12px 48px rgba(0,0,0,0.5);">
-        Premium cocktails, bijzondere workshops en bartending op locatie — in het hart van Rijssen.
+        Alles wat je drinkt maken we met de hand. In onze bar in Rijssen, of bij jou op locatie.
       </p>
       <div class="flex flex-wrap gap-3 pt-4 justify-center pointer-events-auto">
         <a href="#workshops" class="btn-primary rounded-md px-8 py-4 text-base sm:text-lg font-body no-underline w-full sm:w-auto text-center">
@@ -451,19 +463,19 @@
   <section id="over-ons" class="flex w-full justify-center bg-surface py-16 sm:py-24 px-4">
     <div class="max-w-[1180px] w-full flex flex-col items-center gap-6">
       <div class="max-w-3xl text-center flex flex-col items-center gap-5">
-        <p class="font-body text-sm sm:text-base text-gold uppercase tracking-[0.22em]">Over The Old Fashioned</p>
-        <h2 class="font-heading text-white" style="font-size:clamp(1.3rem,5.4vw,3.1rem); line-height:1.15; letter-spacing:-0.025em; white-space:nowrap;">
+        <p class="eyebrow">Over The Old Fashioned</p>
+        <h2 class="font-heading text-white text-balance" style="font-size:clamp(1.9rem,5.4vw,3.1rem); line-height:1.15; letter-spacing:-0.025em;">
           Cocktails met vakmanschap
         </h2>
-        <p class="font-body text-base sm:text-lg leading-relaxed text-pretty max-w-2xl" style="color:rgba(255,255,255,0.82);">
+        <p class="font-body text-base sm:text-lg leading-relaxed text-pretty max-w-2xl text-prose">
           The Old Fashioned is een cocktailbar in het centrum van Rijssen. Een historisch pand, een moderne kaart. Van signature cocktails tot workshops en bartending op jouw feest: alles maken we met de hand.
         </p>
       </div>
       <!-- Drie vierkanten: cocktailkaart · food & bites · high cocktail -->
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-5 mt-4 sm:mt-6 w-full">
 
-        <!-- 1. Cocktailkaart — het enige klikbare vierkant (PDF download) -->
-        <a href="cocktailkaart.pdf" download class="tile tile--link">
+        <!-- 1. Cocktailkaart — het enige klikbare vierkant -->
+        <a href="/locatie/#cocktailkaart" class="tile tile--link">
           <img src="OldImages/Vuurcock.png" alt="Cocktail met een vlam, geshaked achter de bar in Rijssen" class="tile-img" loading="lazy">
           <div class="tile-tone"></div>
           <div class="tile-scrim"></div>
@@ -516,11 +528,11 @@
 
       <!-- Tekst -->
       <div>
-        <p class="font-body uppercase text-sm tracking-[0.22em] md:text-base md:tracking-[0.3em] text-gold-light mb-3 md:mb-4">Bartending op locatie</p>
+        <p class="eyebrow mb-3 md:mb-4">Bartending op locatie</p>
         <h2 class="font-heading text-3xl md:text-5xl tracking-[-0.02em] mb-4 md:mb-6 text-balance md:[text-wrap:normal]">Wij verzorgen de complete ervaring</h2>
 
         <p class="font-body text-prose text-base leading-[1.6] md:text-xl md:leading-[1.7] mb-4 md:mb-5 text-pretty">
-          Wij nemen de bar mee. Onze bartenders komen met shakers, ijs, glaswerk en verse ingredienten naar jouw locatie, en werken met dezelfde huisgemaakte siropen en signature recepten als in de bar in Rijssen.
+          Wij nemen de bar mee. Onze bartenders komen met shakers, ijs, glaswerk en verse ingrediënten naar jouw locatie, en werken met dezelfde huisgemaakte siropen en signature recepten als in de bar in Rijssen.
         </p>
         <p class="font-body text-prose text-base leading-[1.6] md:text-xl md:leading-[1.7] text-pretty">
           Vooraf stellen we een cocktailkaart samen die past bij het gezelschap, van klassiekers tot creaties met rook en vuur. Op de dag zelf bouwen we op, schenken we, en ruimen we achteraf alles weer op.
@@ -534,14 +546,13 @@
     </div>
   </section>
 
-  <!-- SECTION 4: WORKSHOPS IN DE BAR — gespiegeld t.o.v. #bartending: tekst links, foto rechts.
-       De knop wijst naar /workshops/; die pagina moet nog gebouwd worden. -->
+  <!-- SECTION 4: WORKSHOPS IN DE BAR — gespiegeld t.o.v. #bartending: tekst links, foto rechts. -->
   <section id="workshops" class="py-12 md:py-28 px-6 md:px-10 scroll-mt-24 bg-surface">
     <div class="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-16 items-center">
 
       <!-- Tekst — links op desktop, onder de foto op mobiel -->
       <div class="order-2 md:order-1">
-        <p class="font-body uppercase text-sm tracking-[0.22em] md:text-base md:tracking-[0.3em] text-gold-light mb-3 md:mb-4">Samen cocktails maken</p>
+        <p class="eyebrow mb-3 md:mb-4">Samen cocktails maken</p>
         <h2 class="font-heading text-3xl md:text-5xl tracking-[-0.02em] mb-4 md:mb-6 text-balance md:[text-wrap:normal]">Workshops in de Bar</h2>
 
         <p class="font-body text-prose text-base leading-[1.6] md:text-xl md:leading-[1.7] mb-4 md:mb-5 text-pretty">
@@ -578,7 +589,7 @@
     <div class="relative w-full overflow-hidden h-[280px] lg:h-auto lg:absolute lg:inset-0">
       <!-- op desktop vult dit de hele sectie -->
       <div class="lg:absolute lg:inset-0 w-full h-full">
-        <img src="OldImages/AbgarLocatie.jpg" alt="Cocktailworkshop op locatie"
+        <img src="OldImages/AbgarLocatie.jpg" alt="" aria-hidden="true"
           class="card-img absolute inset-0 h-full w-full object-cover"
           style="object-position: center center; transform: scaleX(-1);"
           loading="lazy" onerror="this.src='OldImages/Workshop.png'">
@@ -591,15 +602,14 @@
     <!-- TEKST — eronder op mobiel, absolute overlay op desktop -->
     <div class="lg:pointer-events-none lg:absolute lg:inset-0 lg:flex lg:max-w-5xl lg:mx-auto lg:flex-col lg:gap-4 lg:px-12 lg:items-start lg:justify-center lg:z-10 lg:bg-transparent
                 flex flex-col gap-4 px-6 py-10 pointer-events-auto bg-[#1A1410]">
-      <p class="font-body text-sm text-gold uppercase tracking-[0.22em]">Cocktail Experience</p>
+      <p class="eyebrow">Cocktail Experience</p>
       <h2 class="font-heading text-3xl sm:text-4xl lg:text-5xl text-white leading-tight" style="letter-spacing:-0.02em;">Workshop<br>Op Locatie</h2>
-      <p class="font-body text-base sm:text-lg max-w-md leading-relaxed text-pretty" style="color:rgba(255,255,255,0.78);">
+      <p class="font-body text-base sm:text-lg max-w-md leading-relaxed text-pretty text-prose">
         Wij komen naar jou toe. Onze bartender neemt shakers, ijs, glaswerk en verse ingrediënten mee, en bouwt een bar op waar jij wilt: thuis, op kantoor of in een zaal.
       </p>
-      <p class="font-body text-base sm:text-lg max-w-md leading-relaxed text-pretty mb-2" style="color:rgba(255,255,255,0.78);">
+      <p class="font-body text-base sm:text-lg max-w-md leading-relaxed text-pretty mb-2 text-prose">
         Je maakt twee cocktails onder begeleiding, shots inbegrepen. Drinkt er iemand niet? Die maakt dezelfde cocktails alcoholvrij.
       </p>
-      <!-- Wijst naar /workshops/; die pagina moet nog gebouwd worden. -->
       <a href="/workshops/" class="btn-primary pointer-events-auto rounded-md px-8 py-4 text-base sm:text-lg font-body no-underline mt-1 w-full sm:w-auto text-center">Meer over workshops op locatie</a>
     </div>
 
@@ -615,39 +625,39 @@
       <!-- Openingstijden -->
       <div class="w-full lg:w-1/2 flex flex-col gap-6">
         <div>
-          <p class="font-body text-sm text-gold uppercase tracking-[0.22em] mb-3">Kom langs</p>
+          <p class="eyebrow mb-3">Kom langs</p>
           <h2 class="font-heading text-3xl sm:text-4xl text-white" style="letter-spacing:-0.02em;">Openingstijden</h2>
         </div>
         <div id="oh-hours" class="flex flex-col gap-0">
           <div class="flex justify-between items-center py-2.5" style="border-bottom:1px solid rgba(255,255,255,0.07);">
-            <span class="font-body text-base" style="color:rgba(255,255,255,0.78);">Dinsdag</span>
-            <span class="font-body text-base text-white">16:00 – sluit</span>
+            <span class="font-body text-base text-prose">Dinsdag</span>
+            <span class="font-body text-base text-white">16:00 – 23:00</span>
           </div>
           <div class="flex justify-between items-center py-2.5" style="border-bottom:1px solid rgba(255,255,255,0.07);">
-            <span class="font-body text-base" style="color:rgba(255,255,255,0.78);">Woensdag</span>
-            <span class="font-body text-base text-white">16:00 – sluit</span>
+            <span class="font-body text-base text-prose">Woensdag</span>
+            <span class="font-body text-base text-white">16:00 – 00:00</span>
           </div>
           <div class="flex justify-between items-center py-2.5" style="border-bottom:1px solid rgba(255,255,255,0.07);">
-            <span class="font-body text-base" style="color:rgba(255,255,255,0.78);">Donderdag</span>
-            <span class="font-body text-base text-white">15:00 – sluit</span>
+            <span class="font-body text-base text-prose">Donderdag</span>
+            <span class="font-body text-base text-white">15:00 – 01:00</span>
           </div>
           <div class="flex justify-between items-center py-2.5" style="border-bottom:1px solid rgba(255,255,255,0.07);">
-            <span class="font-body text-base" style="color:rgba(255,255,255,0.78);">Vrijdag</span>
-            <span class="font-body text-base text-white">14:00 – sluit</span>
+            <span class="font-body text-base text-prose">Vrijdag</span>
+            <span class="font-body text-base text-white">14:00 – 02:00</span>
           </div>
           <div class="flex justify-between items-center py-2.5" style="border-bottom:1px solid rgba(255,255,255,0.07);">
-            <span class="font-body text-base" style="color:rgba(255,255,255,0.78);">Zaterdag</span>
-            <span class="font-body text-base text-white">13:00 – sluit</span>
+            <span class="font-body text-base text-prose">Zaterdag</span>
+            <span class="font-body text-base text-white">14:00 – 02:00</span>
           </div>
           <div class="flex justify-between items-center py-2.5">
-            <span class="font-body text-base" style="color:rgba(255,255,255,0.78);">Zondag &amp; Maandag</span>
-            <span class="font-body text-base" style="color:#8A7A6A;">Gesloten</span>
+            <span class="font-body text-base text-prose">Zondag &amp; Maandag</span>
+            <span class="font-body text-base text-muted">Gesloten</span>
           </div>
         </div>
         <!-- Adres -->
         <div class="flex flex-col gap-1.5 mt-2">
-          <p class="font-body text-sm text-gold uppercase tracking-[0.22em]">Adres</p>
-          <p class="font-body text-base" style="color:rgba(255,255,255,0.78);">Grotestraat 12<br>7461 KG Rijssen</p>
+          <p class="eyebrow">Adres</p>
+          <p class="font-body text-base text-prose">Grotestraat 12<br>7461 KG Rijssen</p>
         </div>
       </div>
 
@@ -672,14 +682,14 @@
     <!-- Col 1: Logo + socials + adres -->
     <div class="flex flex-col gap-5">
       <span class="font-heading text-2xl text-white" style="letter-spacing:-0.01em;">The Old Fashioned</span>
-      <p class="font-body text-sm leading-relaxed" style="color:#8A7A6A;">
+      <p class="font-body text-base leading-relaxed text-prose">
         Premium cocktailbar in het centrum van Rijssen.<br>Grotestraat 12, 7461 KG Rijssen.
       </p>
       <div class="flex items-center gap-4">
-        <a href="https://www.instagram.com/theoldfashioned.rijssen/" class="text-white transition-colors hover:text-gold" aria-label="Instagram">
+        <a href="https://www.instagram.com/theoldfashioned.rijssen/" class="-m-2.5 grid h-11 w-11 place-items-center rounded text-white transition-colors hover:text-gold-light" aria-label="Instagram">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1112.63 8 4 4 0 0116 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg>
         </a>
-        <a href="https://www.facebook.com/theoldfashioned.rijssen/" class="text-white transition-colors hover:text-gold" aria-label="Facebook">
+        <a href="https://www.facebook.com/theoldfashioned.rijssen/" class="-m-2.5 grid h-11 w-11 place-items-center rounded text-white transition-colors hover:text-gold-light" aria-label="Facebook">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M18 2h-3a5 5 0 00-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 011-1h3z"/></svg>
         </a>
       </div>
@@ -689,12 +699,12 @@
     <div class="flex flex-col gap-4">
       <h3 class="font-heading text-lg text-white">Navigatie</h3>
       <ul class="list-none p-0 m-0 flex flex-col gap-2">
-        <li><a href="#over-ons" class="font-body text-base no-underline transition-colors hover:text-white" style="color:#8A7A6A;">De Bar</a></li>
-        <li><a href="#bartending" class="font-body text-base no-underline transition-colors hover:text-white" style="color:#8A7A6A;">Bartending op Locatie</a></li>
-        <li><a href="#workshops" class="font-body text-base no-underline transition-colors hover:text-white" style="color:#8A7A6A;">Workshops in de Bar</a></li>
-        <li><a href="#op-locatie" class="font-body text-base no-underline transition-colors hover:text-white" style="color:#8A7A6A;">Workshop op Locatie</a></li>
-        <li><a href="/locatie/" class="font-body text-base no-underline transition-colors hover:text-white" style="color:#8A7A6A;">Cocktails op Locatie</a></li>
-        <li><a href="#locatie" class="font-body text-base no-underline transition-colors hover:text-white" style="color:#8A7A6A;">Openingstijden &amp; Locatie</a></li>
+        <li><a href="#over-ons" class="font-body text-base no-underline text-muted transition-colors hover:text-white">De Bar</a></li>
+        <li><a href="#bartending" class="font-body text-base no-underline text-muted transition-colors hover:text-white">Bartending op Locatie</a></li>
+        <li><a href="#workshops" class="font-body text-base no-underline text-muted transition-colors hover:text-white">Workshops in de Bar</a></li>
+        <li><a href="#op-locatie" class="font-body text-base no-underline text-muted transition-colors hover:text-white">Workshop op Locatie</a></li>
+        <li><a href="/locatie/" class="font-body text-base no-underline text-muted transition-colors hover:text-white">Cocktails op Locatie</a></li>
+        <li><a href="#locatie" class="font-body text-base no-underline text-muted transition-colors hover:text-white">Openingstijden &amp; Locatie</a></li>
       </ul>
     </div>
 
@@ -702,20 +712,20 @@
     <div class="flex flex-col gap-4">
       <h3 class="font-heading text-lg text-white">Openingstijden</h3>
       <div id="oh-hours-footer" class="flex flex-col gap-1.5">
-        <div class="flex justify-between"><span class="font-body text-base" style="color:#8A7A6A;">Di – Wo</span><span class="font-body text-base" style="color:rgba(255,255,255,0.78);">16:00</span></div>
-        <div class="flex justify-between"><span class="font-body text-base" style="color:#8A7A6A;">Donderdag</span><span class="font-body text-base" style="color:rgba(255,255,255,0.78);">15:00</span></div>
-        <div class="flex justify-between"><span class="font-body text-base" style="color:#8A7A6A;">Vrijdag</span><span class="font-body text-base" style="color:rgba(255,255,255,0.78);">14:00</span></div>
-        <div class="flex justify-between"><span class="font-body text-base" style="color:#8A7A6A;">Zaterdag</span><span class="font-body text-base" style="color:rgba(255,255,255,0.78);">13:00</span></div>
-        <div class="flex justify-between"><span class="font-body text-base" style="color:#8A7A6A;">Zo – Ma</span><span class="font-body text-base" style="color:#8A7A6A;">Gesloten</span></div>
+        <div class="flex justify-between gap-4"><span class="font-body text-base text-muted">Dinsdag</span><span class="font-body text-base text-prose">16:00–23:00</span></div>
+        <div class="flex justify-between gap-4"><span class="font-body text-base text-muted">Woensdag</span><span class="font-body text-base text-prose">16:00–00:00</span></div>
+        <div class="flex justify-between gap-4"><span class="font-body text-base text-muted">Donderdag</span><span class="font-body text-base text-prose">15:00–01:00</span></div>
+        <div class="flex justify-between gap-4"><span class="font-body text-base text-muted">Vr – Za</span><span class="font-body text-base text-prose">14:00–02:00</span></div>
+        <div class="flex justify-between"><span class="font-body text-base text-muted">Zo – Ma</span><span class="font-body text-base text-muted">Gesloten</span></div>
       </div>
-      <a href="mailto:Theqingzakelijk@gmail.com" class="font-body text-base no-underline transition-colors hover:text-gold-light mt-1" style="color:#C8922A;">Theqingzakelijk@gmail.com</a>
+      <a href="mailto:Theqingzakelijk@gmail.com" class="font-body text-base no-underline text-gold transition-colors hover:text-gold-light mt-1">Theqingzakelijk@gmail.com</a>
     </div>
 
   </div>
 
   <!-- Footer bar -->
   <div class="px-4 py-4 flex flex-col sm:flex-row items-center justify-between gap-3 max-w-[1200px] mx-auto" style="border-top:1px solid rgba(255,255,255,0.08);">
-    <p class="font-body text-sm text-center sm:text-left" style="color:#8A7A6A;">
+    <p class="font-body text-base text-center sm:text-left text-prose">
       &copy; 2026 The Old Fashioned. Alle rechten voorbehouden.
     </p>
   </div>
@@ -767,8 +777,11 @@
     header.classList.toggle('scrolled', window.scrollY > 60);
   }, { passive: true });
 
-  // Fade-in on scroll
-  const observer = new IntersectionObserver((entries) => {
+  // Fade-in on scroll. The gate goes on only once we know we can take it off
+  // again, so a browser without IntersectionObserver never hides a section.
+  if ('IntersectionObserver' in window) {
+    document.documentElement.classList.add('js-reveal');
+    const observer = new IntersectionObserver((entries) => {
     entries.forEach(entry => {
       if (entry.isIntersecting) {
         entry.target.classList.add('visible');
@@ -777,10 +790,11 @@
     });
   }, { threshold: 0.05, rootMargin: '0px 0px -40px 0px' });
 
-  document.querySelectorAll('section:not(#hero)').forEach(el => {
-    el.classList.add('fade-section');
-    observer.observe(el);
-  });
+    document.querySelectorAll('section:not(#hero)').forEach(el => {
+      el.classList.add('fade-section');
+      observer.observe(el);
+    });
+  }
 </script>
 
 <!-- ================================================================
@@ -816,7 +830,7 @@
       const wd = ORDER[i];
       const r = byDay[wd];
       if (r.is_available) {
-        rows.push({ label: FULL[wd], open: true, value: `${hhmm(r.start_time)} – sluit` });
+        rows.push({ label: FULL[wd], open: true, value: `${hhmm(r.start_time)} – ${hhmm(r.end_time)}` });
         i++;
       } else {
         const run = [];
@@ -829,7 +843,7 @@
       const val = row.open
         ? `<span class="font-body text-base text-white">${esc(row.value)}</span>`
         : `<span class="font-body text-base" style="color:${MUTED};">Gesloten</span>`;
-      return `<div class="flex justify-between items-center py-2.5"${border}><span class="font-body text-base" style="color:rgba(255,255,255,0.78);">${esc(row.label)}</span>${val}</div>`;
+      return `<div class="flex justify-between items-center py-2.5"${border}><span class="font-body text-base text-prose">${esc(row.label)}</span>${val}</div>`;
     }).join('');
     const el = document.getElementById('oh-hours');
     if (el) el.innerHTML = html;
@@ -845,23 +859,23 @@
     let i = 0;
     while (i < ORDER.length) {
       const r = byDay[ORDER[i]];
-      const key = r.is_available ? `o${hhmm(r.start_time)}` : 'c';
+      const key = r.is_available ? `o${hhmm(r.start_time)}-${hhmm(r.end_time)}` : 'c';
       const run = [ORDER[i]];
       i++;
       while (i < ORDER.length) {
         const nr = byDay[ORDER[i]];
-        const nkey = nr.is_available ? `o${hhmm(nr.start_time)}` : 'c';
+        const nkey = nr.is_available ? `o${hhmm(nr.start_time)}-${hhmm(nr.end_time)}` : 'c';
         if (nkey !== key) break;
         run.push(ORDER[i]);
         i++;
       }
-      groups.push({ run, open: r.is_available, value: hhmm(r.start_time) });
+      groups.push({ run, open: r.is_available, value: `${hhmm(r.start_time)}–${hhmm(r.end_time)}` });
     }
     const html = groups.map((g) => {
       const val = g.open
-        ? `<span class="font-body text-base" style="color:rgba(255,255,255,0.78);">${esc(g.value)}</span>`
+        ? `<span class="font-body text-base text-prose">${esc(g.value)}</span>`
         : `<span class="font-body text-base" style="color:${MUTED};">Gesloten</span>`;
-      return `<div class="flex justify-between"><span class="font-body text-base" style="color:${MUTED};">${esc(footerLabel(g.run))}</span>${val}</div>`;
+      return `<div class="flex justify-between gap-4"><span class="font-body text-base" style="color:${MUTED};">${esc(footerLabel(g.run))}</span>${val}</div>`;
     }).join('');
     const el = document.getElementById('oh-hours-footer');
     if (el) el.innerHTML = html;

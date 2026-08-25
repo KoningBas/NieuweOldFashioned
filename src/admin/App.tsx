@@ -17,16 +17,27 @@ function Gate() {
   const { status, signOut } = useAuth();
 
   if (status === 'loading') {
-    return <div className="min-h-screen flex items-center justify-center text-muted">Laden...</div>;
+    return (
+      <div className="flex min-h-screen items-center justify-center px-6">
+        <span className="h-6 w-6 animate-spin rounded-full border-2 border-line-strong border-t-gold motion-reduce:animate-none" role="status" aria-label="Laden" />
+      </div>
+    );
   }
   if (status === 'signed-out') {
     return <Login />;
   }
   if (status === 'unauthorized') {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center text-center px-6 gap-6">
-        <p className="text-muted max-w-md">Je bent ingelogd, maar je bent niet geautoriseerd als beheerder.</p>
-        <button onClick={() => signOut()} className="rounded-full px-6 py-3 border border-white/20 text-white hover:border-gold-light focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2">Uitloggen</button>
+      <div className="flex min-h-screen items-center justify-center px-6 py-12">
+        <div className="flex w-full max-w-sm flex-col items-center gap-6 rounded-2xl border border-line bg-surface-elevated p-8 text-center shadow-pop">
+          <p className="text-[0.9375rem] leading-relaxed text-muted">Je bent ingelogd, maar je bent niet geautoriseerd als beheerder.</p>
+          <button
+            onClick={() => signOut()}
+            className="h-11 rounded-lg border border-line-strong px-6 text-[0.9375rem] text-white transition-colors duration-200 hover:border-gold/50 hover:text-gold-light focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2"
+          >
+            Uitloggen
+          </button>
+        </div>
       </div>
     );
   }

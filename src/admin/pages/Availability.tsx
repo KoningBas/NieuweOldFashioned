@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../../shared/lib/supabase';
 import { AdminLayout } from '../layout/AdminLayout';
 import { SaveBar } from '../components/SaveBar';
+import { SkeletonRows } from '../components/Skeleton';
 import { SaveStatusProvider, useRowSaver } from '../lib/saveState';
 import type { Availability as AvailabilityRow } from '../../shared/types/db';
 
@@ -67,17 +68,17 @@ function AvailabilityScreen() {
       )}
 
       {loading ? (
-        <div className="rounded-xl border border-white/5 bg-surface-elevated p-10 text-center text-muted text-lg">Laden...</div>
+        <SkeletonRows rows={7} height="h-[4.5rem]" />
       ) : (
-        <div className="max-w-3xl overflow-hidden rounded-xl border border-white/5 bg-surface-elevated divide-y divide-white/5">
+        <div className="max-w-3xl overflow-hidden rounded-xl border border-line bg-surface-elevated shadow-panel divide-y divide-line">
           {ordered.map((row) => {
             const open = row.is_available;
             return (
               <div
                 key={row.id}
-                className={`flex flex-wrap items-center gap-x-6 gap-y-4 px-6 py-5 transition-colors ${open ? '' : 'bg-black/20'}`}
+                className={`flex flex-wrap items-center gap-x-6 gap-y-4 px-6 py-5 transition-colors ${open ? '' : 'bg-surface/60'}`}
               >
-                <span className={`w-28 font-heading text-lg ${open ? 'text-white' : 'text-muted'}`}>{WEEKDAY_LABELS[row.weekday]}</span>
+                <span className={`w-28 font-medium ${open ? 'text-white' : 'text-muted'}`}>{WEEKDAY_LABELS[row.weekday]}</span>
 
                 <Toggle
                   checked={open}
@@ -123,7 +124,7 @@ function Toggle({ checked, onChange, label }: { checked: boolean; onChange: () =
       aria-label={label}
       onClick={onChange}
       className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2 ${
-        checked ? 'bg-emerald-500/30 border-emerald-500/50' : 'bg-white/5 border-white/15'
+        checked ? 'bg-emerald-500/30 border-emerald-500/50' : 'bg-white/5 border-line-strong'
       }`}
     >
       <span
@@ -143,7 +144,7 @@ function TimeField({ label, value, onChange }: { label: string; value: string; o
         type="time"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="rounded-lg border border-white/15 bg-surface px-3 py-1.5 text-white transition-colors hover:border-white/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light [color-scheme:dark]"
+        className="rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-white transition-colors hover:border-white/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light [color-scheme:dark]"
       />
     </label>
   );

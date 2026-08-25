@@ -7,7 +7,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../../../shared/lib/supabase';
 import { SkeletonBlock } from '../../components/Skeleton';
 import { useAutosave } from '../../lib/saveState';
-import { aggregateIngredients, CATEGORY_LABELS, CATEGORY_ORDER } from '../../../shared/lib/packing';
+import {
+  aggregateIngredients, CATEGORY_LABELS, CATEGORY_ORDER, SHOPPING_CATEGORIES,
+} from '../../../shared/lib/packing';
 import type {
   CocktailIngredient, CocktailMenuItem, PackingCategory, QuoteRequest,
 } from '../../../shared/types/db';
@@ -88,9 +90,15 @@ export function CocktailsTab({ request, onCocktailsChanged }: Props) {
   const plannedTotal = chosen.reduce((sum, c) => sum + c.planned_count, 0);
   const difference = plannedTotal - request.cocktail_count;
 
-  const shopping = useMemo(() => aggregateIngredients(chosen, ingredients), [chosen, ingredients]);
+  // Only what you leave the house to buy: drank, mixers en vers. Glaswerk and
+  // ijs come out of the crate or the freezer, so they are not shopping.
+  const shopping = useMemo(
+    () => aggregateIngredients(chosen, ingredients).filter((s) => SHOPPING_CATEGORIES.includes(s.category)),
+    [chosen, ingredients],
+  );
   const shoppingGroups = useMemo(
     () => CATEGORY_ORDER
+      .filter((category) => SHOPPING_CATEGORIES.includes(category))
       .map((category) => ({ category, rows: shopping.filter((s) => s.category === category) }))
       .filter((g) => g.rows.length > 0),
     [shopping],
@@ -125,7 +133,7 @@ export function CocktailsTab({ request, onCocktailsChanged }: Props) {
 
   return (
     <div className="flex flex-col gap-5">
-      <section aria-labelledby="cocktail-keuze" className="rounded-xl border border-white/5 bg-surface-elevated p-6">
+      <section aria-labelledby="cocktail-keuze" className="rounded-xl border border-line bg-surface-elevated shadow-panel p-6">
         <h2 id="cocktail-keuze" className="mb-5 text-lg font-medium text-white">Welke cocktails schenk je?</h2>
         <p className="mb-5 max-w-prose text-sm leading-relaxed text-muted">
           Deze aanvraag gaat over {request.cocktail_count} cocktails voor {request.guest_count} gasten.
@@ -153,7 +161,7 @@ export function CocktailsTab({ request, onCocktailsChanged }: Props) {
                     placeholder="0"
                     onChange={(e) => setCount(c.id, e.target.value === '' ? 0 : Number(e.target.value))}
                     className={`h-11 w-24 rounded-lg border bg-surface px-3 text-right text-[0.9375rem] text-white transition-colors duration-150 focus:border-gold/50 focus:outline-none ${
-                      count > 0 ? 'border-gold/40' : 'border-white/10'
+                      count > 0 ? 'border-gold/40' : 'border-line-strong'
                     }`}
                   />
                 </li>
@@ -162,7 +170,7 @@ export function CocktailsTab({ request, onCocktailsChanged }: Props) {
           </ul>
         )}
 
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/5 pt-4">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
           <span className={`text-sm ${difference === 0 ? 'text-ok' : 'text-muted'}`}>
             Gepland: {plannedTotal} van {request.cocktail_count} cocktails
             {difference !== 0 && ` · ${Math.abs(difference)} ${difference > 0 ? 'te veel' : 'te weinig'}`}
@@ -171,7 +179,7 @@ export function CocktailsTab({ request, onCocktailsChanged }: Props) {
             <button
               type="button"
               onClick={spreadEvenly}
-              className="h-11 rounded-lg border border-white/15 px-4 text-[0.9375rem] text-white/85 transition-colors duration-200 hover:border-white/30 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2"
+              className="h-11 rounded-lg border border-line-strong px-4 text-[0.9375rem] text-white/85 transition-colors duration-200 hover:border-white/30 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2"
             >
               Verdeel gelijk
             </button>
@@ -179,11 +187,11 @@ export function CocktailsTab({ request, onCocktailsChanged }: Props) {
         </div>
       </section>
 
-      <section aria-labelledby="cocktail-inkoop" className="rounded-xl border border-white/5 bg-surface-elevated p-6">
+      <section aria-labelledby="cocktail-inkoop" className="rounded-xl border border-line bg-surface-elevated shadow-panel p-6">
         <h2 id="cocktail-inkoop" className="text-lg font-medium text-white">Wat je hiervoor inkoopt</h2>
         <p className="mb-5 mt-1 max-w-prose text-sm leading-relaxed text-muted">
-          Alleen de ingrediënten. Bar, glaswerk en materiaal komen uit de basisuitrusting en het pakketsjabloon
-          en staan straks in de paklijst.
+          Alleen wat je inkoopt: drank, mixers en vers, in milliliters. Glazen, ijs en materiaal gaan mee
+          uit de basisuitrusting en staan in de paklijst.
         </p>
 
         {shopping.length === 0 ? (

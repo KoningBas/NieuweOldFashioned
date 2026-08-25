@@ -11,7 +11,7 @@ const STYLES: Record<CanonicalStatus, string> = {
   invoiced: 'bg-ok/10 text-ok/90 border-ok/20',
   paid: 'bg-ok/20 text-ok border-ok/40',
   declined: 'bg-danger/10 text-danger border-danger/30',
-  cancelled: 'bg-white/5 text-muted border-white/15',
+  cancelled: 'bg-white/5 text-muted border-line-strong',
 };
 
 export function Badge({ status }: { status: QuoteStatus }) {

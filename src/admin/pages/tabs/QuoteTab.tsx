@@ -238,7 +238,7 @@ export function QuoteTab({ request, packageName, onLogged, onStatusChanged }: Pr
 
   if (!quote) {
     return (
-      <div className="rounded-xl border border-white/5 bg-surface-elevated p-8 text-center">
+      <div className="rounded-xl border border-line bg-surface-elevated shadow-panel p-8 text-center">
         <p className="mb-1 text-white/85">Nog geen offerte voor deze aanvraag.</p>
         <p className="mb-5 text-sm text-muted">
           Regels worden vooraf ingevuld op basis van {packageName || 'het pakket'}, de aantallen en de reisafstand. Daarna vrij aan te passen.
@@ -261,7 +261,7 @@ export function QuoteTab({ request, packageName, onLogged, onStatusChanged }: Pr
     <div className="flex flex-col gap-5">
       {/* Document header row */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <span className="font-heading text-xl text-white">{quote.quote_number}</span>
+        <span className="text-lg font-semibold tracking-[-0.01em] text-white">{quote.quote_number}</span>
         {quote.version > 1 && <span className="text-sm text-muted">versie {quote.version}</span>}
         <span className={`rounded-full border px-2.5 py-1 text-xs font-medium uppercase tracking-wide ${
           quote.status === 'draft' ? 'border-white/20 bg-white/10 text-white/80'
@@ -276,7 +276,7 @@ export function QuoteTab({ request, packageName, onLogged, onStatusChanged }: Pr
             href={`/admin/print/offerte/${quote.id}`}
             target="_blank"
             rel="noopener"
-            className="inline-flex h-11 items-center gap-2 rounded-lg border border-white/15 px-4 text-[0.9375rem] text-white/85 transition-colors duration-200 hover:border-white/30 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2"
+            className="inline-flex h-11 items-center gap-2 rounded-lg border border-line-strong px-4 text-[0.9375rem] text-white/85 transition-colors duration-200 hover:border-white/30 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2"
           >
             <IconPrinter size={16} /> Voorbeeld
           </a>
@@ -300,7 +300,7 @@ export function QuoteTab({ request, packageName, onLogged, onStatusChanged }: Pr
             </>
           )}
           {(quote.status === 'sent' || quote.status === 'accepted' || quote.status === 'declined') && (
-            <button onClick={newVersion} disabled={busy} className="h-11 rounded-lg border border-white/15 px-4 text-[0.9375rem] text-white/85 transition-colors duration-200 hover:border-white/30 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2">
+            <button onClick={newVersion} disabled={busy} className="h-11 rounded-lg border border-line-strong px-4 text-[0.9375rem] text-white/85 transition-colors duration-200 hover:border-white/30 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2">
               Nieuwe versie
             </button>
           )}
@@ -308,10 +308,10 @@ export function QuoteTab({ request, packageName, onLogged, onStatusChanged }: Pr
       </div>
 
       {/* Lines table */}
-      <div className="overflow-x-auto rounded-xl border border-white/5 bg-surface-elevated">
+      <div className="overflow-x-auto rounded-xl border border-line bg-surface-elevated shadow-panel">
         <table className="w-full min-w-[38rem] border-collapse text-left">
           <thead>
-            <tr className="border-b border-white/10 text-xs uppercase tracking-wider text-muted">
+            <tr className="border-b border-line-strong text-xs uppercase tracking-wider text-muted">
               <th className="px-4 py-3 font-medium">Omschrijving</th>
               <th className="w-24 px-2 py-3 font-medium text-right">Aantal</th>
               <th className="w-28 px-2 py-3 font-medium">Eenheid</th>
@@ -322,7 +322,7 @@ export function QuoteTab({ request, packageName, onLogged, onStatusChanged }: Pr
           </thead>
           <tbody>
             {lines.map((l) => (
-              <tr key={l.id} className="border-b border-white/5 last:border-b-0">
+              <tr key={l.id} className="border-b border-line last:border-b-0">
                 <td className="px-2 py-1.5">
                   <input
                     aria-label="Omschrijving" disabled={!editable} value={l.description}
@@ -371,7 +371,7 @@ export function QuoteTab({ request, packageName, onLogged, onStatusChanged }: Pr
         {editable && (
           <button
             onClick={addLine}
-            className="flex h-12 w-full items-center gap-2 border-t border-white/5 px-4 text-[0.9375rem] text-muted transition-colors duration-200 hover:bg-white/[0.03] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold-light"
+            className="flex h-12 w-full items-center gap-2 border-t border-line px-4 text-[0.9375rem] text-muted transition-colors duration-200 hover:bg-white/[0.03] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold-light"
           >
             <IconPlus size={16} /> Regel toevoegen
           </button>
@@ -379,7 +379,7 @@ export function QuoteTab({ request, packageName, onLogged, onStatusChanged }: Pr
       </div>
 
       {/* Totals + VAT specification */}
-      <div className="ml-auto w-full max-w-xs rounded-xl border border-white/5 bg-surface-elevated p-5">
+      <div className="ml-auto w-full max-w-xs rounded-xl border border-line bg-surface-elevated shadow-panel p-5">
         <dl className="flex flex-col gap-2 text-[0.9375rem]">
           <div className="flex justify-between text-muted">
             <dt>Subtotaal excl. btw</dt>
@@ -391,9 +391,9 @@ export function QuoteTab({ request, packageName, onLogged, onStatusChanged }: Pr
               <dd>{formatEuro(g.vat)}</dd>
             </div>
           ))}
-          <div className="mt-1 flex justify-between border-t border-white/10 pt-3 text-lg font-medium text-white">
+          <div className="mt-1 flex justify-between border-t border-line-strong pt-3 text-lg font-medium text-white">
             <dt>Totaal incl. btw</dt>
-            <dd className="font-heading text-gold-light">{formatEuro(round2(totals.totalIncl))}</dd>
+            <dd className="font-semibold text-gold-light">{formatEuro(round2(totals.totalIncl))}</dd>
           </div>
         </dl>
       </div>

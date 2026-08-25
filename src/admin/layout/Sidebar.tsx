@@ -52,7 +52,9 @@ function NavEntry({ item, counts, onNavigate }: { item: NavItem; counts: NavCoun
       onClick={onNavigate}
       className={({ isActive }) =>
         `flex items-center gap-3 rounded-lg px-3 py-2.5 text-[0.9375rem] transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2 ${
-          isActive ? 'bg-gold/15 text-gold-light' : 'text-muted hover:bg-white/5 hover:text-white'
+          isActive
+          ? 'bg-gold/[0.14] text-gold-light shadow-[inset_0_0_0_1px_rgb(var(--c-accent)/0.28)]'
+          : 'text-muted hover:bg-white/[0.06] hover:text-white'
         }`
       }
     >
@@ -77,8 +79,10 @@ export function Sidebar() {
   const counts = useNavCounts();
 
   return (
-    <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col overflow-y-auto border-r border-white/5 bg-surface-elevated p-4 md:flex">
-      <div className="font-heading text-xl px-3 pt-2">The Old Fashioned</div>
+    <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col overflow-y-auto border-r border-line bg-nav p-4 md:flex">
+      <div className="mb-2 border-b border-line px-3 pb-5 pt-3 font-heading text-xl leading-tight tracking-[0.01em]">
+        The Old Fashioned
+      </div>
 
       <nav className="flex flex-1 flex-col" aria-label="Hoofdnavigatie">
         <GroupLabel>Werk</GroupLabel>
@@ -87,7 +91,7 @@ export function Sidebar() {
         {BEHEER.map((item) => <NavEntry key={item.to} item={item} counts={counts} />)}
       </nav>
 
-      <div className="flex items-center gap-1 border-t border-white/5 pt-3">
+      <div className="flex items-center gap-1 border-t border-line pt-3">
         <ThemeToggle />
         <button
           onClick={() => signOut()}
@@ -113,7 +117,7 @@ export function MobileNav() {
     <>
       <nav
         aria-label="Hoofdnavigatie"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-surface-elevated/95 backdrop-blur md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-line-strong bg-nav/95 shadow-nav backdrop-blur-md md:hidden"
         style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       >
         <div className="grid grid-cols-5">
@@ -130,12 +134,22 @@ export function MobileNav() {
                   }`
                 }
               >
-                <item.icon size={20} />
-                {item.label}
-                {n > 0 && (
-                  <span className="absolute right-[calc(50%-1.375rem)] top-1.5 min-w-[1.125rem] rounded-full bg-gold px-1 text-center text-[0.625rem] font-semibold leading-[1.125rem] text-surface">
-                    {n}
-                  </span>
+                {({ isActive }) => (
+                  <>
+                    {/* A rule on the top edge marks the tab you are on; colour
+                        alone is thin evidence at this size. */}
+                    <span
+                      aria-hidden="true"
+                      className={`absolute top-0 h-[0.1875rem] w-9 rounded-b-full bg-gold transition-opacity duration-200 ${isActive ? 'opacity-100' : 'opacity-0'}`}
+                    />
+                    <item.icon size={20} />
+                    {item.label}
+                    {n > 0 && (
+                      <span className="absolute right-[calc(50%-1.375rem)] top-2 min-w-[1.125rem] rounded-full bg-gold px-1 text-center text-[0.625rem] font-semibold leading-[1.125rem] text-surface">
+                        {n}
+                      </span>
+                    )}
+                  </>
                 )}
               </NavLink>
             );
@@ -154,7 +168,7 @@ export function MobileNav() {
       {moreOpen && (
         <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label="Meer navigatie">
           <div className="absolute inset-0 bg-black/60" onClick={() => setMoreOpen(false)} />
-          <div className="absolute inset-x-0 bottom-0 rounded-t-2xl border-t border-white/10 bg-surface-elevated p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+          <div className="absolute inset-x-0 bottom-0 rounded-t-2xl border-t border-line-strong bg-nav p-4 shadow-pop pb-[calc(1rem+env(safe-area-inset-bottom))]">
             <div className="mb-2 flex items-center justify-between px-3">
               <span className="font-heading text-lg">Meer</span>
               <button
@@ -168,7 +182,7 @@ export function MobileNav() {
             <NavEntry item={WERK[4]} counts={counts} onNavigate={() => setMoreOpen(false)} />
             <GroupLabel>Beheer</GroupLabel>
             {BEHEER.map((item) => <NavEntry key={item.to} item={item} counts={counts} onNavigate={() => setMoreOpen(false)} />)}
-            <div className="mt-3 flex items-center gap-1 border-t border-white/5 pt-3">
+            <div className="mt-3 flex items-center gap-1 border-t border-line pt-3">
               <ThemeToggle />
               <button
                 onClick={() => signOut()}

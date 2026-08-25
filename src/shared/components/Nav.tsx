@@ -67,7 +67,7 @@ export function Nav({ active, cta }: { active: NavPage; cta?: Cta }) {
               ref={hamburger}
               id="hamburger"
               type="button"
-              className={`nav-btn md:hidden rounded-md text-white flex flex-col justify-center items-center gap-[5px] w-[38px] h-[38px] ${open ? 'open' : ''}`}
+              className={`nav-btn md:hidden rounded-md text-white flex flex-col justify-center items-center gap-[5px] w-11 h-11 ${open ? 'open' : ''}`}
               aria-label={open ? 'Menu sluiten' : 'Menu openen'}
               aria-expanded={open}
               aria-controls="mobile-menu"
@@ -77,14 +77,14 @@ export function Nav({ active, cta }: { active: NavPage; cta?: Cta }) {
               <span className="hb-bar hb-mid" />
               <span className="hb-bar hb-bot" />
             </button>
-            <a href="/" className="wordmark hidden md:flex items-center h-10 no-underline">
+            <a href="/" className="wordmark hidden md:flex items-center h-11 no-underline">
               <span className="font-heading text-xl text-white">The Old Fashioned</span>
             </a>
           </div>
 
           {/* CENTER — wordmark on mobile, links on desktop */}
           <nav aria-label="Hoofdnavigatie" className="flex items-center justify-center">
-            <a href="/" className="wordmark wordmark-mobile flex md:hidden items-center h-9 no-underline">
+            <a href="/" className="wordmark wordmark-mobile flex md:hidden items-center h-11 no-underline">
               <span className="font-heading text-[0.95rem] sm:text-lg text-white whitespace-nowrap">The Old Fashioned</span>
             </a>
             <ul className="hidden md:flex items-center gap-1 list-none p-0 m-0">
@@ -110,7 +110,7 @@ export function Nav({ active, cta }: { active: NavPage; cta?: Cta }) {
             {cta && (
               <a
                 href={cta.href}
-                className="btn-primary nav-cta rounded-full px-3 py-2 text-sm sm:px-5 sm:py-2.5 sm:text-base font-body font-semibold no-underline whitespace-nowrap"
+                className="btn-primary nav-cta grid place-items-center min-h-11 rounded-full px-4 text-sm sm:px-5 sm:text-base font-body font-semibold no-underline whitespace-nowrap"
               >
                 <span className="sm:hidden">{cta.short}</span>
                 <span className="hidden sm:inline">{cta.label}</span>

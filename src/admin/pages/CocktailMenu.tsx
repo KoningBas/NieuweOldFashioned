@@ -10,7 +10,8 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { SaveBar } from '../components/SaveBar';
 import { SaveStatusProvider } from '../lib/saveState';
 import { deleteCocktail, setActive, usageSentence } from '../lib/deletion';
-import { IconPlus, IconTrash } from '../components/icons';
+import { IconGlass, IconPlus, IconTrash } from '../components/icons';
+import { EmptyState } from '../components/EmptyState';
 import type { CocktailMenuItem } from '../../shared/types/db';
 
 type FormState = Omit<CocktailMenuItem, 'id' | 'created_at'>;
@@ -124,13 +125,11 @@ export function CocktailMenu() {
         {loading ? (
           <SkeletonRows rows={5} />
         ) : cocktails.length === 0 ? (
-          <div className="rounded-xl border border-white/5 bg-surface-elevated p-10 text-center text-muted">
-            Nog geen cocktails op de kaart.
-          </div>
+          <EmptyState icon={IconGlass}>Nog geen cocktails op de kaart.</EmptyState>
         ) : (
-          <ul className="overflow-hidden rounded-xl border border-white/5 bg-surface-elevated">
+          <ul className="overflow-hidden rounded-xl border border-line bg-surface-elevated shadow-panel">
             {cocktails.map((item) => (
-              <li key={item.id} className="border-b border-white/5 last:border-b-0">
+              <li key={item.id} className="border-b border-line last:border-b-0">
                 <Disclosure
                   summary={
                     <>
@@ -198,7 +197,7 @@ export function CocktailMenu() {
               <button
                 type="button"
                 onClick={requestClose}
-                className="h-11 rounded-lg border border-white/15 px-5 text-[0.9375rem] text-white/85 transition-colors duration-200 hover:border-white/30 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2"
+                className="h-11 rounded-lg border border-line-strong px-5 text-[0.9375rem] text-white/85 transition-colors duration-200 hover:border-white/30 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2"
               >
                 Annuleren
               </button>
@@ -238,7 +237,7 @@ export function CocktailMenu() {
 function Tag({ tone, children }: { tone: 'gold' | 'muted'; children: string }) {
   return (
     <span className={`rounded-full border px-2 py-0.5 text-xs ${
-      tone === 'gold' ? 'border-gold/40 text-gold-light' : 'border-white/15 text-muted'
+      tone === 'gold' ? 'border-gold/40 text-gold-light' : 'border-line-strong text-muted'
     }`}>
       {children}
     </span>

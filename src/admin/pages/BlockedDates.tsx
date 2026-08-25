@@ -1,6 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { supabase } from '../../shared/lib/supabase';
 import { AdminLayout } from '../layout/AdminLayout';
+import { SkeletonRows } from '../components/Skeleton';
+import { EmptyState } from '../components/EmptyState';
+import { IconBlock } from '../components/icons';
 import type { BlockedDate } from '../../shared/types/db';
 
 export function BlockedDates() {
@@ -39,11 +42,11 @@ export function BlockedDates() {
       <form onSubmit={add} className="flex gap-4 mb-8 items-end flex-wrap">
         <label className="block">
           <span className="block text-base text-muted mb-2">Datum</span>
-          <input type="date" required value={newDate} onChange={(e) => setNewDate(e.target.value)} className="rounded-lg bg-surface border border-white/15 px-4 py-2.5 text-base text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light" />
+          <input type="date" required value={newDate} onChange={(e) => setNewDate(e.target.value)} className="rounded-lg bg-surface border border-line-strong px-4 py-2.5 text-base text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light" />
         </label>
         <label className="block flex-1 min-w-[200px]">
           <span className="block text-base text-muted mb-2">Reden (optioneel)</span>
-          <input value={newReason} onChange={(e) => setNewReason(e.target.value)} className="w-full rounded-lg bg-surface border border-white/15 px-4 py-2.5 text-base text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light" />
+          <input value={newReason} onChange={(e) => setNewReason(e.target.value)} className="w-full rounded-lg bg-surface border border-line-strong px-4 py-2.5 text-base text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light" />
         </label>
         <button type="submit" className="rounded-full px-6 py-3 text-base bg-gradient-to-b from-gold-light to-primary-dark text-surface font-medium hover:-translate-y-0.5 active:translate-y-0 transition-transform duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2">
           Toevoegen
@@ -51,15 +54,15 @@ export function BlockedDates() {
       </form>
 
       {loading ? (
-        <div className="rounded-xl border border-white/5 bg-surface-elevated p-10 text-center text-muted text-lg">Laden...</div>
+        <SkeletonRows rows={4} />
       ) : dates.length === 0 ? (
-        <div className="rounded-xl border border-white/5 bg-surface-elevated p-10 text-center text-muted text-lg">Geen geblokkeerde data.</div>
+        <EmptyState icon={IconBlock}>Geen geblokkeerde data.</EmptyState>
       ) : (
-        <div className="rounded-xl border border-white/5 bg-surface-elevated divide-y divide-white/5">
+        <div className="rounded-xl border border-line bg-surface-elevated shadow-panel divide-y divide-white/5">
           {dates.map((d) => (
             <div key={d.id} className="flex items-center justify-between p-5">
               <div>
-                <span className="font-heading text-lg">{d.blocked_date}</span>
+                <span className="font-medium">{d.blocked_date}</span>
                 {d.reason && <span className="text-muted ml-4 text-base">{d.reason}</span>}
               </div>
               <button onClick={() => remove(d.id)} className="text-base text-red-300/90 hover:text-red-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2 rounded">Verwijderen</button>

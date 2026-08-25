@@ -18,7 +18,7 @@ export function AboutSection() {
           <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
         </div>
         <div>
-          <p className="uppercase tracking-[0.3em] text-gold-light text-base mb-3 md:mb-4">Zo werkt het</p>
+          <p className="eyebrow mb-3 md:mb-4">Zo werkt het</p>
           <h2 className="font-heading text-3xl md:text-5xl tracking-[-0.02em] mb-4 md:mb-6 text-balance md:[text-wrap:normal]">Twee cocktails, jouw handen</h2>
 
           {/* Mobile: condensed to fit one screen without scrolling */}

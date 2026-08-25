@@ -12,9 +12,6 @@ interface Props {
   /** Tighter cells and padding, for forms where the calendar sits beside other
    *  fields rather than owning its own wizard step. */
   compact?: boolean;
-  /** White chrome instead of the gold-and-muted default: full-white borders and
-   *  labels, and a white selected day. For surfaces that carry no gold at all. */
-  wit?: boolean;
 }
 
 const WEEKDAY_LABELS = ['Zo', 'Ma', 'Di', 'Wo', 'Do', 'Vr', 'Za'];
@@ -48,30 +45,20 @@ function isStruck(date: Date, ctx: AvailabilityContext | null): boolean {
   return false;
 }
 
-export function Calendar({ value, onChange, ctx, compact = false, wit = false }: Props) {
+export function Calendar({ value, onChange, ctx, compact = false }: Props) {
   const today = useMemo(() => new Date(), []);
   const selected = value ? parseDateOnly(value) : null;
 
   // Every place the calendar reaches for an accent colour, in one spot.
-  const accent = wit
-    ? {
-        rand: 'border-white',
-        chroom: 'text-white',
-        knopHover: 'hover:bg-white/10 hover:text-white',
-        gekozen: 'bg-white text-surface font-semibold',
-        beschikbaar: 'text-white hover:bg-white/15',
-        vandaag: 'bg-white',
-        focus: 'focus-visible:outline-white',
-      }
-    : {
-        rand: 'border-white/10',
-        chroom: 'text-muted',
-        knopHover: 'hover:bg-white/5 hover:text-gold-light',
-        gekozen: 'bg-gold text-surface font-semibold shadow-[0_2px_10px_-2px_rgba(200,146,42,0.7)]',
-        beschikbaar: 'text-white hover:bg-gold/15 hover:text-gold-light',
-        vandaag: 'bg-gold-light',
-        focus: 'focus-visible:outline-gold-light',
-      };
+  const accent = {
+    rand: 'border-white/10',
+    chroom: 'text-muted',
+    knopHover: 'hover:bg-white/5 hover:text-gold-light',
+    gekozen: 'bg-gold text-surface font-semibold shadow-[0_2px_10px_-2px_rgba(200,146,42,0.7)]',
+    beschikbaar: 'text-white hover:bg-gold/15 hover:text-gold-light',
+    vandaag: 'bg-gold-light',
+    focus: 'focus-visible:outline-gold-light',
+  };
 
   // The month currently on screen, and the day that owns keyboard focus.
   const [view, setView] = useState<Date>(() => startOfMonth(selected ?? today));
@@ -139,6 +126,12 @@ export function Calendar({ value, onChange, ctx, compact = false, wit = false }:
   for (let i = 0; i < offset; i++) cells.push(null);
   for (let d = 1; d <= daysInMonth; d++) cells.push(new Date(view.getFullYear(), view.getMonth(), d));
 
+  // A role="grid" whose cells are not wrapped in rows is a malformed grid to a
+  // screen reader. The row elements carry display:contents, so the seven-column
+  // layout below is unchanged.
+  const weeks: (Date | null)[][] = [];
+  for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+
   return (
     <div className={`rounded-xl bg-surface border ${accent.rand} select-none ${compact ? 'p-3' : 'p-4 md:p-5'}`}>
       {/* Month navigation */}
@@ -148,7 +141,7 @@ export function Calendar({ value, onChange, ctx, compact = false, wit = false }:
           onClick={() => canGoPrev && showMonth(addMonths(view, -1))}
           disabled={!canGoPrev}
           aria-label="Vorige maand"
-          className={`grid place-items-center rounded-full ${accent.chroom} ${accent.knopHover} transition-colors duration-200 disabled:opacity-25 disabled:cursor-not-allowed disabled:hover:bg-transparent focus-visible:outline focus-visible:outline-2 ${accent.focus} focus-visible:outline-offset-2 ${compact ? 'h-8 w-8' : 'h-9 w-9'}`}
+          className={`grid place-items-center rounded-full ${accent.chroom} ${accent.knopHover} transition-colors duration-200 disabled:opacity-25 disabled:cursor-not-allowed disabled:hover:bg-transparent focus-visible:outline focus-visible:outline-2 ${accent.focus} focus-visible:outline-offset-2 ${compact ? 'h-10 w-10' : 'h-11 w-11'}`}
         >
           <ChevronLeft />
         </button>
@@ -159,18 +152,19 @@ export function Calendar({ value, onChange, ctx, compact = false, wit = false }:
           type="button"
           onClick={() => showMonth(addMonths(view, 1))}
           aria-label="Volgende maand"
-          className={`grid place-items-center rounded-full ${accent.chroom} ${accent.knopHover} transition-colors duration-200 focus-visible:outline focus-visible:outline-2 ${accent.focus} focus-visible:outline-offset-2 ${compact ? 'h-8 w-8' : 'h-9 w-9'}`}
+          className={`grid place-items-center rounded-full ${accent.chroom} ${accent.knopHover} transition-colors duration-200 focus-visible:outline focus-visible:outline-2 ${accent.focus} focus-visible:outline-offset-2 ${compact ? 'h-10 w-10' : 'h-11 w-11'}`}
         >
           <ChevronRight />
         </button>
       </div>
 
       {/* Weekday header */}
-      <div className="grid grid-cols-7 mb-1" role="row">
+      {/* Sighted shorthand only: it sits outside the grid, where a row would be
+          invalid, and every day button already announces its full date. */}
+      <div className="grid grid-cols-7 mb-1" aria-hidden="true">
         {WEEKDAY_LABELS.map((w) => (
           <div
             key={w}
-            role="columnheader"
             className={`text-center text-xs font-medium uppercase tracking-wider ${accent.chroom} ${compact ? 'py-0.5' : 'py-1.5'}`}
           >
             {w}
@@ -179,9 +173,17 @@ export function Calendar({ value, onChange, ctx, compact = false, wit = false }:
       </div>
 
       {/* Day grid */}
-      <div ref={gridRef} role="grid" onKeyDown={onKeyDown} className="grid grid-cols-7 gap-0.5">
-        {cells.map((date, i) => {
-          if (!date) return <div key={`b${i}`} role="gridcell" aria-hidden="true" />;
+      <div
+        ref={gridRef}
+        role="grid"
+        aria-label={`Kies een datum in ${capitalize(MONTH_YEAR.format(view))}`}
+        onKeyDown={onKeyDown}
+        className="grid grid-cols-7 gap-0.5"
+      >
+        {weeks.map((week, wi) => (
+        <div key={`w${wi}`} role="row" className="contents">
+        {week.map((date, i) => {
+          if (!date) return <div key={`b${wi}-${i}`} role="gridcell" aria-hidden="true" />;
 
           const selectable = ctx ? isDateSelectable(date, ctx) : false;
           const isSelected = selected != null && sameDay(date, selected);
@@ -195,11 +197,9 @@ export function Calendar({ value, onChange, ctx, compact = false, wit = false }:
           } else if (selectable) {
             stateClass = accent.beschikbaar;
           } else if (struck) {
-            stateClass = wit
-              ? 'text-white/45 line-through decoration-white/45 cursor-not-allowed'
-              : 'text-muted/70 line-through decoration-muted/70 cursor-not-allowed';
+            stateClass = 'text-muted line-through decoration-muted/80 cursor-not-allowed';
           } else {
-            stateClass = wit ? 'text-white/35 cursor-not-allowed' : 'text-white/25 cursor-not-allowed';
+            stateClass = 'text-white/45 cursor-not-allowed';
           }
 
           return (
@@ -213,7 +213,7 @@ export function Calendar({ value, onChange, ctx, compact = false, wit = false }:
                 aria-selected={isSelected}
                 onClick={() => select(date)}
                 className={`relative grid place-items-center rounded-full tabular-nums transition-colors duration-150 focus-visible:outline focus-visible:outline-2 ${accent.focus} focus-visible:outline-offset-1 ${
-                  compact ? 'h-8 w-8 text-sm' : 'h-10 w-10 text-base'
+                  compact ? 'h-10 w-10 text-sm' : 'h-11 w-11 text-base'
                 } ${stateClass}`}
               >
                 {date.getDate()}
@@ -227,7 +227,16 @@ export function Calendar({ value, onChange, ctx, compact = false, wit = false }:
             </div>
           );
         })}
+        </div>
+        ))}
       </div>
+
+      {/* Two visual codes carry meaning here and neither explained itself. In a
+          quiet month almost every cell is dead, and the guest was left guessing
+          whether the calendar had loaded at all. */}
+      <p className={`text-muted leading-snug ${compact ? 'mt-2 text-xs' : 'mt-3 text-sm'}`}>
+        Doorgestreept is gesloten. Gedimd is te snel of al bezet.
+      </p>
     </div>
   );
 }

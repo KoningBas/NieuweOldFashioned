@@ -9,7 +9,7 @@ const FAQS = [
   {
     question: 'Wat is er inbegrepen?',
     answer:
-      'Bartenders, bar, glaswerk, ijs, verse ingredienten en garnering nemen wij mee. Je ziet vooraf een totaalbedrag in de offerte.',
+      'Bartenders, bar, glaswerk, ijs, verse ingrediënten en garnering nemen wij mee. Je ziet vooraf een totaalbedrag in de offerte.',
   },
   {
     question: 'Voor hoeveel gasten?',
@@ -24,7 +24,7 @@ const FAQS = [
   {
     question: 'Ook alcoholvrije cocktails?',
     answer:
-      'Ja. Mocktails zoals de Garden Mule en de Golden Fizz, met dezelfde verse ingredienten en presentatie.',
+      'Ja. Mocktails zoals de Garden Mule en de Golden Fizz, met dezelfde verse ingrediënten en presentatie.',
   },
   {
     question: 'Komen jullie ook buiten Rijssen?',
@@ -40,8 +40,8 @@ export function FaqSection() {
     <section id="faq" className="py-12 md:py-28 px-6 md:px-10 scroll-mt-24">
       <div className="max-w-3xl mx-auto">
         <div className="text-center mb-8 md:mb-14">
-          <p className="uppercase tracking-[0.3em] text-gold-light text-base mb-3 md:mb-4">Goed om te weten</p>
-          <h2 className="font-heading text-[1.7rem] md:text-5xl tracking-[-0.02em] mb-4 md:mb-6 whitespace-nowrap md:whitespace-normal">
+          <p className="eyebrow mb-3 md:mb-4">Goed om te weten</p>
+          <h2 className="font-heading text-3xl md:text-5xl tracking-[-0.02em] mb-4 md:mb-6 text-balance">
             Veelgestelde vragen
           </h2>
           <p className="text-prose text-base md:text-xl leading-[1.6] md:leading-[1.7] max-w-xl mx-auto text-pretty">

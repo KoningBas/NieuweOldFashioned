@@ -3,6 +3,7 @@ import { supabase } from '../../../shared/lib/supabase';
 import { logActivity } from '../../lib/activity';
 import { SkeletonRows } from '../../components/Skeleton';
 import { IconChat, IconMail, IconNote, IconPhone } from '../../components/icons';
+import { EmptyState } from '../../components/EmptyState';
 import type { ActivityKind, QuoteActivity } from '../../../shared/types/db';
 
 const QUICK: { kind: Exclude<ActivityKind, 'system'>; label: string; icon: ComponentType<SVGProps<SVGSVGElement> & { size?: number }> }[] = [
@@ -83,7 +84,7 @@ export function TimelineTab({ requestId, reloadKey }: { requestId: string; reloa
             className={`inline-flex h-11 items-center gap-2 rounded-lg border px-4 text-[0.9375rem] transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2 ${
               composerKind === kind
                 ? 'border-gold/50 bg-gold/15 text-gold-light'
-                : 'border-white/10 bg-surface-elevated text-white/85 hover:border-white/25'
+                : 'border-line-strong bg-surface-elevated text-white/85 hover:border-white/25'
             }`}
           >
             <Ico size={16} /> {label}
@@ -104,7 +105,7 @@ export function TimelineTab({ requestId, reloadKey }: { requestId: string; reloa
             rows={3}
             autoFocus
             placeholder={composerKind === 'note' ? 'Schrijf een notitie…' : 'Optionele toelichting…'}
-            className="w-full rounded-lg border border-white/10 bg-surface px-3 py-2.5 text-[0.9375rem] text-white placeholder:text-muted focus:border-gold/50 focus:outline-none"
+            className="w-full rounded-lg border border-line-strong bg-surface px-3 py-2.5 text-[0.9375rem] text-white placeholder:text-muted focus:border-gold/50 focus:outline-none"
           />
           <div className="mt-3 flex gap-2">
             <button
@@ -126,9 +127,9 @@ export function TimelineTab({ requestId, reloadKey }: { requestId: string; reloa
 
       {/* The timeline itself */}
       {entries.length === 0 && !unavailable ? (
-        <p className="rounded-xl border border-white/5 bg-surface-elevated p-8 text-center text-muted">
+        <EmptyState icon={IconChat}>
           Nog geen contactmomenten. Gebruik de knoppen hierboven om een belletje, mailtje of notitie vast te leggen.
-        </p>
+        </EmptyState>
       ) : (
         <ol className="flex flex-col">
           {entries.map((entry) => {
@@ -139,7 +140,7 @@ export function TimelineTab({ requestId, reloadKey }: { requestId: string; reloa
                 {/* rail */}
                 <span className="absolute left-[0.9375rem] top-8 bottom-0 w-px bg-white/10 last:hidden" aria-hidden="true" />
                 <span className={`z-10 mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border ${
-                  system ? 'border-white/10 bg-surface text-muted' : 'border-gold/40 bg-gold/10 text-gold-light'
+                  system ? 'border-line-strong bg-surface text-muted' : 'border-gold/40 bg-gold/10 text-gold-light'
                 }`}>
                   {system ? <span className="h-1.5 w-1.5 rounded-full bg-muted" aria-hidden="true" /> : <Ico size={14} />}
                 </span>

@@ -5,7 +5,10 @@ import { AdminLayout } from '../layout/AdminLayout';
 import { Drawer } from '../components/Drawer';
 import { formatDateLongNL, formatEuro, toDateOnly } from '../../shared/lib/format';
 import { normalizeStatus } from '../../shared/lib/workflow';
-import { IconBlock } from '../components/icons';
+import { IconBlock, IconCalendar } from '../components/icons';
+import { EmptyState } from '../components/EmptyState';
+import { SkeletonBlock } from '../components/Skeleton';
+import { SEGMENT_GROUP, segmentClass } from '../components/segmented';
 import type { BlockedDate, QuoteStatus } from '../../shared/types/db';
 
 // Only the columns the agenda needs; PII stays out of wider fetches.
@@ -41,7 +44,7 @@ const KIND_META: Record<ItemKind, { label: string; chip: string; dot: string }> 
   // Filled gold: the day is yours. Outline: promised, not yet booked. Dot: a lead.
   geboekt: { label: 'Geboekt', chip: 'border-gold bg-gold/20 text-gold-light', dot: 'bg-gold' },
   offerte: { label: 'Offerte open', chip: 'border-gold/40 border-dashed bg-transparent text-gold-light/90', dot: 'bg-transparent border border-gold/70' },
-  aanvraag: { label: 'Aanvraag', chip: 'border-white/15 bg-white/5 text-white/75', dot: 'bg-white/50' },
+  aanvraag: { label: 'Aanvraag', chip: 'border-line-strong bg-white/5 text-white/75', dot: 'bg-white/50' },
 };
 
 const WEEKDAY_SHORT = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'];
@@ -134,16 +137,14 @@ export function Agenda() {
     <AdminLayout title="Agenda">
       {/* Toolbar */}
       <div className="mb-6 flex flex-wrap items-center gap-4">
-        <div className="inline-flex gap-1 rounded-xl border border-white/10 bg-surface-elevated p-1" role="tablist" aria-label="Weergave">
+        <div className={SEGMENT_GROUP} role="tablist" aria-label="Weergave">
           {(['month', 'week'] as View[]).map((v) => (
             <button
               key={v}
               role="tab"
               aria-selected={view === v}
               onClick={() => setView(v)}
-              className={`h-10 rounded-lg px-4 text-[0.9375rem] transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2 ${
-                view === v ? 'bg-gold font-medium text-surface' : 'text-muted hover:text-white'
-              }`}
+              className={segmentClass(view === v, 'md')}
             >
               {v === 'month' ? 'Maand' : 'Week'}
             </button>
@@ -154,12 +155,12 @@ export function Agenda() {
           <NavBtn label="Volgende" onClick={() => shift(1)}>›</NavBtn>
           <button
             onClick={() => setAnchor(new Date())}
-            className="h-10 rounded-lg border border-white/15 px-4 text-[0.9375rem] text-muted transition-colors hover:border-white/25 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2"
+            className="h-10 rounded-lg border border-line-strong px-4 text-[0.9375rem] text-muted transition-colors hover:border-white/25 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2"
           >
             Vandaag
           </button>
         </div>
-        <span className="ml-auto font-heading text-xl text-white first-letter:uppercase">{rangeLabel}</span>
+        <span className="ml-auto text-lg font-semibold tracking-[-0.01em] text-white first-letter:uppercase">{rangeLabel}</span>
       </div>
 
       {/* Legend — colour never carries meaning alone */}
@@ -171,7 +172,7 @@ export function Agenda() {
       </div>
 
       {loading ? (
-        <div className="rounded-xl border border-white/5 bg-surface-elevated p-10 text-center text-muted">Laden…</div>
+        <SkeletonBlock className="h-[32rem]" />
       ) : view === 'week' ? (
         <WeekView weekStart={weekStart} todayStr={todayStr} byDate={byDate} blockedByDate={blockedByDate} onSelect={setSelectedDate} />
       ) : (
@@ -190,12 +191,12 @@ export function Agenda() {
         {selectedDate && (
           <div className="flex flex-col gap-5">
             {selectedBlock && (
-              <div className="rounded-xl border border-white/10 bg-white/[0.04] p-4">
+              <div className="rounded-xl border border-line-strong bg-white/[0.04] p-4">
                 <div className="mb-1 flex items-center gap-2 text-sm font-medium uppercase tracking-wide text-muted"><IconBlock size={14} /> Geblokkeerd</div>
                 {selectedBlock.reason && <p className="text-[0.9375rem] text-white/85">{selectedBlock.reason}</p>}
                 <button
                   onClick={() => unblockDay(selectedBlock)}
-                  className="mt-3 h-10 rounded-lg border border-white/15 px-4 text-sm text-white/85 transition-colors hover:border-white/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2"
+                  className="mt-3 h-10 rounded-lg border border-line-strong px-4 text-sm text-white/85 transition-colors hover:border-white/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2"
                 >
                   Blokkade opheffen
                 </button>
@@ -205,9 +206,9 @@ export function Agenda() {
             {selectedItems.map((r) => {
               const kind = kindOf(r.status)!;
               return (
-                <div key={r.id} className="rounded-xl border border-white/5 bg-white/[0.02] p-5">
+                <div key={r.id} className="rounded-xl border border-line bg-white/[0.02] p-5">
                   <div className="mb-3 flex items-center justify-between gap-3">
-                    <h3 className="font-heading text-xl text-white">{r.full_name}</h3>
+                    <h3 className="text-lg font-semibold tracking-[-0.01em] text-white">{r.full_name}</h3>
                     <span className={`rounded-full border px-2.5 py-1 text-xs font-medium uppercase tracking-wide ${KIND_META[kind].chip}`}>{KIND_META[kind].label}</span>
                   </div>
                   <dl className="grid grid-cols-2 gap-x-5 gap-y-3 text-[0.9375rem]">
@@ -219,7 +220,7 @@ export function Agenda() {
                     <Detail label="Geschat" value={formatEuro(r.estimated_total)} accent />
                   </dl>
                   {r.special_requests && <p className="mt-3 text-sm leading-relaxed text-white/75">{r.special_requests}</p>}
-                  <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-white/5 pt-4">
+                  <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-line pt-4">
                     <a href={`tel:${r.phone}`} className="rounded text-sm text-white/85 transition-colors hover:text-gold-light focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light">{r.phone}</a>
                     <a href={`mailto:${r.email}`} className="rounded text-sm text-white/85 transition-colors hover:text-gold-light focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light">{r.email}</a>
                     <Link
@@ -234,7 +235,7 @@ export function Agenda() {
             })}
 
             {!selectedBlock && (
-              <div className="rounded-xl border border-white/5 bg-white/[0.02] p-4">
+              <div className="rounded-xl border border-line bg-white/[0.02] p-4">
                 <label htmlFor="block-reason" className="mb-1.5 block text-sm text-muted">
                   {selectedItems.length === 0 ? 'Geen klussen op deze dag. Dag blokkeren?' : 'Dag alsnog blokkeren?'}
                 </label>
@@ -244,11 +245,11 @@ export function Agenda() {
                     value={blockReason}
                     onChange={(e) => setBlockReason(e.target.value)}
                     placeholder="Reden (optioneel)"
-                    className="h-11 min-w-0 flex-1 rounded-lg border border-white/10 bg-surface px-3 text-[0.9375rem] text-white placeholder:text-muted transition-colors focus:border-gold/50 focus:outline-none"
+                    className="h-11 min-w-0 flex-1 rounded-lg border border-line-strong bg-surface px-3 text-[0.9375rem] text-white placeholder:text-muted transition-colors focus:border-gold/50 focus:outline-none"
                   />
                   <button
                     onClick={() => blockDay(selectedDate)}
-                    className="h-11 shrink-0 rounded-lg border border-white/15 px-4 text-[0.9375rem] text-white/85 transition-colors hover:border-white/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2"
+                    className="h-11 shrink-0 rounded-lg border border-line-strong px-4 text-[0.9375rem] text-white/85 transition-colors hover:border-white/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2"
                   >
                     Blokkeer
                   </button>
@@ -301,8 +302,8 @@ function MonthGrid({ anchor, todayStr, byDate, blockedByDate, onSelect }: ViewPr
   const cells = Array.from({ length: weeks * 7 }, (_, i) => addDays(gridStart, i));
 
   return (
-    <div className="overflow-hidden rounded-xl border border-white/5 bg-surface-elevated">
-      <div className="grid grid-cols-7 border-b border-white/5">
+    <div className="overflow-hidden rounded-xl border border-line bg-surface-elevated shadow-panel">
+      <div className="grid grid-cols-7 border-b border-line">
         {WEEKDAY_SHORT.map((d) => (
           <div key={d} className="px-3 py-2.5 text-center text-xs uppercase tracking-wide text-muted">{d}</div>
         ))}
@@ -319,8 +320,8 @@ function MonthGrid({ anchor, todayStr, byDate, blockedByDate, onSelect }: ViewPr
               key={i}
               onClick={() => onSelect(dateStr)}
               aria-label={`${formatDateLongNL(dateStr)}${isBlocked ? ', geblokkeerd' : ''}${items.length ? `, ${items.length} items` : ''}`}
-              className={`relative flex min-h-[6.5rem] flex-col gap-1 border-b border-r border-white/5 p-1.5 text-left transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold-light [&:nth-child(7n)]:border-r-0 ${
-                inMonth ? 'hover:bg-white/[0.03]' : 'bg-black/20'
+              className={`relative flex min-h-[6.5rem] flex-col gap-1 border-b border-r border-line p-1.5 text-left transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold-light [&:nth-child(7n)]:border-r-0 ${
+                inMonth ? 'hover:bg-white/[0.03]' : 'bg-surface/60'
               }`}
               style={isBlocked ? HATCH : undefined}
             >
@@ -354,7 +355,7 @@ function MonthList({ anchor, todayStr, byDate, blockedByDate, onSelect }: ViewPr
     .filter((r) => r.items.length > 0 || r.block || r.dateStr === todayStr);
 
   if (rows.length === 0) {
-    return <div className="rounded-xl border border-white/5 bg-surface-elevated p-8 text-center text-muted">Niets gepland deze maand.</div>;
+    return <EmptyState icon={IconCalendar}>Niets gepland deze maand.</EmptyState>;
   }
 
   return (
@@ -364,7 +365,7 @@ function MonthList({ anchor, todayStr, byDate, blockedByDate, onSelect }: ViewPr
           <button
             onClick={() => onSelect(dateStr)}
             className={`flex w-full items-start gap-4 rounded-xl border p-4 text-left transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2 ${
-              dateStr === todayStr ? 'border-gold/40 bg-gold/[0.06]' : 'border-white/5 bg-surface-elevated hover:border-white/15'
+              dateStr === todayStr ? 'border-gold/40 bg-gold/[0.06]' : 'border-line bg-surface-elevated hover:border-line-strong'
             }`}
             style={block ? HATCH : undefined}
           >
@@ -407,13 +408,13 @@ function WeekView({ weekStart, todayStr, byDate, blockedByDate, onSelect }: View
             key={dateStr}
             onClick={() => onSelect(dateStr)}
             className={`flex min-h-[9rem] flex-col rounded-xl border p-3 text-left transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2 ${
-              isToday ? 'border-gold/40 bg-gold/[0.06]' : 'border-white/5 bg-surface-elevated hover:border-white/10'
+              isToday ? 'border-gold/40 bg-gold/[0.06]' : 'border-line bg-surface-elevated hover:border-line-strong'
             }`}
             style={block ? HATCH : undefined}
           >
             <div className="mb-2 flex items-baseline justify-between">
               <span className={`text-sm uppercase tracking-wide ${isToday ? 'text-gold-light' : 'text-muted'}`}>{WEEKDAY_SHORT[i]}</span>
-              <span className={`font-heading text-lg ${isToday ? 'text-gold-light' : 'text-white'}`}>{day.getDate()}</span>
+              <span className={`text-[1.0625rem] font-semibold ${isToday ? 'text-gold-light' : 'text-white'}`}>{day.getDate()}</span>
             </div>
             <div className="flex flex-1 flex-col gap-1.5">
               {block && <span className="text-xs text-muted">Geblokkeerd</span>}
@@ -435,7 +436,7 @@ function NavBtn({ children, label, onClick }: { children: ReactNode; label: stri
     <button
       onClick={onClick}
       aria-label={label}
-      className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-white/15 text-xl leading-none text-muted transition-colors hover:border-white/25 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2"
+      className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-line-strong text-xl leading-none text-muted transition-colors hover:border-white/25 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2"
     >
       {children}
     </button>
@@ -446,7 +447,7 @@ function Detail({ label, value, accent }: { label: string; value: string; accent
   return (
     <div>
       <dt className="mb-0.5 text-xs uppercase tracking-widest text-muted">{label}</dt>
-      <dd className={accent ? 'font-heading text-lg text-gold-light' : 'text-[0.9375rem] text-white'}>{value}</dd>
+      <dd className={accent ? 'text-[1.0625rem] font-semibold text-gold-light' : 'text-[0.9375rem] text-white'}>{value}</dd>
     </div>
   );
 }

@@ -36,7 +36,7 @@ export function ArrangementenSection() {
     >
       <div className="max-w-7xl mx-auto">
         <div className="max-w-3xl mx-auto flex flex-col items-center text-center mb-8 md:mb-16">
-          <p className="uppercase tracking-[0.3em] text-gold-light text-base mb-3 md:mb-4">Kies je etenarrangement</p>
+          <p className="eyebrow mb-3 md:mb-4">Kies je eetarrangement</p>
           <h2 className="font-heading text-3xl md:text-5xl tracking-[-0.02em] mb-4 md:mb-6 text-balance">
             Bites of Streetfood
           </h2>

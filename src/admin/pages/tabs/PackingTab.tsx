@@ -1,19 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../../../shared/lib/supabase';
-import { logActivity } from '../../lib/activity';
+import { generatePackingList } from '../../lib/generatePacking';
 import { SkeletonBlock } from '../../components/Skeleton';
 import { UndoToast } from '../../components/UndoToast';
 import { useRowSaver } from '../../lib/saveState';
 import { useUndoable } from '../../lib/undo';
 import { IconPlus, IconTrash } from '../../components/icons';
 import {
-  buildPackingItems, CATEGORY_LABELS, CATEGORY_ORDER,
+  CATEGORY_LABELS, CATEGORY_ORDER,
   PERISHABILITY_LABELS, PERISHABILITY_ORDER,
 } from '../../../shared/lib/packing';
 import type {
-  CocktailIngredient, PackingCategory, PackingList, PackingListItem,
-  PackingTemplateItem, Perishability, QuoteRequest,
+  PackingCategory, PackingList, PackingListItem, Perishability, QuoteRequest,
 } from '../../../shared/types/db';
 
 type SortMode = 'categorie' | 'houdbaarheid';
@@ -94,53 +93,10 @@ export function PackingTab({ request }: Props) {
   async function generate() {
     setBusy(true);
     try {
-      // The cocktail choice lives on its own tab; always read what is stored.
-      const { data: rc } = await supabase.from('request_cocktails').select('*').eq('request_id', request.id);
-      const chosen: [string, number][] = (rc ?? []).map((row) => [row.cocktail_id, row.planned_count]);
-
-      const [tplRes, ingRes] = await Promise.all([
-        // Base kit (package_id null) plus this package's own template.
-        supabase.from('packing_templates')
-          .select('id, package_id, packing_template_items(*)')
-          .or(`package_id.eq.${request.package_id},package_id.is.null`),
-        supabase.from('cocktail_ingredients').select('*').in('cocktail_id', chosen.map(([id]) => id)),
-      ]);
-
-      const templateItems = (tplRes.data ?? [])
-        .flatMap((t) => (t as { packing_template_items?: PackingTemplateItem[] }).packing_template_items ?? []);
-      const ingredients = (ingRes.data ?? []) as CocktailIngredient[];
-      const drafts = buildPackingItems(
-        templateItems,
-        chosen.map(([cocktail_id, planned_count]) => ({ cocktail_id, planned_count })),
-        ingredients,
-        request.guest_count,
-        request.cocktail_count,
-      );
-
-      const generatedAt = new Date().toISOString();
-      let currentList = list;
-      if (currentList) {
-        await supabase.from('packing_list_items').delete().eq('list_id', currentList.id);
-        await supabase.from('packing_lists').update({ generated_at: generatedAt }).eq('id', currentList.id);
-        // Keep the local copy in step, otherwise the list keeps reading as stale.
-        currentList = { ...currentList, generated_at: generatedAt };
-      } else {
-        const { data: pl, error } = await supabase.from('packing_lists')
-          .insert({ request_id: request.id, generated_at: generatedAt })
-          .select().single();
-        if (error || !pl) throw error;
-        currentList = pl;
-      }
-
-      const { data: inserted, error: itemErr } = await supabase.from('packing_list_items')
-        .insert(drafts.map((d) => ({ ...d, list_id: currentList!.id })))
-        .select();
-      if (itemErr) throw itemErr;
-
-      setList(currentList);
-      setItems((inserted ?? []).sort((a, b) => a.sort_order - b.sort_order));
+      const result = await generatePackingList(request, list);
+      setList(result.list);
+      setItems(result.items);
       setConfirmRegenerate(false);
-      await logActivity(request.id, 'system', `Paklijst gegenereerd (${drafts.length} regels)`);
     } catch (e) {
       console.error('Failed to generate packing list', e);
       setUnavailable(true);
@@ -212,7 +168,7 @@ export function PackingTab({ request }: Props) {
   // --- Nothing generated yet --------------------------------------------
   if (!list) {
     return (
-      <div className="rounded-xl border border-white/5 bg-surface-elevated p-6">
+      <div className="rounded-xl border border-line bg-surface-elevated shadow-panel p-6">
         <h2 className="text-lg font-medium text-white">Nog geen paklijst</h2>
         <p className="mb-5 mt-1 max-w-prose text-sm leading-relaxed text-muted">
           Genereren zet de basisuitrusting, het pakketsjabloon en de ingrediënten van de gekozen
@@ -302,7 +258,7 @@ export function PackingTab({ request }: Props) {
       </div>
 
       {/* Progress — sticky so it stays visible while checking off */}
-      <div className="sticky top-0 z-20 -mx-1 rounded-xl border border-white/10 bg-surface-elevated/95 px-4 py-3 backdrop-blur">
+      <div className="sticky top-0 z-20 -mx-1 rounded-xl border border-line-strong bg-surface-elevated/95 px-4 py-3 backdrop-blur">
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-[0.9375rem] font-medium text-white">{checkedCount} van {items.length} ingepakt</span>
           <div className="h-2 min-w-[8rem] flex-1 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-valuenow={checkedCount} aria-valuemin={0} aria-valuemax={items.length} aria-label="Inpakvoortgang">
@@ -311,7 +267,7 @@ export function PackingTab({ request }: Props) {
               style={{ transform: `scaleX(${items.length ? checkedCount / items.length : 0})` }}
             />
           </div>
-          <div className="inline-flex gap-1 rounded-lg border border-white/10 p-0.5" role="tablist" aria-label="Sorteer paklijst">
+          <div className="inline-flex gap-1 rounded-lg border border-line-strong p-0.5" role="tablist" aria-label="Sorteer paklijst">
             {(['categorie', 'houdbaarheid'] as SortMode[]).map((m) => (
               <button
                 key={m}
@@ -335,9 +291,9 @@ export function PackingTab({ request }: Props) {
             {group.label}
             <span className="font-normal normal-case tracking-normal">({group.rows.filter((r) => r.is_checked).length}/{group.rows.length})</span>
           </h3>
-          <ul className="overflow-hidden rounded-xl border border-white/5 bg-surface-elevated">
+          <ul className="overflow-hidden rounded-xl border border-line bg-surface-elevated shadow-panel">
             {group.rows.map((item) => (
-              <li key={item.id} className="group flex min-h-[3.5rem] items-center gap-1 border-b border-white/5 last:border-b-0">
+              <li key={item.id} className="group flex min-h-[3.5rem] items-center gap-1 border-b border-line last:border-b-0">
                 {/* Full-width tap area for the check */}
                 <button
                   onClick={() => toggleItem(item)}
@@ -367,13 +323,13 @@ export function PackingTab({ request }: Props) {
                   >
                     ⋯
                   </summary>
-                  <div className="absolute right-2 z-30 mt-1 w-64 rounded-xl border border-white/10 bg-surface-raised p-3 shadow-[0_20px_45px_-18px_rgba(0,0,0,0.7)]">
+                  <div className="absolute right-2 z-30 mt-1 w-64 rounded-xl border border-line-strong bg-surface-raised p-3 shadow-[0_20px_45px_-18px_rgba(0,0,0,0.7)]">
                     <label className="mb-2 block text-xs text-muted">
                       Naam
                       <input
                         value={item.name}
                         onChange={(e) => patchItem(item.id, { name: e.target.value })}
-                        className="mt-1 h-10 w-full rounded-lg border border-white/10 bg-surface px-2.5 text-[0.9375rem] text-white focus:border-gold/50 focus:outline-none"
+                        className="mt-1 h-10 w-full rounded-lg border border-line-strong bg-surface px-2.5 text-[0.9375rem] text-white focus:border-gold/50 focus:outline-none"
                       />
                     </label>
                     <div className="flex gap-2">
@@ -382,7 +338,7 @@ export function PackingTab({ request }: Props) {
                         <input
                           type="number" min="0" step="0.5" value={item.quantity}
                           onChange={(e) => patchItem(item.id, { quantity: Number(e.target.value) })}
-                          className="mt-1 h-10 w-full rounded-lg border border-white/10 bg-surface px-2.5 text-right text-[0.9375rem] text-white focus:border-gold/50 focus:outline-none"
+                          className="mt-1 h-10 w-full rounded-lg border border-line-strong bg-surface px-2.5 text-right text-[0.9375rem] text-white focus:border-gold/50 focus:outline-none"
                         />
                       </label>
                       <label className="block flex-1 text-xs text-muted">
@@ -390,7 +346,7 @@ export function PackingTab({ request }: Props) {
                         <input
                           value={item.unit}
                           onChange={(e) => patchItem(item.id, { unit: e.target.value })}
-                          className="mt-1 h-10 w-full rounded-lg border border-white/10 bg-surface px-2.5 text-[0.9375rem] text-white focus:border-gold/50 focus:outline-none"
+                          className="mt-1 h-10 w-full rounded-lg border border-line-strong bg-surface px-2.5 text-[0.9375rem] text-white focus:border-gold/50 focus:outline-none"
                         />
                       </label>
                     </div>
@@ -400,7 +356,7 @@ export function PackingTab({ request }: Props) {
                         <select
                           value={item.category}
                           onChange={(e) => { patchItem(item.id, { category: e.target.value as PackingCategory }); }}
-                          className="mt-1 h-10 w-full rounded-lg border border-white/10 bg-surface px-2 text-sm text-white focus:border-gold/50 focus:outline-none"
+                          className="mt-1 h-10 w-full rounded-lg border border-line-strong bg-surface px-2 text-sm text-white focus:border-gold/50 focus:outline-none"
                         >
                           {CATEGORY_ORDER.map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>)}
                         </select>
@@ -410,7 +366,7 @@ export function PackingTab({ request }: Props) {
                         <select
                           value={item.perishability}
                           onChange={(e) => { patchItem(item.id, { perishability: e.target.value as Perishability }); }}
-                          className="mt-1 h-10 w-full rounded-lg border border-white/10 bg-surface px-2 text-sm text-white focus:border-gold/50 focus:outline-none"
+                          className="mt-1 h-10 w-full rounded-lg border border-line-strong bg-surface px-2 text-sm text-white focus:border-gold/50 focus:outline-none"
                         >
                           {PERISHABILITY_ORDER.map((p) => <option key={p} value={p}>{PERISHABILITY_LABELS[p]}</option>)}
                         </select>
@@ -433,7 +389,7 @@ export function PackingTab({ request }: Props) {
       <div className="flex flex-wrap items-center gap-3">
         <button
           onClick={addItem}
-          className="inline-flex h-11 items-center gap-2 rounded-lg border border-white/15 px-4 text-[0.9375rem] text-white/85 transition-colors duration-200 hover:border-white/30 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2"
+          className="inline-flex h-11 items-center gap-2 rounded-lg border border-line-strong px-4 text-[0.9375rem] text-white/85 transition-colors duration-200 hover:border-white/30 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2"
         >
           <IconPlus size={16} /> Regel toevoegen
         </button>

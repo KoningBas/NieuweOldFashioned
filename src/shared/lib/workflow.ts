@@ -1,8 +1,8 @@
 // Status chain, transitions and the dashboard attention signals.
 // Pure functions, no React, no Supabase — everything here is unit-testable.
 
-import type { Invoice, Quote, QuoteRequest, QuoteStatus } from '../types/db';
-import { parseDateOnly } from './format';
+import type { QuoteRequest, QuoteStatus } from '../types/db';
+import { parseDateOnly, toDateOnly } from './format';
 
 /** Canonical status: migration 0003 renames 'confirmed' to 'booked', but the
  *  UI must render correctly against a database where it has not run yet. */
@@ -29,8 +29,46 @@ export const STATUS_LABELS: Record<CanonicalStatus, string> = {
   cancelled: 'Geannuleerd',
 };
 
-/** Statuses hidden by default in the requests list — the archive. */
-export const ARCHIVE_STATUSES: CanonicalStatus[] = ['paid', 'declined', 'cancelled'];
+/** Short forms for the status stepper, where seven labels share one row. */
+export const STATUS_LABELS_SHORT: Record<CanonicalStatus, string> = {
+  ...STATUS_LABELS,
+  quoted: 'Offerte',
+  invoiced: 'Factuur',
+};
+
+/** A job that will never happen. The only statuses that archive on their own. */
+export const DEAD_STATUSES: CanonicalStatus[] = ['declined', 'cancelled'];
+
+export function isDead(status: QuoteStatus): boolean {
+  return DEAD_STATUSES.includes(normalizeStatus(status));
+}
+
+type DatedRequest = Pick<QuoteRequest, 'status' | 'event_date'>;
+
+/**
+ * Archive is a matter of time, not of bookkeeping.
+ *
+ * Paying up front is normal here, so 'Betaald' says nothing about whether the
+ * bar still has to be loaded into the van. A job leaves the working set when
+ * its date has passed, or when it was called off — never because an invoice
+ * was settled early.
+ */
+export function isArchived(request: DatedRequest, today: string = toDateOnly(new Date())): boolean {
+  return isDead(request.status) || request.event_date < today;
+}
+
+/** Still to be done: the date has not passed and the job is still on. */
+export function isUpcoming(request: DatedRequest, today: string = toDateOnly(new Date())): boolean {
+  return !isArchived(request, today);
+}
+
+const MS_PER_DAY = 86_400_000;
+
+/** Calendar days from today to the event. 0 is today, negative is past. */
+export function daysUntil(eventDate: string, today: Date): number {
+  const from = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  return Math.round((parseDateOnly(eventDate).getTime() - from.getTime()) / MS_PER_DAY);
+}
 
 /**
  * Which transitions the status control offers.
@@ -65,32 +103,35 @@ export function isTransitionAllowed(from: QuoteStatus, to: QuoteStatus): boolean
 
 // --- Dashboard attention signals -------------------------------------------
 
-export type SignalKind = 'unanswered' | 'quote_silent' | 'not_invoiced' | 'invoice_overdue';
+export type SignalKind = 'packing_missing' | 'packing_stale' | 'unanswered';
 
 export interface AttentionSignal {
   kind: SignalKind;
   requestId: string;
   /** Who/what the row is about, e.g. "Jansen, bruiloft 12 sep". */
   title: string;
-  /** What is wrong, e.g. "aanvraag ligt 5 dagen". */
+  /** What is wrong, e.g. "over 3 dagen, nog geen paklijst". */
   detail: string;
-  /** Days the item has been waiting — used for sorting, worst first. */
-  days: number;
+  /** Sort key, higher is worse. Never rendered. */
+  urgency: number;
   href: string;
 }
 
 interface SignalSettings {
   nudge_new_days: number;
-  nudge_quote_days: number;
 }
 
-type SignalRequest = Pick<QuoteRequest, 'id' | 'full_name' | 'event_type' | 'event_date' | 'status' | 'created_at'>;
-type SignalQuote = Pick<Quote, 'request_id' | 'status' | 'sent_at'>;
-type SignalInvoice = Pick<Invoice, 'id' | 'request_id' | 'invoice_number' | 'due_on' | 'paid_on' | 'total_incl'>;
+type SignalRequest = Pick<
+  QuoteRequest, 'id' | 'full_name' | 'event_type' | 'event_date' | 'status' | 'created_at' | 'cocktails_updated_at'
+>;
 
-const MS_PER_DAY = 86_400_000;
+/** One packing list per request, as far as the dashboard cares. */
+export interface SignalPackingList {
+  request_id: string;
+  generated_at: string | null;
+}
 
-function daysBetween(fromIso: string, today: Date): number {
+function daysSince(fromIso: string, today: Date): number {
   // Timestamps compare as instants; date-only strings as local calendar days.
   const from = fromIso.includes('T') ? new Date(fromIso) : parseDateOnly(fromIso);
   return Math.floor((today.getTime() - from.getTime()) / MS_PER_DAY);
@@ -103,80 +144,64 @@ function requestTitle(r: SignalRequest): string {
   return `${surname}, ${r.event_type.toLowerCase()} ${NL_DAY_MONTH.format(parseDateOnly(r.event_date))}`;
 }
 
+function whenLabel(days: number): string {
+  if (days === 0) return 'vandaag';
+  if (days === 1) return 'morgen';
+  return `over ${days} dagen`;
+}
+
+/** How far ahead a job starts asking for its packing list. */
+export const PACKING_HORIZON_DAYS = 7;
+
 /**
- * The four signals, all derivable from dates and statuses:
- * 1. unanswered      — new/reviewed older than nudge_new_days
- * 2. quote_silent    — quoted, quote sent more than nudge_quote_days ago
- * 3. not_invoiced    — completed, no invoice row
- * 4. invoice_overdue — past due_on, paid_on empty
+ * Three signals, all derivable from dates and statuses:
+ * 1. packing_missing — job within a week, no packing list yet
+ * 2. packing_stale   — packing list older than the cocktail choice it is built on
+ * 3. unanswered      — new/reviewed older than nudge_new_days
  */
 export function attentionSignals(
   requests: SignalRequest[],
-  quotes: SignalQuote[],
-  invoices: SignalInvoice[],
+  packingLists: SignalPackingList[],
   settings: SignalSettings,
   today: Date,
-  formatEuro: (n: number) => string,
 ): AttentionSignal[] {
   const signals: AttentionSignal[] = [];
-  const requestById = new Map(requests.map((r) => [r.id, r]));
-  const invoicedRequestIds = new Set(invoices.map((i) => i.request_id));
-  const sentQuoteByRequest = new Map<string, SignalQuote>();
-  for (const q of quotes) {
-    if (q.status === 'sent' && q.sent_at) sentQuoteByRequest.set(q.request_id, q);
-  }
+  const todayOnly = toDateOnly(today);
+  const listByRequest = new Map(packingLists.map((l) => [l.request_id, l]));
 
   for (const r of requests) {
     const status = normalizeStatus(r.status);
 
-    if ((status === 'new' || status === 'reviewed')) {
-      const days = daysBetween(r.created_at, today);
-      if (days >= settings.nudge_new_days) {
+    if (isUpcoming(r, todayOnly)) {
+      const until = daysUntil(r.event_date, today);
+      const list = listByRequest.get(r.id);
+      if (!list && until <= PACKING_HORIZON_DAYS) {
         signals.push({
-          kind: 'unanswered', requestId: r.id, title: requestTitle(r),
-          detail: `aanvraag ligt ${days} ${days === 1 ? 'dag' : 'dagen'}`,
-          days, href: `/aanvragen/${r.id}`,
+          kind: 'packing_missing', requestId: r.id, title: requestTitle(r),
+          detail: `${whenLabel(until)}, nog geen paklijst`,
+          urgency: 1000 - until, href: `/aanvragen/${r.id}?tab=paklijst`,
+        });
+      } else if (list?.generated_at && r.cocktails_updated_at &&
+                 new Date(r.cocktails_updated_at) > new Date(list.generated_at)) {
+        signals.push({
+          kind: 'packing_stale', requestId: r.id, title: requestTitle(r),
+          detail: `${whenLabel(until)}, paklijst loopt achter op de cocktailkeuze`,
+          urgency: 900 - until, href: `/aanvragen/${r.id}?tab=paklijst`,
         });
       }
     }
 
-    if (status === 'quoted') {
-      const quote = sentQuoteByRequest.get(r.id);
-      if (quote?.sent_at) {
-        const days = daysBetween(quote.sent_at, today);
-        if (days >= settings.nudge_quote_days) {
-          signals.push({
-            kind: 'quote_silent', requestId: r.id, title: requestTitle(r),
-            detail: `offerte ${days} ${days === 1 ? 'dag' : 'dagen'} stil`,
-            days, href: `/aanvragen/${r.id}`,
-          });
-        }
+    if (status === 'new' || status === 'reviewed') {
+      const days = daysSince(r.created_at, today);
+      if (days >= settings.nudge_new_days) {
+        signals.push({
+          kind: 'unanswered', requestId: r.id, title: requestTitle(r),
+          detail: `aanvraag ligt ${days} ${days === 1 ? 'dag' : 'dagen'}`,
+          urgency: 500 + days, href: `/aanvragen/${r.id}`,
+        });
       }
     }
-
-    if (status === 'completed' && !invoicedRequestIds.has(r.id)) {
-      const days = Math.max(0, daysBetween(r.event_date, today));
-      signals.push({
-        kind: 'not_invoiced', requestId: r.id, title: requestTitle(r),
-        detail: 'klus gedaan, geen factuur',
-        days, href: `/aanvragen/${r.id}?tab=factuur`,
-      });
-    }
   }
 
-  for (const inv of invoices) {
-    if (inv.paid_on) continue;
-    const days = daysBetween(inv.due_on, today);
-    if (days > 0) {
-      const r = requestById.get(inv.request_id);
-      signals.push({
-        kind: 'invoice_overdue', requestId: inv.request_id,
-        title: r ? `${inv.invoice_number}, ${r.full_name.trim().split(/\s+/).slice(-1)[0]}` : inv.invoice_number,
-        detail: `${days} ${days === 1 ? 'dag' : 'dagen'} over termijn, ${formatEuro(inv.total_incl)}`,
-        days, href: `/aanvragen/${inv.request_id}?tab=factuur`,
-      });
-    }
-  }
-
-  return signals.sort((a, b) => b.days - a.days);
+  return signals.sort((a, b) => b.urgency - a.urgency);
 }

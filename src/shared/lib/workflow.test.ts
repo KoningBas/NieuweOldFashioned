@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { allowedTransitions, attentionSignals, isTransitionAllowed, normalizeStatus } from './workflow';
+import {
+  allowedTransitions, attentionSignals, daysUntil, isArchived, isTransitionAllowed, isUpcoming, normalizeStatus,
+} from './workflow';
 import { documentTotals, lineTotalIncl } from './money';
-
-const euro = (n: number) => `EUR ${n}`;
 
 describe('normalizeStatus', () => {
   it('maps legacy confirmed to booked', () => {
@@ -54,64 +54,98 @@ describe('allowedTransitions', () => {
   });
 });
 
+describe('isArchived', () => {
+  const today = '2026-07-18';
+
+  it('keeps a paid job in view while its date is still ahead', () => {
+    expect(isArchived({ status: 'paid', event_date: '2026-08-26' }, today)).toBe(false);
+    expect(isUpcoming({ status: 'paid', event_date: '2026-08-26' }, today)).toBe(true);
+  });
+
+  it('keeps today in view and archives yesterday', () => {
+    expect(isArchived({ status: 'booked', event_date: today }, today)).toBe(false);
+    expect(isArchived({ status: 'booked', event_date: '2026-07-17' }, today)).toBe(true);
+  });
+
+  it('archives a job that was called off, however far away it is', () => {
+    expect(isArchived({ status: 'declined', event_date: '2026-12-31' }, today)).toBe(true);
+    expect(isArchived({ status: 'cancelled', event_date: '2026-12-31' }, today)).toBe(true);
+  });
+
+  it('reads legacy confirmed as booked', () => {
+    expect(isUpcoming({ status: 'confirmed', event_date: '2026-07-19' }, today)).toBe(true);
+  });
+});
+
+describe('daysUntil', () => {
+  const today = new Date(2026, 6, 18, 22, 30); // late evening must not count as tomorrow
+
+  it('counts calendar days, not elapsed hours', () => {
+    expect(daysUntil('2026-07-18', today)).toBe(0);
+    expect(daysUntil('2026-07-19', today)).toBe(1);
+    expect(daysUntil('2026-07-17', today)).toBe(-1);
+  });
+});
+
 describe('attentionSignals', () => {
-  const settings = { nudge_new_days: 3, nudge_quote_days: 7 };
+  const settings = { nudge_new_days: 3 };
   const today = new Date(2026, 6, 18); // 18 juli 2026, local midnight
 
   const request = (over: Partial<Parameters<typeof attentionSignals>[0][number]> = {}) => ({
     id: 'r1', full_name: 'Marieke Jansen', event_type: 'Bruiloft',
     event_date: '2026-09-12', status: 'new' as const,
-    created_at: '2026-07-13T10:00:00Z', ...over,
+    created_at: '2026-07-13T10:00:00Z', cocktails_updated_at: null, ...over,
   });
 
   it('flags an unanswered request on the boundary day, not before', () => {
-    const onBoundary = attentionSignals([request({ created_at: '2026-07-15T00:00:00' })], [], [], settings, today, euro);
+    const onBoundary = attentionSignals([request({ created_at: '2026-07-15T00:00:00' })], [], settings, today);
     expect(onBoundary).toHaveLength(1);
     expect(onBoundary[0].kind).toBe('unanswered');
     expect(onBoundary[0].title).toBe('Jansen, bruiloft 12 sep');
 
-    const tooFresh = attentionSignals([request({ created_at: '2026-07-16T00:00:00' })], [], [], settings, today, euro);
+    const tooFresh = attentionSignals([request({ created_at: '2026-07-16T00:00:00' })], [], settings, today);
     expect(tooFresh).toHaveLength(0);
   });
 
-  it('flags a silent quote only after the nudge period', () => {
-    const quotes = [{ request_id: 'r1', status: 'sent' as const, sent_at: '2026-07-11T00:00:00' }];
-    const hit = attentionSignals([request({ status: 'quoted' })], quotes, [], settings, today, euro);
+  it('asks for a packing list inside the week, and stays quiet outside it', () => {
+    const soon = request({ status: 'booked', event_date: '2026-07-21', created_at: '2026-07-01T00:00:00' });
+    const hit = attentionSignals([soon], [], settings, today);
     expect(hit).toHaveLength(1);
-    expect(hit[0].kind).toBe('quote_silent');
+    expect(hit[0].kind).toBe('packing_missing');
+    expect(hit[0].detail).toBe('over 3 dagen, nog geen paklijst');
 
-    const fresh = [{ request_id: 'r1', status: 'sent' as const, sent_at: '2026-07-12T00:00:00' }];
-    expect(attentionSignals([request({ status: 'quoted' })], fresh, [], settings, today, euro)).toHaveLength(0);
+    const later = request({ status: 'booked', event_date: '2026-07-26', created_at: '2026-07-01T00:00:00' });
+    expect(attentionSignals([later], [], settings, today)).toHaveLength(0);
   });
 
-  it('flags completed without invoice, silent once an invoice exists', () => {
-    const done = request({ status: 'completed', event_date: '2026-06-28' });
-    expect(attentionSignals([done], [], [], settings, today, euro)[0].kind).toBe('not_invoiced');
-
-    const invoice = { id: 'i1', request_id: 'r1', invoice_number: 'F-2026-001', due_on: '2026-08-01', paid_on: null, total_incl: 500 };
-    expect(attentionSignals([done], [], [invoice], settings, today, euro)).toHaveLength(0);
+  it('still asks when the job is paid for — money does not pack a crate', () => {
+    const paid = request({ status: 'paid', event_date: '2026-07-19', created_at: '2026-07-01T00:00:00' });
+    expect(attentionSignals([paid], [], settings, today)[0].kind).toBe('packing_missing');
   });
 
-  it('flags overdue invoices the day after due, not on the due date', () => {
-    const overdue = { id: 'i1', request_id: 'r1', invoice_number: 'F-2026-014', due_on: '2026-07-17', paid_on: null, total_incl: 1240 };
-    const signals = attentionSignals([request({ status: 'invoiced' })], [], [overdue], settings, today, euro);
+  it('says nothing about a job that has already happened', () => {
+    const past = request({ status: 'booked', event_date: '2026-07-17', created_at: '2026-07-01T00:00:00' });
+    expect(attentionSignals([past], [], settings, today)).toHaveLength(0);
+  });
+
+  it('flags a list built before the cocktail choice moved on', () => {
+    const job = request({
+      status: 'booked', event_date: '2026-07-21', created_at: '2026-07-01T00:00:00',
+      cocktails_updated_at: '2026-07-17T12:00:00Z',
+    });
+    const lists = [{ request_id: 'r1', generated_at: '2026-07-16T12:00:00Z' }];
+    const signals = attentionSignals([job], lists, settings, today);
     expect(signals).toHaveLength(1);
-    expect(signals[0].kind).toBe('invoice_overdue');
-    expect(signals[0].detail).toContain('EUR 1240');
+    expect(signals[0].kind).toBe('packing_stale');
 
-    const dueToday = { ...overdue, due_on: '2026-07-18' };
-    expect(attentionSignals([request({ status: 'invoiced' })], [], [dueToday], settings, today, euro)).toHaveLength(0);
-
-    const paid = { ...overdue, paid_on: '2026-07-10' };
-    expect(attentionSignals([request({ status: 'invoiced' })], [], [paid], settings, today, euro)).toHaveLength(0);
+    const fresh = [{ request_id: 'r1', generated_at: '2026-07-18T12:00:00Z' }];
+    expect(attentionSignals([job], fresh, settings, today)).toHaveLength(0);
   });
 
-  it('sorts worst first', () => {
-    const requests = [
-      request({ id: 'a', created_at: '2026-07-14T00:00:00' }),
-      request({ id: 'b', full_name: 'Piet de Vries', created_at: '2026-07-08T00:00:00' }),
-    ];
-    const signals = attentionSignals(requests, [], [], settings, today, euro);
+  it('puts the most imminent crate above a request that has been waiting', () => {
+    const waiting = request({ id: 'a', created_at: '2026-07-01T00:00:00' });
+    const tomorrow = request({ id: 'b', status: 'booked', event_date: '2026-07-19', created_at: '2026-07-01T00:00:00' });
+    const signals = attentionSignals([waiting, tomorrow], [], settings, today);
     expect(signals.map((s) => s.requestId)).toEqual(['b', 'a']);
   });
 });

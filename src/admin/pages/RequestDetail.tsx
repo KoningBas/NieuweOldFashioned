@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 import { useParams, useSearchParams, Link } from 'react-router-dom';
 import { supabase } from '../../shared/lib/supabase';
 import { AdminLayout } from '../layout/AdminLayout';
-import { StatusControl } from '../components/StatusControl';
+import { StatusStepper } from '../components/StatusStepper';
 import { SkeletonBlock } from '../components/Skeleton';
+import { EmptyState } from '../components/EmptyState';
 import { TimelineTab } from './tabs/TimelineTab';
 import { QuoteTab } from './tabs/QuoteTab';
 import { CocktailsTab } from './tabs/CocktailsTab';
@@ -13,7 +14,7 @@ import { SaveBar } from '../components/SaveBar';
 import { SaveStatusProvider, useAutosave } from '../lib/saveState';
 import { formatDateLongNL, formatEuro } from '../../shared/lib/format';
 import { normalizeStatus } from '../../shared/lib/workflow';
-import { IconMail, IconMapPin, IconPhone, IconUsers } from '../components/icons';
+import { IconInbox, IconMail, IconMapPin, IconPhone, IconUsers } from '../components/icons';
 import type { QuoteRequest, QuoteStatus } from '../../shared/types/db';
 
 type TabId = 'tijdlijn' | 'offerte' | 'cocktails' | 'paklijst' | 'factuur';
@@ -93,9 +94,9 @@ function RequestDetailScreen() {
   if (!request) {
     return (
       <AdminLayout title="Aanvraag niet gevonden" back={{ to: '/aanvragen', label: 'Aanvragen' }}>
-        <div className="rounded-xl border border-white/5 bg-surface-elevated p-10 text-center text-muted">
-          Deze aanvraag bestaat niet (meer). <Link to="/aanvragen" className="text-gold-light underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light rounded">Terug naar de lijst</Link>.
-        </div>
+        <EmptyState icon={IconInbox}>
+          Deze aanvraag bestaat niet (meer). <Link to="/aanvragen" className="rounded text-gold-light underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light">Terug naar de lijst</Link>.
+        </EmptyState>
       </AdminLayout>
     );
   }
@@ -107,10 +108,16 @@ function RequestDetailScreen() {
     <AdminLayout
       title={request.full_name}
       back={{ to: '/aanvragen', label: 'Aanvragen' }}
-      actions={<StatusControl request={request} onChanged={(s: QuoteStatus) => setRequest({ ...request, status: s })} onLogged={() => setReloadKey((k) => k + 1)} />}
     >
+      {/* Status first: it drives what the rest of this screen is for. */}
+      <StatusStepper
+        request={request}
+        onChanged={(s: QuoteStatus) => setRequest({ ...request, status: s })}
+        onLogged={() => setReloadKey((k) => k + 1)}
+      />
+
       {/* Core facts — stays put while tabs switch below */}
-      <section aria-label="Kerngegevens" className="mb-6 rounded-xl border border-white/5 bg-surface-elevated p-6">
+      <section aria-label="Kerngegevens" className="mb-6 rounded-xl border border-line bg-surface-elevated shadow-panel p-6">
         <div className="grid gap-6 md:grid-cols-2">
           <div className="flex flex-col gap-3">
             <a href={`tel:${request.phone}`} className="inline-flex w-fit items-center gap-2.5 rounded text-[0.9375rem] text-white transition-colors hover:text-gold-light focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2">
@@ -136,13 +143,13 @@ function RequestDetailScreen() {
             <span className="text-[0.9375rem] text-muted">
               {packageName || 'Pakket onbekend'}{request.arrangement ? ` · ${request.arrangement}` : ''}
             </span>
-            <span className="mt-1 font-heading text-2xl text-gold-light">{formatEuro(request.estimated_total)}</span>
+            <span className="mt-1 text-[1.75rem] font-semibold leading-none text-gold-light">{formatEuro(request.estimated_total)}</span>
             <span className="text-xs uppercase tracking-wider text-muted">Geschat via wizard</span>
           </div>
         </div>
 
         {request.special_requests && (
-          <p className="mt-5 rounded-lg bg-white/[0.03] px-4 py-3 text-[0.9375rem] leading-relaxed text-white/85">
+          <p className="mt-5 rounded-lg border border-line bg-white/[0.03] px-4 py-3 text-[0.9375rem] leading-relaxed text-white/85">
             <span className="text-muted">Bijzondere verzoeken: </span>{request.special_requests}
           </p>
         )}
@@ -157,7 +164,7 @@ function RequestDetailScreen() {
             onChange={(e) => setNotes(e.target.value)}
             rows={2}
             placeholder="Alleen voor jou zichtbaar…"
-            className="w-full rounded-lg border border-white/10 bg-surface px-3 py-2.5 text-[0.9375rem] text-white placeholder:text-muted transition-colors focus:border-gold/50 focus:outline-none"
+            className="w-full rounded-lg border border-line-strong bg-surface px-3 py-2.5 text-[0.9375rem] text-white placeholder:text-muted transition-colors focus:border-gold/50 focus:outline-none"
           />
         </div>
       </section>
@@ -165,7 +172,7 @@ function RequestDetailScreen() {
       {/* Tabs */}
       {/* Five tabs no longer fit a 375px phone; scroll horizontally rather than
           cram the labels or hide one behind a menu. */}
-      <div role="tablist" aria-label="Aanvraagonderdelen" className="mb-6 flex gap-1 overflow-x-auto border-b border-white/10 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div role="tablist" aria-label="Aanvraagonderdelen" className="mb-6 flex gap-1 overflow-x-auto border-b border-line-strong [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {TABS.map((t) => {
           const disabled = t.id === 'factuur' && !invoiceReady;
           const active = tab === t.id;

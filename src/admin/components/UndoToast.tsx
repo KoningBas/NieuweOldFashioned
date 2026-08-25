@@ -15,7 +15,7 @@ export function UndoToast({ pending, onUndo, onDismiss }: Props) {
 
   return (
     <div className="undo-toast" role="status" aria-live="polite">
-      <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-surface-raised px-4 py-3 shadow-[0_16px_40px_-16px_rgb(0_0_0/0.7)]">
+      <div className="flex items-center gap-3 rounded-xl border border-line-strong bg-surface-raised px-4 py-3 shadow-[0_16px_40px_-16px_rgb(0_0_0/0.7)]">
         <span className="text-[0.9375rem] text-white/85">{pending.label}</span>
         <button
           type="button"

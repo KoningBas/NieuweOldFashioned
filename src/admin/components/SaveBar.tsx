@@ -21,7 +21,7 @@ const LABELS: Record<SaveStatus, string> = {
 };
 
 const QUIET_BUTTON =
-  'border border-white/15 text-white/85 hover:border-white/30 hover:text-white focus-visible:outline-gold-light';
+  'border border-line-strong text-white/85 hover:border-white/30 hover:text-white focus-visible:outline-gold-light';
 const LOUD_BUTTON =
   'bg-gold text-surface hover:bg-gold-light focus-visible:outline-gold-light';
 const DANGER_BUTTON =
@@ -45,7 +45,7 @@ export function SaveBar() {
   return (
     <div
       className={`save-bar mt-8 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border px-4 py-3 backdrop-blur transition-colors duration-200 ${
-        failed ? 'border-danger/40 bg-danger/10' : 'border-white/10 bg-surface-elevated/95'
+        failed ? 'border-danger/40 bg-danger/10' : 'border-line-strong bg-surface-elevated/95'
       }`}
     >
       <p role="status" aria-live="polite" className="flex min-w-0 items-center gap-2.5 text-sm">
