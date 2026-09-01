@@ -28,9 +28,6 @@ export const IconCalendar = (p: P) => (
 export const IconChecklist = (p: P) => (
   <Icon {...p}><path d="m3 7 2 2 4-4" /><path d="m3 17 2 2 4-4" /><line x1="13" y1="6" x2="21" y2="6" /><line x1="13" y1="16" x2="21" y2="16" /></Icon>
 );
-export const IconReceipt = (p: P) => (
-  <Icon {...p}><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z" /><path d="M8 7h8" /><path d="M8 11h8" /><path d="M8 15h5" /></Icon>
-);
 export const IconPackage = (p: P) => (
   <Icon {...p}><path d="M7.5 4.27 16.5 9.4" /><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" /><path d="M3.3 7 12 12l8.7-5" /><path d="M12 22V12" /></Icon>
 );

@@ -5,7 +5,7 @@ import { ThemeToggle } from '../theme';
 import { fetchNavCounts, type NavCounts } from './navCounts';
 import {
   IconCalendar, IconChecklist, IconClock, IconGlass, IconInbox, IconLogout,
-  IconMenu, IconOverview, IconPackage, IconReceipt, IconSettings, IconX,
+  IconMenu, IconOverview, IconPackage, IconSettings, IconX,
 } from '../components/icons';
 
 type IconType = ComponentType<SVGProps<SVGSVGElement> & { size?: number }>;
@@ -23,7 +23,6 @@ const WERK: NavItem[] = [
   { to: '/aanvragen', label: 'Aanvragen', icon: IconInbox, count: (c) => c.newRequests },
   { to: '/agenda', label: 'Agenda', icon: IconCalendar },
   { to: '/paklijsten', label: 'Paklijsten', icon: IconChecklist },
-  { to: '/facturen', label: 'Facturen', icon: IconReceipt, count: (c) => c.overdueInvoices },
 ];
 
 const BEHEER: NavItem[] = [
@@ -34,7 +33,7 @@ const BEHEER: NavItem[] = [
 ];
 
 export function useNavCounts(): NavCounts {
-  const [counts, setCounts] = useState<NavCounts>({ newRequests: 0, overdueInvoices: 0 });
+  const [counts, setCounts] = useState<NavCounts>({ newRequests: 0 });
   useEffect(() => {
     let alive = true;
     fetchNavCounts().then((c) => { if (alive) setCounts(c); }).catch(() => {});
@@ -105,13 +104,13 @@ export function Sidebar() {
   );
 }
 
-/** Phone navigation: bottom bar with the daily-work screens, the rest behind
+/** Phone navigation: bottom bar with the daily-work screens, beheer behind
  *  "Meer". Targets are 44px+; labels always visible under the icons. */
 export function MobileNav() {
   const { signOut } = useAuth();
   const counts = useNavCounts();
   const [moreOpen, setMoreOpen] = useState(false);
-  const tabs = WERK.slice(0, 4);
+  const tabs = WERK;
 
   return (
     <>
@@ -179,8 +178,7 @@ export function MobileNav() {
                 <IconX size={20} />
               </button>
             </div>
-            <NavEntry item={WERK[4]} counts={counts} onNavigate={() => setMoreOpen(false)} />
-            <GroupLabel>Beheer</GroupLabel>
+            {/* Only beheer left in here, so the sheet header is label enough */}
             {BEHEER.map((item) => <NavEntry key={item.to} item={item} counts={counts} onNavigate={() => setMoreOpen(false)} />)}
             <div className="mt-3 flex items-center gap-1 border-t border-line pt-3">
               <ThemeToggle />

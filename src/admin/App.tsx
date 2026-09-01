@@ -6,8 +6,7 @@ import { Requests } from './pages/Requests';
 import { RequestDetail } from './pages/RequestDetail';
 import { Agenda } from './pages/Agenda';
 import { PackingLists } from './pages/PackingLists';
-import { Invoices } from './pages/Invoices';
-import { PrintDocument } from './pages/PrintDocument';
+import { PrintQuote } from './pages/PrintQuote';
 import { ServicePackages } from './pages/ServicePackages';
 import { CocktailMenu } from './pages/CocktailMenu';
 import { Availability } from './pages/Availability';
@@ -52,9 +51,9 @@ function Gate() {
         <Route path="/quotes" element={<Navigate to="/aanvragen" replace />} />
         <Route path="/agenda" element={<Agenda />} />
         <Route path="/paklijsten" element={<PackingLists />} />
-        <Route path="/facturen" element={<Invoices />} />
-        <Route path="/print/offerte/:id" element={<PrintDocument kind="quote" />} />
-        <Route path="/print/factuur/:id" element={<PrintDocument kind="invoice" />} />
+        {/* Invoicing happens outside this panel; old bookmarks land on the list */}
+        <Route path="/facturen" element={<Navigate to="/aanvragen" replace />} />
+        <Route path="/print/offerte/:id" element={<PrintQuote />} />
         <Route path="/packages" element={<ServicePackages />} />
         <Route path="/cocktails" element={<CocktailMenu />} />
         <Route path="/openingstijden" element={<Availability />} />

@@ -9,21 +9,18 @@ import { TimelineTab } from './tabs/TimelineTab';
 import { QuoteTab } from './tabs/QuoteTab';
 import { CocktailsTab } from './tabs/CocktailsTab';
 import { PackingTab } from './tabs/PackingTab';
-import { InvoiceTab } from './tabs/InvoiceTab';
 import { SaveBar } from '../components/SaveBar';
 import { SaveStatusProvider, useAutosave } from '../lib/saveState';
 import { formatDateLongNL, formatEuro } from '../../shared/lib/format';
-import { normalizeStatus } from '../../shared/lib/workflow';
 import { IconInbox, IconMail, IconMapPin, IconPhone, IconUsers } from '../components/icons';
 import type { QuoteRequest, QuoteStatus } from '../../shared/types/db';
 
-type TabId = 'tijdlijn' | 'offerte' | 'cocktails' | 'paklijst' | 'factuur';
+type TabId = 'tijdlijn' | 'offerte' | 'cocktails' | 'paklijst';
 const TABS: { id: TabId; label: string }[] = [
   { id: 'tijdlijn', label: 'Tijdlijn' },
   { id: 'offerte', label: 'Offerte' },
   { id: 'cocktails', label: 'Cocktails' },
   { id: 'paklijst', label: 'Paklijst' },
-  { id: 'factuur', label: 'Factuur' },
 ];
 
 export function RequestDetail() {
@@ -101,9 +98,6 @@ function RequestDetailScreen() {
     );
   }
 
-  const status = normalizeStatus(request.status);
-  const invoiceReady = ['completed', 'invoiced', 'paid'].includes(status);
-
   return (
     <AdminLayout
       title={request.full_name}
@@ -170,21 +164,17 @@ function RequestDetailScreen() {
       </section>
 
       {/* Tabs */}
-      {/* Five tabs no longer fit a 375px phone; scroll horizontally rather than
-          cram the labels or hide one behind a menu. */}
+      {/* Scroll horizontally on a 375px phone rather than cram the labels. */}
       <div role="tablist" aria-label="Aanvraagonderdelen" className="mb-6 flex gap-1 overflow-x-auto border-b border-line-strong [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {TABS.map((t) => {
-          const disabled = t.id === 'factuur' && !invoiceReady;
           const active = tab === t.id;
           return (
             <button
               key={t.id}
               role="tab"
               aria-selected={active}
-              disabled={disabled}
-              title={disabled ? 'Beschikbaar zodra de klus op Uitgevoerd staat' : undefined}
               onClick={() => selectTab(t.id)}
-              className={`relative -mb-px h-12 shrink-0 px-4 text-[0.9375rem] transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:-outline-offset-2 disabled:cursor-not-allowed disabled:opacity-40 ${
+              className={`relative -mb-px h-12 shrink-0 px-4 text-[0.9375rem] transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:-outline-offset-2 ${
                 active ? 'border-b-2 border-gold text-gold-light' : 'border-b-2 border-transparent text-muted hover:text-white'
               }`}
             >
@@ -198,7 +188,6 @@ function RequestDetailScreen() {
       {tab === 'offerte' && <QuoteTab request={request} packageName={packageName} onLogged={() => setReloadKey((k) => k + 1)} onStatusChanged={(s) => setRequest({ ...request, status: s })} />}
       {tab === 'cocktails' && <CocktailsTab request={request} onCocktailsChanged={(stampedAt) => setRequest({ ...request, cocktails_updated_at: stampedAt })} />}
       {tab === 'paklijst' && <PackingTab request={request} />}
-      {tab === 'factuur' && invoiceReady && <InvoiceTab request={request} onLogged={() => setReloadKey((k) => k + 1)} onStatusChanged={(s) => setRequest({ ...request, status: s })} />}
 
       <SaveBar />
     </AdminLayout>

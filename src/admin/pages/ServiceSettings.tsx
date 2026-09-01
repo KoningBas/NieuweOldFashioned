@@ -12,7 +12,7 @@ import type { ServiceSettings as Settings } from '../../shared/types/db';
 const EDITABLE = [
   'business_name', 'business_email', 'business_phone', 'business_address',
   'kvk_number', 'vat_number', 'iban',
-  'vat_rate', 'quote_valid_days', 'invoice_due_days',
+  'vat_rate', 'quote_valid_days',
   'cocktail_price', 'min_cocktails', 'workshop_price_per_person',
   'travel_fee_near', 'travel_fee_far', 'travel_near_km_limit',
   'booking_notice_hours', 'max_guests', 'nudge_new_days', 'nudge_quote_days',
@@ -83,20 +83,19 @@ function SettingsScreen() {
   return (
     <AdminLayout title="Instellingen">
       <div className="flex max-w-4xl flex-col gap-6 pb-4">
-        <Fieldset legend="Bedrijfsgegevens" description="Deze regels staan bovenaan elke offerte en factuur.">
+        <Fieldset legend="Bedrijfsgegevens" description="Deze regels staan bovenaan elke offerte.">
           <Input label="Bedrijfsnaam" value={s.business_name} onChange={(v) => set('business_name', v)} />
           <Input label="E-mailadres" kind="email" value={s.business_email} onChange={(v) => set('business_email', v)} />
           <Input label="Telefoonnummer" kind="tel" value={s.business_phone} onChange={(v) => set('business_phone', v)} />
           <Input label="Adres" value={s.business_address} onChange={(v) => set('business_address', v)} />
         </Fieldset>
 
-        <Fieldset legend="Facturatie" description="Verplicht op een Nederlandse factuur, plus de termijnen die documenten vooraf invullen.">
+        <Fieldset legend="Offerte en btw" description="Deze gegevens horen op een Nederlandse offerte. Tarief en termijn vullen een nieuwe offerte alvast in.">
           <Input label="KVK-nummer" value={s.kvk_number ?? ''} onChange={(v) => set('kvk_number', v)} />
           <Input label="Btw-nummer" value={s.vat_number ?? ''} onChange={(v) => set('vat_number', v)} hint="Formaat NL123456789B01" />
           <Input label="IBAN" value={s.iban ?? ''} onChange={(v) => set('iban', v)} />
           <Input label="Btw-tarief (%)" kind="number" step="0.01" value={s.vat_rate} onChange={(v) => set('vat_rate', Number(v))} />
           <Input label="Offerte geldig (dagen)" kind="number" value={s.quote_valid_days} onChange={(v) => set('quote_valid_days', Number(v))} />
-          <Input label="Betaaltermijn factuur (dagen)" kind="number" value={s.invoice_due_days} onChange={(v) => set('invoice_due_days', Number(v))} />
         </Fieldset>
 
         <Fieldset legend="Prijzen" description="De offerte-wizard op de site rekent hiermee de indicatie uit.">

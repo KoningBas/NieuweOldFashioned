@@ -10,12 +10,11 @@ import {
   attentionSignals, daysUntil, isUpcoming, normalizeStatus,
   type AttentionSignal, type SignalPackingList,
 } from '../../shared/lib/workflow';
-import type { Invoice, PackingList, Quote, QuoteRequest } from '../../shared/types/db';
+import type { PackingList, Quote, QuoteRequest } from '../../shared/types/db';
 
 interface DashData {
   requests: QuoteRequest[];
-  quotes: Pick<Quote, 'request_id' | 'status' | 'total_incl' | 'valid_until'>[];
-  invoices: Invoice[];
+  quotes: Pick<Quote, 'request_id' | 'status' | 'total_incl' | 'valid_until' | 'accepted_at'>[];
   lists: Pick<PackingList, 'id' | 'request_id' | 'generated_at'>[];
   itemCounts: Map<string, { total: number; checked: number }>;
   nudgeNew: number;
@@ -42,10 +41,9 @@ export function Overview() {
   useEffect(() => {
     let alive = true;
     async function load() {
-      const [reqRes, quoteRes, invRes, listRes, setRes] = await Promise.all([
+      const [reqRes, quoteRes, listRes, setRes] = await Promise.all([
         supabase.from('quote_requests').select('*'),
-        supabase.from('quotes').select('request_id, status, total_incl, valid_until'),
-        supabase.from('invoices').select('*'),
+        supabase.from('quotes').select('request_id, status, total_incl, valid_until, accepted_at'),
         supabase.from('packing_lists').select('id, request_id, generated_at'),
         supabase.from('service_settings').select('nudge_new_days').limit(1).maybeSingle(),
       ]);
@@ -71,7 +69,6 @@ export function Overview() {
       setData({
         requests: reqRes.data ?? [],
         quotes: quoteRes.error ? [] : (quoteRes.data ?? []),
-        invoices: invRes.error ? [] : (invRes.data ?? []),
         lists,
         itemCounts,
         nudgeNew: setRes.data?.nudge_new_days ?? 3,
@@ -90,11 +87,14 @@ export function Overview() {
     const yearStart = toDateOnly(new Date(now.getFullYear(), 0, 1));
     const yearEnd = toDateOnly(new Date(now.getFullYear(), 11, 31));
 
-    // Revenue comes from invoices, never from wizard estimates.
-    const revenueMonth = data.invoices.filter((i) => i.issued_on >= monthStart).reduce((s, i) => s + i.total_incl, 0);
-    const revenueYear = data.invoices.filter((i) => i.issued_on >= yearStart).reduce((s, i) => s + i.total_incl, 0);
+    // Revenue comes from accepted quotes, never from wizard estimates.
+    const accepted = data.quotes
+      .filter((q) => q.status === 'accepted' && q.accepted_at)
+      .map((q) => ({ on: q.accepted_at!.slice(0, 10), total: q.total_incl }));
+    const revenueMonth = accepted.filter((q) => q.on >= monthStart && q.on <= monthEnd).reduce((s, q) => s + q.total, 0);
+    const revenueYear = accepted.filter((q) => q.on >= yearStart && q.on <= yearEnd).reduce((s, q) => s + q.total, 0);
 
-    // Jobs are counted by the day they happen, whatever the invoice did.
+    // Jobs are counted by the day they happen, whatever the quote did.
     const live = data.requests.filter((r) => !['declined', 'cancelled'].includes(normalizeStatus(r.status)));
     const jobsMonth = live.filter((r) => r.event_date >= monthStart && r.event_date <= monthEnd).length;
     const jobsYear = live.filter((r) => r.event_date >= yearStart && r.event_date <= yearEnd).length;

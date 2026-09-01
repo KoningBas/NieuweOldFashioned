@@ -65,6 +65,6 @@ export async function setActive(table: Archivable, id: string, active: boolean):
 export function usageSentence(kind: Archivable, name: string, count: number): string {
   const jobs = count === 1 ? '1 aanvraag' : `${count} aanvragen`;
   return kind === 'service_packages'
-    ? `“${name}” staat in ${jobs}. Verwijderen zou die offertes en facturen onvolledig maken. Op inactief zetten haalt het pakket van de site en uit de offerte-wizard, maar laat de historie heel.`
+    ? `“${name}” staat in ${jobs}. Verwijderen zou die offertes onvolledig maken. Op inactief zetten haalt het pakket van de site en uit de offerte-wizard, maar laat de historie heel.`
     : `“${name}” staat ingepland bij ${jobs}. Verwijderen zou hem daar zonder waarschuwing uit halen. Op inactief zetten haalt hem van de kaart, maar laat de geplande klussen heel.`;
 }

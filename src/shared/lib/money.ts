@@ -1,4 +1,4 @@
-// Money math for quotes and invoices. Line prices are VAT-inclusive (the
+// Money math for quotes. Line prices are VAT-inclusive (the
 // customer-facing choice); the VAT specification is computed back from them.
 // Rounding happens per line total and then per rate group — never per unit —
 // so the printed sum always equals the sum of the printed lines.

@@ -104,30 +104,6 @@ export interface QuoteLine {
   sort_order: number;
 }
 
-export interface Invoice {
-  id: string;
-  request_id: string;
-  quote_id: string | null;
-  invoice_number: string;
-  issued_on: string;
-  due_on: string;
-  paid_on: string | null;
-  total_incl: number;
-  notes: string | null;
-  created_at: string;
-}
-
-export interface InvoiceLine {
-  id: string;
-  invoice_id: string;
-  description: string;
-  quantity: number;
-  unit: string;
-  unit_price_incl: number;
-  vat_rate: number;
-  sort_order: number;
-}
-
 export type PackingCategory =
   | 'sterke_drank'
   | 'mixers'

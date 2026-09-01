@@ -4,7 +4,7 @@ import { supabase } from '../../shared/lib/supabase';
 import { formatEuro } from '../../shared/lib/format';
 import { documentTotals, lineTotalIncl } from '../../shared/lib/money';
 import { IconPrinter } from '../components/icons';
-import type { Invoice, InvoiceLine, Quote, QuoteLine, QuoteRequest, ServiceSettings } from '../../shared/types/db';
+import type { Quote, QuoteLine, QuoteRequest, ServiceSettings } from '../../shared/types/db';
 
 const NL_LONG = new Intl.DateTimeFormat('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' });
 const fmtDate = (d: string) => NL_LONG.format(new Date(`${d}T00:00:00`));
@@ -13,14 +13,14 @@ interface Doc {
   number: string;
   issuedOn: string;
   deadline: string;
-  lines: (QuoteLine | InvoiceLine)[];
+  lines: QuoteLine[];
   request: QuoteRequest;
   settings: ServiceSettings;
 }
 
-/** A4 print view for quote and invoice. Always light — this goes to paper.
+/** A4 print view for a quote. Always light — this goes to paper.
  *  Ctrl+P (or the button) gives a clean PDF; buttons carry .no-print. */
-export function PrintDocument({ kind }: { kind: 'quote' | 'invoice' }) {
+export function PrintQuote() {
   const { id } = useParams<{ id: string }>();
   const [doc, setDoc] = useState<Doc | null>(null);
   const [failed, setFailed] = useState(false);
@@ -36,15 +36,11 @@ export function PrintDocument({ kind }: { kind: 'quote' | 'invoice' }) {
     if (!id) return;
     let alive = true;
     async function load() {
-      const table = kind === 'quote' ? 'quotes' : 'invoices';
-      const lineTable = kind === 'quote' ? 'quote_lines' : 'invoice_lines';
-      const fk = kind === 'quote' ? 'quote_id' : 'invoice_id';
-
-      const { data: record, error } = await supabase.from(table).select('*').eq('id', id).maybeSingle();
+      const { data: record, error } = await supabase.from('quotes').select('*').eq('id', id).maybeSingle();
       if (!alive || error || !record) { if (alive) setFailed(true); return; }
 
       const [linesRes, reqRes, setRes] = await Promise.all([
-        supabase.from(lineTable).select('*').eq(fk, id).order('sort_order'),
+        supabase.from('quote_lines').select('*').eq('quote_id', id).order('sort_order'),
         supabase.from('quote_requests').select('*').eq('id', record.request_id).single(),
         supabase.from('service_settings').select('*').limit(1).single(),
       ]);
@@ -52,9 +48,9 @@ export function PrintDocument({ kind }: { kind: 'quote' | 'invoice' }) {
       if (reqRes.error || setRes.error) { setFailed(true); return; }
 
       setDoc({
-        number: kind === 'quote' ? (record as Quote).quote_number : (record as Invoice).invoice_number,
-        issuedOn: kind === 'quote' ? (record as Quote).created_at.slice(0, 10) : (record as Invoice).issued_on,
-        deadline: kind === 'quote' ? (record as Quote).valid_until : (record as Invoice).due_on,
+        number: (record as Quote).quote_number,
+        issuedOn: (record as Quote).created_at.slice(0, 10),
+        deadline: (record as Quote).valid_until,
         lines: linesRes.data ?? [],
         request: reqRes.data,
         settings: setRes.data,
@@ -62,7 +58,7 @@ export function PrintDocument({ kind }: { kind: 'quote' | 'invoice' }) {
     }
     load();
     return () => { alive = false; };
-  }, [id, kind]);
+  }, [id]);
 
   const totals = useMemo(() => documentTotals(doc?.lines ?? []), [doc]);
 
@@ -74,7 +70,6 @@ export function PrintDocument({ kind }: { kind: 'quote' | 'invoice' }) {
   }
 
   const { request, settings } = doc;
-  const title = kind === 'quote' ? 'Offerte' : 'Factuur';
 
   return (
     <div className="min-h-screen bg-surface text-white print:bg-[#fff]">
@@ -117,11 +112,11 @@ export function PrintDocument({ kind }: { kind: 'quote' | 'invoice' }) {
             </div>
           </div>
           <div className="text-right">
-            <h1 className="font-heading text-2xl">{title} {doc.number}</h1>
+            <h1 className="font-heading text-2xl">Offerte {doc.number}</h1>
             <dl className="mt-2 text-sm leading-relaxed text-muted">
               <div><dt className="inline">Datum: </dt><dd className="inline text-white/90">{fmtDate(doc.issuedOn)}</dd></div>
               <div>
-                <dt className="inline">{kind === 'quote' ? 'Geldig tot: ' : 'Vervaldatum: '}</dt>
+                <dt className="inline">Geldig tot: </dt>
                 <dd className="inline text-white/90">{fmtDate(doc.deadline)}</dd>
               </div>
               <div><dt className="inline">Evenement: </dt><dd className="inline text-white/90">{request.event_type}, {fmtDate(request.event_date)}</dd></div>
@@ -168,17 +163,10 @@ export function PrintDocument({ kind }: { kind: 'quote' | 'invoice' }) {
 
         {/* Footer terms */}
         <footer className="mt-10 border-t border-line-strong pt-5 text-sm leading-relaxed text-muted">
-          {kind === 'quote' ? (
-            <p>
-              Deze offerte is geldig tot {fmtDate(doc.deadline)}. Alle bedragen zijn inclusief btw.
-              Akkoord? Reageer op de e-mail of bel {settings.business_phone || 'ons'} — dan leggen wij de datum definitief vast.
-            </p>
-          ) : (
-            <p>
-              Graag het totaalbedrag vóór {fmtDate(doc.deadline)} overmaken op {settings.iban || '—'} t.n.v. {settings.business_name},
-              onder vermelding van {doc.number}. Alle bedragen zijn inclusief btw.
-            </p>
-          )}
+          <p>
+            Deze offerte is geldig tot {fmtDate(doc.deadline)}. Alle bedragen zijn inclusief btw.
+            Akkoord? Reageer op de e-mail of bel {settings.business_phone || 'ons'} — dan leggen wij de datum definitief vast.
+          </p>
         </footer>
       </div>
     </div>
