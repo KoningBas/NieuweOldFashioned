@@ -10,7 +10,7 @@ export function App() {
   return (
     <>
       <Nav active="locatie" cta={{ href: '#offerte', label: 'Offerte aanvragen', short: 'Offerte' }} />
-      <main>
+      <main id="hoofdinhoud" tabIndex={-1}>
         <Hero />
         <AboutSection />
         <SfeerSection />

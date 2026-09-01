@@ -5,11 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>The Old Fashioned | Cocktailbar Rijssen</title>
   <meta name="description" content="Premium cocktailbar in het centrum van Rijssen. Signature cocktails, workshops en bartending op locatie. Grotestraat 12, Rijssen.">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🥃</text></svg>">
+  <link rel="canonical" href="https://www.oldfashionedbar.nl/">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <meta name="theme-color" content="#0D0D0D">
+  <meta property="og:site_name" content="The Old Fashioned">
+  <meta property="og:locale" content="nl_NL">
   <meta property="og:title" content="The Old Fashioned | Cocktailbar Rijssen">
   <meta property="og:description" content="Premium cocktailbar in het centrum van Rijssen. Signature cocktails, workshops en bartending op locatie.">
   <meta property="og:type" content="website">
-  <meta property="og:image" content="OldImages/Oldmuur.png">
+  <meta property="og:url" content="https://www.oldfashionedbar.nl/">
+  <meta property="og:image" content="https://www.oldfashionedbar.nl/OldImages/Oldmuur.png">
+  <meta property="og:image:alt" content="De gevel van The Old Fashioned aan de Grotestraat in Rijssen">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -198,6 +206,8 @@
       text-decoration: none;
       transition: color 180ms ease;
     }
+    /* Two rows sit under one rule, not two. */
+    .menu-foot + .menu-foot { margin-top: 0; padding-top: 10px; border-top: none; }
     .menu-foot:hover { color: #fff; }
     .menu-foot-sep { color: rgba(255,255,255,0.3); }
     .menu-foot-link { color: #C8922A; }
@@ -313,28 +323,13 @@
     .tile-text { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 0.86rem;
                  text-transform: uppercase; letter-spacing: 0.13em; line-height: 1.3; }
     @media (min-width: 1024px) { .tile-text { font-size: 0.95rem; letter-spacing: 0.16em; } }
-    /* static tiles */
+    /* The three tiles are all static now; none of them links anywhere. */
     .tile--still { box-shadow: inset 0 0 0 1px rgba(255,255,255,0.07), 0 18px 40px -28px rgba(0,0,0,0.9); }
     .tile--still .tile-text { color: #E8B86D; }
-    /* the one clickable tile — earns a gold frame, a lift and an arrow */
-    .tile--link { text-decoration: none;
-      box-shadow: inset 0 0 0 1px rgba(200,146,42,0.45), 0 18px 40px -26px rgba(0,0,0,0.9);
-      transition: transform 400ms cubic-bezier(0.16,1,0.3,1), box-shadow 400ms cubic-bezier(0.16,1,0.3,1); }
-    .tile--link .tile-text { color: #F0C060; }
-    .tile--link .tile-arrow { color: #F0C060; flex-shrink: 0;
-      transition: transform 400ms cubic-bezier(0.16,1,0.3,1); }
-    .tile--link:hover { transform: translateY(-4px);
-      box-shadow: inset 0 0 0 1px rgba(240,192,96,0.85), 0 30px 56px -24px rgba(0,0,0,0.95), 0 0 40px -14px rgba(200,146,42,0.5); }
-    .tile--link:hover .tile-img { transform: scale(1.06); }
-    .tile--link:hover .tile-arrow { transform: translateX(5px); }
-    .tile--link:active { transform: translateY(-1px); }
-    .tile--link:focus-visible { outline: 2px solid #E8B86D; outline-offset: 3px; }
     @media (prefers-reduced-motion: reduce) {
       html { scroll-behavior: auto; }
       .btn-primary, .btn-ghost { transition: none !important; }
-      .tile-img, .tile--link, .tile-arrow, .card-img { transition: none !important; }
-      .tile--link:hover, .tile--link:active { transform: none; }
-      .tile--link:hover .tile-img { transform: none; }
+      .tile-img, .card-img { transition: none !important; }
       .js-reveal .fade-section { opacity: 1; transform: none; transition: opacity 0.2s ease; }
     }
 
@@ -354,6 +349,43 @@
       .eyebrow { font-size: 0.95rem; letter-spacing: 0.3em; margin-right: -0.3em; }
     }
 
+    /* Skip link — mirrors src/shared/components/Nav.tsx. Sits off-screen until
+       it takes focus, so the first Tab on the page jumps past the navigation. */
+    .skip-link {
+      position: absolute;
+      left: 12px;
+      top: -100px;
+      z-index: 60;
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      padding: 0 18px;
+      border-radius: 8px;
+      background: #0D0D0D;
+      border: 1px solid #E8B86D;
+      color: #fff;
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: 1rem;
+      text-decoration: none;
+      transition: top 160ms ease-out;
+    }
+    .skip-link:focus { top: 12px; outline: 2px solid #E8B86D; outline-offset: 2px; }
+    /* Clears the hamburger, which sits in the same corner, so a mouse user
+       who tabbed here can still reach the menu button. */
+    @media (max-width: 767px) { .skip-link { left: 64px; } }
+    @media (prefers-reduced-motion: reduce) { .skip-link { transition: none; } }
+
+    /* Footer navigation. Bare text links were ~24px tall, under the 44px a
+       thumb needs; the padding is what makes them tappable, so it lives here
+       rather than being nudged per link. */
+    .footer-nav a,
+    .footer-contact a {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      padding-block: 2px;
+    }
+
     /* Focus states */
     .nav-btn:focus-visible { outline: 2px solid rgba(255,255,255,0.6); outline-offset: 2px; }
     .menu-link:focus-visible { outline: 2px solid #C8922A; outline-offset: 2px; border-radius: 4px; }
@@ -362,6 +394,8 @@
   </style>
 </head>
 <body>
+
+<a href="#hoofdinhoud" class="skip-link">Naar de inhoud</a>
 
 <!-- ================================================================
   HEADER / NAV
@@ -410,7 +444,12 @@
     <li class="menu-row" style="--i:1"><a href="/workshops/" class="menu-link font-heading"><span class="menu-label">Workshops</span></a></li>
     <li class="menu-row" style="--i:2"><a href="/locatie/" class="menu-link font-heading"><span class="menu-label">Op Locatie</span></a></li>
   </ul>
-  <a href="#locatie" class="menu-foot" style="--i:3">
+  <a href="tel:+31548519804" class="menu-foot" style="--i:3">
+    <span class="menu-foot-link">0548 51 98 04</span>
+    <span class="menu-foot-sep" aria-hidden="true">·</span>
+    <span>Bel de bar</span>
+  </a>
+  <a href="#locatie" class="menu-foot" style="--i:4">
     <span>Grotestraat 12, Rijssen</span>
     <span class="menu-foot-sep" aria-hidden="true">·</span>
     <span class="menu-foot-link">Openingstijden</span>
@@ -420,7 +459,7 @@
 <!-- ================================================================
   MAIN
 ================================================================ -->
-<main class="flex w-full flex-col items-center">
+<main id="hoofdinhoud" tabindex="-1" class="flex w-full flex-col items-center">
 
   <!-- SECTION 1: HERO -->
   <section id="hero" class="relative flex w-full justify-center max-w-none" style="height:min(66.67vw,100svh);min-height:760px;">
@@ -449,7 +488,7 @@
         Alles wat je drinkt maken we met de hand. In onze bar in Rijssen, of bij jou op locatie.
       </p>
       <div class="flex flex-wrap gap-3 pt-4 justify-center pointer-events-auto">
-        <a href="#workshops" class="btn-primary rounded-md px-8 py-4 text-base sm:text-lg font-body no-underline w-full sm:w-auto text-center">
+        <a href="/workshops/#reserveren" class="btn-primary rounded-md px-8 py-4 text-base sm:text-lg font-body no-underline w-full sm:w-auto text-center">
           Boek een workshop
         </a>
         <a href="#over-ons" class="btn-ghost rounded-md px-8 py-4 text-base sm:text-lg font-body no-underline w-full sm:w-auto text-center">
@@ -471,23 +510,22 @@
           The Old Fashioned is een cocktailbar in het centrum van Rijssen. Een historisch pand, een moderne kaart. Van signature cocktails tot workshops en bartending op jouw feest: alles maken we met de hand.
         </p>
       </div>
-      <!-- Drie vierkanten: cocktailkaart · food & bites · high cocktail -->
+      <!-- Drie vierkanten: signature cocktails · food & bites · high cocktail -->
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-5 mt-4 sm:mt-6 w-full">
 
-        <!-- 1. Cocktailkaart — het enige klikbare vierkant -->
-        <a href="/locatie/#cocktailkaart" class="tile tile--link">
+        <!-- 1. Signature cocktails -->
+        <div class="tile tile--still">
           <img src="OldImages/Vuurcock.png" alt="Cocktail met een vlam, geshaked achter de bar in Rijssen" class="tile-img" loading="lazy">
           <div class="tile-tone"></div>
           <div class="tile-scrim"></div>
           <div class="tile-label">
-            <span class="tile-text">Bekijk de cocktailkaart</span>
-            <svg class="tile-arrow" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            <span class="tile-text">Signature cocktails</span>
           </div>
-        </a>
+        </div>
 
         <!-- 2. Food & Bites -->
         <div class="tile tile--still">
-          <img src="SushiFood&amp;Bites.png" alt="Sushi en bites op de bar" class="tile-img" loading="lazy">
+          <img src="OldImages/SushiFoodBites.jpg" alt="Sushi en bites op de bar" class="tile-img" loading="lazy">
           <div class="tile-tone"></div>
           <div class="tile-scrim"></div>
           <div class="tile-label">
@@ -654,16 +692,26 @@
             <span class="font-body text-base text-muted">Gesloten</span>
           </div>
         </div>
-        <!-- Adres -->
-        <div class="flex flex-col gap-1.5 mt-2">
+        <!-- Adres en contact -->
+        <div class="footer-contact flex flex-col gap-1.5 mt-2">
           <p class="eyebrow">Adres</p>
           <p class="font-body text-base text-prose">Grotestraat 12<br>7461 KG Rijssen</p>
+          <a href="https://www.google.com/maps/dir/?api=1&amp;destination=The%20Old%20Fashioned%2C%20Grotestraat%2012%2C%207461%20KG%20Rijssen"
+             class="font-body text-base no-underline text-gold transition-colors hover:text-gold-light">
+            Plan je route
+          </a>
+        </div>
+
+        <div class="footer-contact flex flex-col gap-1.5">
+          <p class="eyebrow">Contact</p>
+          <a href="tel:+31548519804" class="font-body text-base no-underline text-gold transition-colors hover:text-gold-light">0548 51 98 04</a>
+          <a href="mailto:Info@oldfashionedbar.nl" class="font-body text-base no-underline text-gold transition-colors hover:text-gold-light">Info@oldfashionedbar.nl</a>
         </div>
       </div>
 
-      <!-- Kaart -->
+      <!-- Sfeerbeeld: de kaart in handen van een gast -->
       <div class="w-full lg:w-1/2 relative overflow-hidden rounded-sm aspect-[4/3] lg:aspect-auto lg:min-h-[400px]">
-        <img src="OldImages/Kaart.png" alt="Locatie The Old Fashioned Rijssen" class="absolute inset-0 h-full w-full object-cover" loading="lazy">
+        <img src="OldImages/Kaart.png" alt="Gast bladert door de kaart aan een tafel in de bar" class="absolute inset-0 h-full w-full object-cover" loading="lazy">
         <div class="absolute inset-0 bg-gradient-to-t from-black/30 to-transparent"></div>
       </div>
 
@@ -698,12 +746,12 @@
     <!-- Col 2: Navigatie -->
     <div class="flex flex-col gap-4">
       <h3 class="font-heading text-lg text-white">Navigatie</h3>
-      <ul class="list-none p-0 m-0 flex flex-col gap-2">
+      <ul class="footer-nav list-none p-0 m-0 flex flex-col">
         <li><a href="#over-ons" class="font-body text-base no-underline text-muted transition-colors hover:text-white">De Bar</a></li>
+        <li><a href="/workshops/" class="font-body text-base no-underline text-muted transition-colors hover:text-white">Cocktailworkshops</a></li>
+        <li><a href="/locatie/" class="font-body text-base no-underline text-muted transition-colors hover:text-white">Cocktails op Locatie</a></li>
         <li><a href="#bartending" class="font-body text-base no-underline text-muted transition-colors hover:text-white">Bartending op Locatie</a></li>
         <li><a href="#workshops" class="font-body text-base no-underline text-muted transition-colors hover:text-white">Workshops in de Bar</a></li>
-        <li><a href="#op-locatie" class="font-body text-base no-underline text-muted transition-colors hover:text-white">Workshop op Locatie</a></li>
-        <li><a href="/locatie/" class="font-body text-base no-underline text-muted transition-colors hover:text-white">Cocktails op Locatie</a></li>
         <li><a href="#locatie" class="font-body text-base no-underline text-muted transition-colors hover:text-white">Openingstijden &amp; Locatie</a></li>
       </ul>
     </div>
@@ -718,16 +766,23 @@
         <div class="flex justify-between gap-4"><span class="font-body text-base text-muted">Vr – Za</span><span class="font-body text-base text-prose">14:00–02:00</span></div>
         <div class="flex justify-between"><span class="font-body text-base text-muted">Zo – Ma</span><span class="font-body text-base text-muted">Gesloten</span></div>
       </div>
-      <a href="mailto:Theqingzakelijk@gmail.com" class="font-body text-base no-underline text-gold transition-colors hover:text-gold-light mt-1">Theqingzakelijk@gmail.com</a>
+      <div class="footer-contact flex flex-col mt-1">
+        <a href="tel:+31548519804" class="font-body text-base no-underline text-gold transition-colors hover:text-gold-light">0548 51 98 04</a>
+        <a href="mailto:Info@oldfashionedbar.nl" class="font-body text-base no-underline text-gold transition-colors hover:text-gold-light">Info@oldfashionedbar.nl</a>
+      </div>
     </div>
 
   </div>
 
   <!-- Footer bar -->
-  <div class="px-4 py-4 flex flex-col sm:flex-row items-center justify-between gap-3 max-w-[1200px] mx-auto" style="border-top:1px solid rgba(255,255,255,0.08);">
-    <p class="font-body text-base text-center sm:text-left text-prose">
+  <!-- Three items only fit on one line from 1024px up; below that they stack,
+       so neither the copyright nor the NIX18 line breaks mid-sentence. -->
+  <div class="footer-contact px-4 py-4 flex flex-col lg:flex-row items-center justify-between gap-x-6 gap-y-1 max-w-[1200px] mx-auto" style="border-top:1px solid rgba(255,255,255,0.08);">
+    <p class="font-body text-base text-center lg:text-left text-prose">
       &copy; 2026 The Old Fashioned. Alle rechten voorbehouden.
     </p>
+    <p class="font-body text-base text-center text-muted whitespace-nowrap">Geen 18 jaar, geen alcohol.</p>
+    <a href="/privacy/" class="rounded font-body text-base no-underline text-muted transition-colors hover:text-white">Privacyverklaring</a>
   </div>
 
 </footer>

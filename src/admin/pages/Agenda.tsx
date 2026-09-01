@@ -44,7 +44,7 @@ const KIND_META: Record<ItemKind, { label: string; chip: string; dot: string }> 
   // Filled gold: the day is yours. Outline: promised, not yet booked. Dot: a lead.
   geboekt: { label: 'Geboekt', chip: 'border-gold bg-gold/20 text-gold-light', dot: 'bg-gold' },
   offerte: { label: 'Offerte open', chip: 'border-gold/40 border-dashed bg-transparent text-gold-light/90', dot: 'bg-transparent border border-gold/70' },
-  aanvraag: { label: 'Aanvraag', chip: 'border-line-strong bg-white/5 text-white/75', dot: 'bg-white/50' },
+  aanvraag: { label: 'Aanvraag', chip: 'border-info/50 bg-info/20 text-info', dot: 'bg-info' },
 };
 
 const WEEKDAY_SHORT = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'];
@@ -167,7 +167,7 @@ export function Agenda() {
       <div className="mb-4 flex flex-wrap gap-x-5 gap-y-1.5 text-sm text-muted" aria-hidden="true">
         <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-gold" /> Geboekt</span>
         <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full border border-gold/70" /> Offerte open</span>
-        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-white/50" /> Nieuwe aanvraag</span>
+        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-info" /> Nieuwe aanvraag</span>
         <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-white/20" /> Geblokkeerd</span>
       </div>
 
@@ -276,14 +276,6 @@ const HATCH: React.CSSProperties = {
 
 function DayChip({ r }: { r: AgendaRequest }) {
   const kind = kindOf(r.status)!;
-  if (kind === 'aanvraag') {
-    return (
-      <span className="flex items-center gap-1.5 truncate px-1 text-xs text-white/70">
-        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-white/50" aria-hidden="true" />
-        <span className="truncate">{r.full_name.split(/\s+/).slice(-1)[0]}</span>
-      </span>
-    );
-  }
   return (
     <span className={`block truncate rounded-md border px-1.5 py-1 text-xs leading-tight ${KIND_META[kind].chip}`}>
       <span className="font-medium">{r.event_city}</span>

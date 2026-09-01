@@ -47,6 +47,20 @@ export function Step4Contact({
         <textarea rows={2} value={specialRequests} onChange={(e) => onSpecialRequestsChange(e.target.value)} className="w-full rounded-lg bg-surface border border-white/15 px-4 py-3 text-base md:px-5 md:py-3.5 md:text-lg md:min-h-[8rem] text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light" />
       </label>
 
+      {/* AVG art. 13: say what happens to the data where it is handed over,
+          not only in a link at the bottom of the page. */}
+      <p className="mb-5 md:mb-6 text-sm md:text-base text-prose leading-[1.6]">
+        We gebruiken je gegevens alleen om deze aanvraag te beantwoorden en de boeking te regelen.
+        Wat we bewaren en hoe lang staat in de{' '}
+        <a
+          href="/privacy/"
+          className="rounded text-gold-light underline underline-offset-4 decoration-gold/40 transition-colors duration-200 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2 motion-reduce:transition-none"
+        >
+          privacyverklaring
+        </a>
+        .
+      </p>
+
       {submitError && <p role="alert" className="text-danger mb-5 md:mb-6">{submitError}</p>}
 
       <div className="flex gap-4">

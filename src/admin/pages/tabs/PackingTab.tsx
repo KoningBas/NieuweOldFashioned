@@ -29,6 +29,9 @@ export function PackingTab({ request }: Props) {
   const [sortMode, setSortMode] = useState<SortMode>('categorie');
   const [busy, setBusy] = useState(false);
   const [confirmRegenerate, setConfirmRegenerate] = useState(false);
+  // One row menu at a time, and a fresh manual row takes the caret.
+  const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
+  const [focusId, setFocusId] = useState<string | null>(null);
 
   // Read-only summary of the choice made on the Cocktails tab.
   const [chosenSummary, setChosenSummary] = useState<{ name: string; count: number }[]>([]);
@@ -82,6 +85,23 @@ export function PackingTab({ request }: Props) {
     return () => { alive = false; };
   }, [request.id]);
 
+  // A row menu closes on Escape or on a click anywhere outside it.
+  useEffect(() => {
+    if (!menuOpenId) return;
+    function onDown(e: MouseEvent) {
+      if (!(e.target as HTMLElement).closest('[data-row-menu]')) setMenuOpenId(null);
+    }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === 'Escape') setMenuOpenId(null);
+    }
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [menuOpenId]);
+
   const checkedCount = items.filter((i) => i.is_checked).length;
   const plannedTotal = chosenSummary.reduce((sum, c) => sum + c.count, 0);
   // The cocktail choice moved on after this list was built.
@@ -123,7 +143,10 @@ export function PackingTab({ request }: Props) {
       list_id: list.id, name: '', category: 'barmateriaal', perishability: 'houdbaar',
       quantity: 1, unit: 'st', origin: 'manual', sort_order: sort,
     }).select().single();
-    if (!error && data) setItems((prev) => [...prev, data]);
+    if (!error && data) {
+      setItems((prev) => [...prev, data]);
+      setFocusId(data.id);
+    }
   }
 
   function patchItem(id: string, patch: Partial<PackingListItem>) {
@@ -206,9 +229,14 @@ export function PackingTab({ request }: Props) {
   }
 
   // --- The checklist itself ---------------------------------------------
+  // Hand-added rows keep their own list at the bottom, so a new row lands where
+  // you clicked rather than disappearing into a category halfway up the page.
+  const manualItems = items.filter((i) => i.origin === 'manual');
+  const generated = items.filter((i) => i.origin !== 'manual');
+
   const groups = sortMode === 'categorie'
-    ? CATEGORY_ORDER.map((c) => ({ key: c as string, label: CATEGORY_LABELS[c], rows: items.filter((i) => i.category === c) }))
-    : PERISHABILITY_ORDER.map((p) => ({ key: p as string, label: PERISHABILITY_LABELS[p], rows: items.filter((i) => i.perishability === p) }));
+    ? CATEGORY_ORDER.map((c) => ({ key: c as string, label: CATEGORY_LABELS[c], rows: generated.filter((i) => i.category === c) }))
+    : PERISHABILITY_ORDER.map((p) => ({ key: p as string, label: PERISHABILITY_LABELS[p], rows: generated.filter((i) => i.perishability === p) }));
 
   return (
     <div className="flex flex-col gap-5">
@@ -291,8 +319,9 @@ export function PackingTab({ request }: Props) {
             {group.label}
             <span className="font-normal normal-case tracking-normal">({group.rows.filter((r) => r.is_checked).length}/{group.rows.length})</span>
           </h3>
-          <ul className="overflow-hidden rounded-xl border border-line bg-surface-elevated shadow-panel">
-            {group.rows.map((item) => (
+          {/* No overflow-hidden here: it would clip the row menu popover. */}
+          <ul className="rounded-xl border border-line bg-surface-elevated shadow-panel">
+            {group.rows.map((item, index) => (
               <li key={item.id} className="group flex min-h-[3.5rem] items-center gap-1 border-b border-line last:border-b-0">
                 {/* Full-width tap area for the check */}
                 <button
@@ -300,7 +329,9 @@ export function PackingTab({ request }: Props) {
                   role="checkbox"
                   aria-checked={item.is_checked}
                   aria-label={`${item.name || 'Naamloos artikel'}, ${item.quantity} ${item.unit}`}
-                  className="flex min-h-[3.5rem] min-w-0 flex-1 items-center gap-3.5 px-4 text-left transition-colors duration-150 hover:bg-white/[0.03] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold-light"
+                  className={`flex min-h-[3.5rem] min-w-0 flex-1 items-center gap-3.5 px-4 text-left transition-colors duration-150 hover:bg-white/[0.03] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold-light ${
+                    index === 0 ? 'rounded-tl-xl ' : ''
+                  }${index === group.rows.length - 1 ? 'rounded-bl-xl' : ''}`}
                 >
                   <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-2 transition-colors duration-150 ${
                     item.is_checked ? 'border-gold bg-gold text-surface' : 'border-white/25'
@@ -316,9 +347,10 @@ export function PackingTab({ request }: Props) {
                     {item.quantity} {item.unit}
                   </span>
                 </button>
-                <details className="relative shrink-0">
+                <details data-row-menu open={menuOpenId === item.id} className="relative shrink-0">
                   <summary
                     aria-label={`Bewerk ${item.name || 'artikel'}`}
+                    onClick={(e) => { e.preventDefault(); setMenuOpenId(menuOpenId === item.id ? null : item.id); }}
                     className="flex h-11 w-11 cursor-pointer list-none items-center justify-center rounded-lg text-muted transition-colors duration-150 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light [&::-webkit-details-marker]:hidden"
                   >
                     ⋯
@@ -385,6 +417,69 @@ export function PackingTab({ request }: Props) {
           </ul>
         </section>
       ))}
+
+      {manualItems.length > 0 && (
+        <section aria-label="Eigen regels">
+          <h3 className="mb-2 flex items-baseline gap-2 text-sm font-semibold uppercase tracking-wider text-muted">
+            Eigen regels
+            <span className="font-normal normal-case tracking-normal">({manualItems.filter((r) => r.is_checked).length}/{manualItems.length})</span>
+          </h3>
+          <ul className="rounded-xl border border-line bg-surface-elevated shadow-panel">
+            {manualItems.map((item) => (
+              <li key={item.id} className="flex items-center gap-2 border-b border-line px-3 py-2.5 last:border-b-0">
+                <button
+                  onClick={() => toggleItem(item)}
+                  role="checkbox"
+                  aria-checked={item.is_checked}
+                  aria-label={`${item.name || 'Naamloos artikel'} afvinken`}
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg transition-colors duration-150 hover:bg-white/[0.03] focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light"
+                >
+                  <span className={`flex h-6 w-6 items-center justify-center rounded-md border-2 transition-colors duration-150 ${
+                    item.is_checked ? 'border-gold bg-gold text-surface' : 'border-white/25'
+                  }`}>
+                    {item.is_checked && (
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>
+                    )}
+                  </span>
+                </button>
+                {/* Name and the amount pair wrap onto two lines on a phone; the
+                    checkbox and the bin stay pinned to the row either way. */}
+                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                  <input
+                    ref={(el) => { if (el && focusId === item.id) { el.focus(); setFocusId(null); } }}
+                    value={item.name}
+                    onChange={(e) => patchItem(item.id, { name: e.target.value })}
+                    placeholder="Naam"
+                    aria-label="Naam"
+                    className={`h-11 min-w-0 flex-1 basis-40 rounded-lg border border-line-strong bg-surface px-3 text-[0.9375rem] text-white placeholder:text-muted focus:border-gold/50 focus:outline-none ${item.is_checked ? 'line-through' : ''}`}
+                  />
+                  <span className="flex shrink-0 items-center gap-2">
+                    <input
+                      type="number" min="0" step="0.5" value={item.quantity}
+                      onChange={(e) => patchItem(item.id, { quantity: Number(e.target.value) })}
+                      aria-label="Aantal"
+                      className="h-11 w-20 rounded-lg border border-line-strong bg-surface px-2.5 text-right text-[0.9375rem] text-white focus:border-gold/50 focus:outline-none"
+                    />
+                    <input
+                      value={item.unit}
+                      onChange={(e) => patchItem(item.id, { unit: e.target.value })}
+                      aria-label="Eenheid"
+                      className="h-11 w-16 rounded-lg border border-line-strong bg-surface px-2.5 text-[0.9375rem] text-white focus:border-gold/50 focus:outline-none"
+                    />
+                  </span>
+                </div>
+                <button
+                  onClick={() => removeItem(item)}
+                  aria-label={`Verwijder ${item.name || 'regel'}`}
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted transition-colors duration-150 hover:bg-danger/10 hover:text-danger focus-visible:outline focus-visible:outline-2 focus-visible:outline-danger focus-visible:outline-offset-2"
+                >
+                  <IconTrash size={16} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <div className="flex flex-wrap items-center gap-3">
         <button

@@ -1,4 +1,6 @@
 import type { ServicePackage } from '../../../shared/types/db';
+import { EMAIL } from '../../../shared/lib/contact';
+import { formatPrijs } from '../../../shared/lib/format';
 
 interface Props {
   packages: ServicePackage[];
@@ -18,10 +20,10 @@ export function Step1Package({ packages, selectedPackageId, eventType, onSelectP
           <p className="text-prose text-base leading-[1.6] md:col-span-2">
             De pakketten laden. Zie je dit langer dan een paar tellen, mail dan{' '}
             <a
-              href="mailto:Theqingzakelijk@gmail.com"
+              href={`mailto:${EMAIL}`}
               className="rounded text-gold-light underline underline-offset-4 decoration-gold/40 transition-colors duration-200 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2"
             >
-              Theqingzakelijk@gmail.com
+              {EMAIL}
             </a>
             .
           </p>
@@ -45,8 +47,11 @@ export function Step1Package({ packages, selectedPackageId, eventType, onSelectP
               </span>
               <p className="mt-2 text-sm leading-[1.6] text-white md:mt-3 md:text-base">{pkg.description}</p>
               <div className="mt-3 text-base text-gold-light md:mt-4 md:text-lg">
-                &euro;{pkg.price} {pkg.price_unit === 'per_cocktail' ? 'per cocktail' : 'per persoon'}
+                {formatPrijs(pkg.price)} {pkg.price_unit === 'per_cocktail' ? 'per cocktail' : 'per persoon'}
               </div>
+              {pkg.price_unit === 'per_cocktail' && (
+                <p className="mt-1 text-sm text-prose md:text-base">Vanaf {pkg.min_quantity} cocktails</p>
+              )}
             </button>
           );
         })}

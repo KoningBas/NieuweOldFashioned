@@ -11,7 +11,7 @@ export function App() {
   return (
     <>
       <Nav active="workshops" cta={{ href: '#reserveren', label: 'Boek Workshop', short: 'Boek' }} />
-      <main>
+      <main id="hoofdinhoud" tabIndex={-1}>
         <Hero />
         <AboutSection />
         <SfeerSection />

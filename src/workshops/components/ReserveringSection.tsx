@@ -360,6 +360,20 @@ export function ReserveringSection() {
 
                   <Samenvatting form={form} />
 
+                  {/* AVG art. 13: say what happens to the data where it is
+                      handed over, not only in a link at the bottom of the page. */}
+                  <p className="mt-3 text-xs md:text-sm text-prose leading-[1.6]">
+                    We gebruiken je gegevens alleen om deze reservering te regelen. Wat we bewaren en
+                    hoe lang staat in de{' '}
+                    <a
+                      href="/privacy/"
+                      className="rounded text-gold-light underline underline-offset-4 decoration-gold/40 transition-colors duration-200 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2 motion-reduce:transition-none"
+                    >
+                      privacyverklaring
+                    </a>
+                    .
+                  </p>
+
                   <StapVoet
                     hint={
                       stapCompleet

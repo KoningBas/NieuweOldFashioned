@@ -11,7 +11,7 @@ const root = fileURLToPath(new URL('.', import.meta.url));
 // reload on its own whenever the dev server restarts. Prod already rewrites via
 // vercel.json — this gives dev the same behaviour.
 const SPA_ROOTS = ['admin'];
-const APP_ROOTS = ['admin', 'locatie', 'workshops'];
+const APP_ROOTS = ['admin', 'locatie', 'workshops', 'privacy'];
 
 function redirectAppRoots() {
   return {
@@ -54,6 +54,7 @@ export default defineConfig({
         locatie: resolve(root, 'locatie/index.html'),
         workshops: resolve(root, 'workshops/index.html'),
         admin: resolve(root, 'admin/index.html'),
+        privacy: resolve(root, 'privacy/index.html'),
       },
     },
   },

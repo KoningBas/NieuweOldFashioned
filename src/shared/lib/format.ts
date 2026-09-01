@@ -35,3 +35,15 @@ export function formatDateLongNL(value: string): string {
 export function formatEuro(value: number): string {
   return NL_EURO.format(value);
 }
+
+const NL_PRIJS_HEEL = new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR', minimumFractionDigits: 0, maximumFractionDigits: 0 });
+const NL_PRIJS_CENT = new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/**
+ * A price the way a menu writes it: "€ 8" for a whole euro, "€ 8,50" when
+ * there are cents. formatEuro() caps at two decimals but does not pad, so
+ * 8.5 came out as "€ 8,5" — which reads as a typo on a price card.
+ */
+export function formatPrijs(value: number): string {
+  return Number.isInteger(value) ? NL_PRIJS_HEEL.format(value) : NL_PRIJS_CENT.format(value);
+}

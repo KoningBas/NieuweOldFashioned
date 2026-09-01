@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { KaartDialog } from '../../shared/components/KaartDialog';
 
 const SFEER_PHOTOS: { src: string; alt: string; className?: string }[] = [
   { src: '/OldImages/CocktailPour.jpg', alt: 'Bartender schenkt een cocktail over uit een gouden shaker' },
@@ -99,7 +98,7 @@ export function SfeerSection() {
       </div>
 
       {/* Mobile: swipe carousel — grote, scherpe sfeerfoto's */}
-      <div className="md:hidden -mx-6 mt-8 mb-8">
+      <div className="md:hidden -mx-6 mt-8">
         <div
           ref={trackRef}
           onScroll={handleScroll}
@@ -130,7 +129,7 @@ export function SfeerSection() {
       </div>
 
       {/* Tablet & laptop: zelfde swipe/snap-carousel, meer foto's zichtbaar + pijlen en klikbare stippen */}
-      <div className="hidden md:block max-w-7xl mx-auto mt-14 mb-14">
+      <div className="hidden md:block max-w-7xl mx-auto mt-14">
         <div className="relative">
           <div
             ref={deskTrackRef}
@@ -193,18 +192,6 @@ export function SfeerSection() {
             </button>
           ))}
         </div>
-      </div>
-
-      {/* The menu itself is a flat image the owner maintains by hand. KaartDialog
-          hides its own button if that file is missing, so this never becomes the
-          dead download button it replaced. */}
-      <div className="max-w-3xl mx-auto flex flex-col items-center text-center">
-        <KaartDialog
-          src="/kaarten/cocktailkaart.png"
-          label="Bekijk de cocktailkaart"
-          alt="De cocktailkaart van The Old Fashioned voor cocktails op locatie"
-        />
-        <p className="text-muted text-sm mt-3">Nieuwe kaart binnenkort beschikbaar.</p>
       </div>
     </section>
   );

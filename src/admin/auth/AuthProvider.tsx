@@ -1,6 +1,8 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '../../shared/lib/supabase';
+import { IdleWarning } from './IdleWarning';
+import { clearActivity, useIdleLogout } from './useIdleLogout';
 
 type AuthStatus = 'loading' | 'signed-out' | 'unauthorized' | 'admin';
 
@@ -49,9 +51,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => listener.subscription.unsubscribe();
   }, []);
 
-  async function signOut() {
+  const signOut = useCallback(async () => {
+    clearActivity();
     await supabase.auth.signOut();
-  }
+  }, []);
 
-  return <AuthContext.Provider value={{ status, session, signOut }}>{children}</AuthContext.Provider>;
+  // Two hours of nothing signs the session out; the warning appears a minute
+  // before that, so nobody loses half-typed work without a say in it.
+  const { warningMsLeft, keepAlive } = useIdleLogout(status === 'admin', signOut);
+
+  return (
+    <AuthContext.Provider value={{ status, session, signOut }}>
+      {children}
+      {warningMsLeft !== null && (
+        <IdleWarning msLeft={warningMsLeft} onStay={keepAlive} onSignOut={() => void signOut()} />
+      )}
+    </AuthContext.Provider>
+  );
 }

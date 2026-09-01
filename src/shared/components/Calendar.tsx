@@ -36,13 +36,21 @@ function capitalize(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-/** Only Sundays and explicitly blocked dates are struck through; every other
- *  unavailable day (past, within booking notice, already booked, other closed
- *  weekdays) renders as a plain dimmed cell. */
+/**
+ * Struck through means "we are closed": a weekday with no opening hours, or a
+ * date blocked by hand. Everything else that cannot be picked (past, inside the
+ * booking notice, already booked) renders as a plain dimmed cell, which is what
+ * the legend under the grid promises.
+ *
+ * This used to hard-code Sunday, so every Monday — equally closed — was dimmed
+ * instead, and the legend called it "te snel of al bezet". Reading the rule off
+ * `availability` keeps the two in step when the opening hours change.
+ */
 function isStruck(date: Date, ctx: AvailabilityContext | null): boolean {
-  if (date.getDay() === 0) return true;
-  if (ctx && ctx.blockedDates.some((b) => b.blocked_date === toDateOnly(date))) return true;
-  return false;
+  if (ctx === null) return false;
+  const dayRule = ctx.availability.find((a) => a.weekday === date.getDay());
+  if (!dayRule || !dayRule.is_available) return true;
+  return ctx.blockedDates.some((b) => b.blocked_date === toDateOnly(date));
 }
 
 export function Calendar({ value, onChange, ctx, compact = false }: Props) {

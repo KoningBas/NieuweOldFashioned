@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { EMAIL } from '../../shared/lib/contact';
 
 const FAQS = [
   {
@@ -9,12 +10,12 @@ const FAQS = [
   {
     question: 'Wat is er inbegrepen?',
     answer:
-      'Bartenders, bar, glaswerk, ijs, verse ingrediënten en garnering nemen wij mee. Je ziet vooraf een totaalbedrag in de offerte.',
+      'Bartenders, bar, glaswerk, ijs, verse ingrediënten en garnering nemen wij mee. Je rekent per cocktail af, met een minimum van 50 cocktails per boeking. Het totaalbedrag staat vooraf in je offerte.',
   },
   {
     question: 'Voor hoeveel gasten?',
     answer:
-      'Van een klein gezelschap thuis tot 200 gasten. Bij grote groepen zetten we extra bartenders in, zodat de rij kort blijft.',
+      'Tot 200 gasten. Bij grote groepen zetten we extra bartenders in, zodat de rij kort blijft. Wel geldt een minimum van 50 cocktails, dus voor een klein gezelschap past een workshop beter.',
   },
   {
     question: 'Wat hebben jullie nodig?',
@@ -24,7 +25,7 @@ const FAQS = [
   {
     question: 'Ook alcoholvrije cocktails?',
     answer:
-      'Ja. Mocktails zoals de Garden Mule en de Golden Fizz, met dezelfde verse ingrediënten en presentatie.',
+      'Ja. Vrijwel alles van de kaart schenken we ook alcoholvrij, met dezelfde verse ingrediënten en dezelfde presentatie. Geef bij je aanvraag door om hoeveel gasten het gaat.',
   },
   {
     question: 'Komen jullie ook buiten Rijssen?',
@@ -113,10 +114,10 @@ export function FaqSection() {
         <p className="mt-8 md:mt-10 text-center text-prose text-base md:text-lg leading-[1.7]">
           Staat je vraag er niet bij? Mail{' '}
           <a
-            href="mailto:Theqingzakelijk@gmail.com"
+            href={`mailto:${EMAIL}`}
             className="rounded text-gold-light underline underline-offset-4 decoration-gold/40 transition-colors duration-200 hover:text-white hover:decoration-white/60 active:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2 motion-reduce:transition-none"
           >
-            Theqingzakelijk@gmail.com
+            {EMAIL}
           </a>
           . We reageren doorgaans binnen 24 uur.
         </p>

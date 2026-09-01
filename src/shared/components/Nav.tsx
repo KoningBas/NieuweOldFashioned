@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { PLAATS, STRAAT, TELEFOON, TELEFOON_HREF } from '../lib/contact';
 
 export type NavPage = 'bar' | 'workshops' | 'locatie';
 
@@ -55,6 +56,9 @@ export function Nav({ active, cta }: { active: NavPage; cta?: Cta }) {
   return (
     <>
       <style>{NAV_CSS}</style>
+
+      {/* First focusable element on the page, so one Tab clears the navigation. */}
+      <a href="#hoofdinhoud" className="skip-link">Naar de inhoud</a>
 
       <header
         id="site-header"
@@ -158,12 +162,23 @@ export function Nav({ active, cta }: { active: NavPage; cta?: Cta }) {
         )}
 
         <a
-          href="/#locatie"
+          href={TELEFOON_HREF}
           onClick={() => setOpen(false)}
           className="menu-foot no-underline"
           style={{ '--i': LINKS.length + 1 } as React.CSSProperties}
         >
-          <span>Grotestraat 12, Rijssen</span>
+          <span className="menu-foot-link">{TELEFOON}</span>
+          <span className="menu-foot-sep" aria-hidden="true">·</span>
+          <span>Bel de bar</span>
+        </a>
+
+        <a
+          href="/#locatie"
+          onClick={() => setOpen(false)}
+          className="menu-foot no-underline"
+          style={{ '--i': LINKS.length + 2 } as React.CSSProperties}
+        >
+          <span>{`${STRAAT}, ${PLAATS}`}</span>
           <span className="menu-foot-sep" aria-hidden="true">·</span>
           <span className="menu-foot-link">Openingstijden</span>
         </a>
@@ -173,6 +188,32 @@ export function Nav({ active, cta }: { active: NavPage; cta?: Cta }) {
 }
 
 const NAV_CSS = `
+  /* ---------- skip link ---------- */
+  /* Off-screen until it takes focus. Mirrored in index.html. */
+  .skip-link {
+    position: absolute;
+    left: 12px;
+    top: -100px;
+    z-index: 60;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 18px;
+    border-radius: 8px;
+    background: #0D0D0D;
+    border: 1px solid #E8B86D;
+    color: #fff;
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-size: 1rem;
+    text-decoration: none;
+    transition: top 160ms ease-out;
+  }
+  .skip-link:focus { top: 12px; outline: 2px solid #E8B86D; outline-offset: 2px; }
+  /* Clears the hamburger, which sits in the same corner, so a mouse user
+     who tabbed here can still reach the menu button. */
+  @media (max-width: 767px) { .skip-link { left: 64px; } }
+  @media (prefers-reduced-motion: reduce) { .skip-link { transition: none; } }
+
   /* ---------- shell ---------- */
   .nav-inner {
     grid-template-columns: auto 1fr auto;
@@ -340,6 +381,8 @@ const NAV_CSS = `
     color: #C4B7A6;
     transition: color 180ms ease;
   }
+  /* Two rows sit under one rule, not two. */
+  .menu-foot + .menu-foot { margin-top: 0; padding-top: 10px; border-top: none; }
   .menu-foot:hover { color: #fff; }
   .menu-foot:focus-visible { outline: 2px solid #C8922A; outline-offset: 3px; border-radius: 4px; }
   .menu-foot-sep { color: rgba(255, 255, 255, 0.3); }

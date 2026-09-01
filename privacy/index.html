@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacyverklaring | The Old Fashioned</title>
+  <meta name="description" content="Privacyverklaring van The Old Fashioned in Rijssen. Welke gegevens we bewaren als je een offerte of workshop aanvraagt, hoe lang, en wat je kunt laten verwijderen." />
+  <link rel="canonical" href="https://www.oldfashionedbar.nl/privacy/">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <meta name="theme-color" content="#0D0D0D">
+  <meta property="og:site_name" content="The Old Fashioned">
+  <meta property="og:locale" content="nl_NL">
+  <meta property="og:title" content="Privacyverklaring | The Old Fashioned">
+  <meta property="og:description" content="Welke gegevens The Old Fashioned bewaart als je een offerte of workshop aanvraagt, hoe lang, en wat je kunt laten verwijderen." />
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://www.oldfashionedbar.nl/privacy/">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#C8922A',
+            'primary-dark': '#A57520',
+            surface: '#0D0D0D',
+            'surface-elevated': '#1A1410',
+            gold: '#C8922A',
+            'gold-light': '#E8B86D',
+            muted: '#8A7A6A',
+            prose: '#C4B7A6',
+            danger: '#E8877A',
+          },
+          fontFamily: {
+            heading: ['"Bodoni Moda"', 'Georgia', 'serif'],
+            body: ['"Cormorant Garamond"', 'Georgia', 'serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; font-size: 120%; }
+    body { font-family: 'Cormorant Garamond', Georgia, serif; background: #0D0D0D; color: #fff; margin: 0; overflow-x: hidden; }
+    .font-heading { font-family: 'Bodoni Moda', Georgia, serif; }
+
+    /* Nav styles live in src/shared/components/Nav.tsx */
+
+    /* Primary button — shiny gold */
+    .btn-primary {
+      display: inline-block;
+      border: none;
+      border-radius: 4px;
+      background-image: linear-gradient(325deg, #C8922A 0%, #F0C060 55%, #C8922A 90%);
+      background-size: 280% auto;
+      background-position: left center;
+      color: #0D0D0D;
+      font-weight: 600;
+      box-shadow: 0px 0px 20px rgba(200,146,42,0.5), 0px 5px 5px -1px rgba(180,120,20,0.25), inset 4px 4px 8px rgba(255,220,130,0.5), inset -4px -4px 8px rgba(160,100,10,0.35);
+      transition: background-position 0.7s ease;
+      cursor: pointer;
+    }
+    .btn-primary:hover { background-position: right top; }
+    .btn-primary:active { opacity: 0.9; }
+    .btn-primary:focus-visible { outline: 2px solid #E8B86D; outline-offset: 2px; }
+    /* Disabled drops the gold entirely. Dimming the gradient left a glowing
+       ghost button that still read as the thing to press. */
+    .btn-primary:disabled,
+    .btn-primary[aria-disabled='true'] {
+      background-image: none;
+      background-color: transparent;
+      color: #8A7A6A;
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.18);
+      cursor: not-allowed;
+    }
+    .btn-primary:disabled:hover,
+    .btn-primary[aria-disabled='true']:hover { background-color: transparent; }
+
+    /* Ghost button — matches homepage */
+    .btn-ghost {
+      position: relative;
+      overflow: hidden;
+      isolation: isolate;
+      transition: background 0.2s ease, color 0.2s ease;
+      border: 2px solid rgba(255,255,255,0.7);
+      color: #fff;
+      background: transparent;
+    }
+    .btn-ghost:hover { background: #fff; color: #000; }
+    .btn-ghost:active { opacity: 0.85; }
+    .btn-ghost:focus-visible { outline: 2px solid rgba(255,255,255,0.7); outline-offset: 2px; }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .btn-primary, .btn-ghost { transition: none; }
+    }
+    /* Section kicker. Sixteen copies of this used to disagree on size, tracking
+       and gold; they are one class now. The negative right margin cancels the
+       trailing letter-space so centred kickers sit on the true centre. */
+    .eyebrow {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      text-transform: uppercase;
+      color: #E8B86D;
+      font-size: 0.85rem;
+      letter-spacing: 0.26em;
+      line-height: 1.4;
+      margin-right: -0.26em;
+    }
+    @media (min-width: 768px) {
+      .eyebrow { font-size: 0.95rem; letter-spacing: 0.3em; margin-right: -0.3em; }
+    }
+
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="module" src="/src/privacy/main.tsx"></script>
+</body>
+</html>

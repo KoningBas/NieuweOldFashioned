@@ -135,7 +135,7 @@ create policy "admin all admin_users" on admin_users for all using (is_admin()) 
 
 -- Seed data
 insert into service_settings (business_name, business_email, business_phone, business_address, cocktail_price, min_cocktails, workshop_price_per_person, travel_fee_near, travel_fee_far, travel_near_km_limit, booking_notice_hours, max_guests)
-values ('The Old Fashioned', 'Theqingzakelijk@gmail.com', '', 'Grotestraat 12, 7461 KG Rijssen', 8, 50, 32, 50, 75, 10, 72, 200);
+values ('The Old Fashioned', 'Info@oldfashionedbar.nl', '', 'Grotestraat 12, 7461 KG Rijssen', 8, 50, 32, 50, 75, 10, 72, 200);
 
 insert into service_packages (package_name, description, price, price_unit, min_quantity, category, is_featured, is_active) values
 ('Bartending op Locatie', 'Professionele bartenders verzorgen een complete cocktailervaring op jouw feest of evenement. Keuze uit onze vaste kaart of een maatwerk cocktailmenu, inclusief alle ingredienten en materialen.', 8, 'per_cocktail', 50, 'bartending', true, true),

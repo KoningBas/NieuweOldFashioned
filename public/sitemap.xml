@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  The four public pages. /admin/ stays out: it is noindex via vercel.json and
+  has nothing a search engine should reach.
+
+  No <lastmod>: a hand-written date goes stale the moment a page changes, and
+  Google ignores a date it cannot trust. Better absent than wrong.
+-->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>https://www.oldfashionedbar.nl/</loc>
+  </url>
+  <url>
+    <loc>https://www.oldfashionedbar.nl/workshops/</loc>
+  </url>
+  <url>
+    <loc>https://www.oldfashionedbar.nl/locatie/</loc>
+  </url>
+  <url>
+    <loc>https://www.oldfashionedbar.nl/privacy/</loc>
+  </url>
+</urlset>
