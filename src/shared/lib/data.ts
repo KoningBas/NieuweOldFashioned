@@ -1,10 +1,15 @@
-import { supabase } from './supabase';
 import type {
-  Availability, BlockedDate, CocktailMenuItem, RequestSource, ServicePackage, ServiceSettings,
+  Availability, BlockedDate, RequestSource, ServicePackage, ServiceSettings,
 } from '../types/db';
 
+/**
+ * Loaded on first use. The client throws at import when its env vars are
+ * missing, and the public pages are rendered at build time without them.
+ */
+const client = async () => (await import('./supabase')).supabase;
+
 export async function fetchFeaturedPackages(): Promise<ServicePackage[]> {
-  const { data, error } = await supabase
+  const { data, error } = await (await client())
     .from('service_packages')
     .select('*')
     .eq('is_active', true)
@@ -14,19 +19,8 @@ export async function fetchFeaturedPackages(): Promise<ServicePackage[]> {
   return data ?? [];
 }
 
-export async function fetchFeaturedCocktails(): Promise<CocktailMenuItem[]> {
-  const { data, error } = await supabase
-    .from('cocktail_menu')
-    .select('*')
-    .eq('is_active', true)
-    .eq('is_featured', true)
-    .order('created_at', { ascending: true });
-  if (error) throw error;
-  return data ?? [];
-}
-
 export async function fetchServiceSettings(): Promise<ServiceSettings> {
-  const { data, error } = await supabase.from('service_settings').select('*').limit(1).single();
+  const { data, error } = await (await client()).from('service_settings').select('*').limit(1).single();
   if (error) throw error;
   return data;
 }
@@ -49,6 +43,7 @@ export async function fetchAvailabilityContext(): Promise<{
   blockedDates: BlockedDate[];
   confirmedRequests: ConfirmedEventDate[];
 }> {
+  const supabase = await client();
   const [availabilityRes, blockedRes, confirmedRes] = await Promise.all([
     supabase.from('availability').select('*'),
     supabase.from('blocked_dates').select('*'),
@@ -67,7 +62,17 @@ export async function fetchAvailabilityContext(): Promise<{
   };
 }
 
+/** Regular opening hours, one row per weekday. */
+export async function fetchOpeningHours(): Promise<Availability[]> {
+  const { data, error } = await (await client()).from('availability').select('*');
+  if (error) throw error;
+  return data ?? [];
+}
+
 export interface NewQuoteRequest {
+  /** Made in the browser: sending the same request again after a lost answer
+   *  then cannot add a second row. Without it the database makes one. */
+  id?: string;
   full_name: string;
   email: string;
   phone: string;
@@ -91,7 +96,7 @@ export interface NewQuoteRequest {
 
 /** Every workshop package: the two bar arrangements plus the on-location one. */
 export async function fetchWorkshopPackages(): Promise<ServicePackage[]> {
-  const { data, error } = await supabase
+  const { data, error } = await (await client())
     .from('service_packages')
     .select('*')
     .eq('is_active', true)
@@ -101,6 +106,8 @@ export async function fetchWorkshopPackages(): Promise<ServicePackage[]> {
 }
 
 export async function submitQuoteRequest(payload: NewQuoteRequest): Promise<void> {
-  const { error } = await supabase.from('quote_requests').insert({ ...payload, status: 'new' });
-  if (error) throw error;
+  const { error } = await (await client()).from('quote_requests').insert({ ...payload, status: 'new' });
+  // 23505, already there: the first attempt did arrive.
+  const arrivedBefore = payload.id !== undefined && error?.code === '23505';
+  if (error && !arrivedBefore) throw error;
 }

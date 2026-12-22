@@ -1,12 +1,16 @@
-import { afterEach, describe, it, expect, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import type { Availability } from '../../shared/types/db';
 import type { AvailabilityContext } from '../../shared/lib/availability';
 import {
+  FALLBACK_CONTEXT,
   LEGE_RESERVERING,
   barTijdvenster,
   bouwBericht,
   bouwMailtoHref,
   bouwOnderwerp,
+  controleerStap,
+  eersteFouteStap,
+  heeftBarPakket,
   foutenVanStap,
   maakContext,
   normaliseerTijd,
@@ -255,6 +259,70 @@ describe('foutenVanStap', () => {
   });
 });
 
+describe('controleerStap', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NU);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('is empty for a step that is done', () => {
+    expect(controleerStap(1, form(), ctx)).toEqual({});
+    expect(controleerStap(2, form(), ctx)).toEqual({});
+  });
+
+  it('names every field an untouched step still needs', () => {
+    expect(controleerStap(1, LEGE_RESERVERING, ctx)).toEqual({
+      personen: 'Vul in hoeveel personen meedoen, minimaal 4.',
+      arrangement: 'Kies Bites of Streetfood.',
+      datum: 'Kies een datum.',
+      tijd: 'Vul een begintijd in.',
+    });
+    expect(controleerStap(2, LEGE_RESERVERING, ctx)).toEqual({
+      naam: 'Vul je naam in.',
+      email: 'Vul je e-mailadres in.',
+      telefoon: 'Vul je telefoonnummer in.',
+    });
+  });
+
+  it.each(['2.5', '-4', '1e3', '1234567'])('asks for a whole number instead of %j guests', (personen) => {
+    expect(controleerStap(1, form({ personen }), ctx).personen).toBe('Vul een heel getal in, minimaal 4.');
+  });
+
+  it.each(['fout', 'jan@', 'jan jansen@example.com'])('rejects the email address %j', (email) => {
+    expect(controleerStap(2, form({ email }), ctx).email).toBe('Vul een geldig e-mailadres in.');
+  });
+
+  it('says why no date can be picked while the free days load', () => {
+    expect(controleerStap(1, form({ datum: '' }), 'laden').datum).toBe(
+      'Een datum kiezen kan zodra de vrije dagen geladen zijn.',
+    );
+  });
+
+  it('accepts any day outside the notice window when the free days cannot be loaded', () => {
+    expect(controleerStap(1, form({ datum: '2026-07-12' }), FALLBACK_CONTEXT)).toEqual({});
+    expect(controleerStap(1, form({ datum: '2026-07-02' }), FALLBACK_CONTEXT).datum).toBeDefined();
+  });
+});
+
+describe('eersteFouteStap', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NU);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('points to the step to go back to, or to none', () => {
+    expect(eersteFouteStap(LEGE_RESERVERING, ctx)).toBe(1);
+    expect(eersteFouteStap(form({ naam: '' }), ctx)).toBe(2);
+    expect(eersteFouteStap(form(), ctx)).toBeNull();
+  });
+});
+
 describe('barTijdvenster', () => {
   it('caps the window at the last workshop start time', () => {
     expect(barTijdvenster(ZATERDAG, availability)).toEqual({ start: '15:00', eind: '19:00' });
@@ -380,5 +448,14 @@ describe('bouwQuoteRequest', () => {
   it('returns null when the matching package is missing, so the caller can fall back to mail', () => {
     expect(bouwQuoteRequest(form({ arrangement: 'Bites' }), [])).toBeNull();
     expect(bouwQuoteRequest(form({ waar: 'locatie', arrangement: null }), [pakketten[0]])).toBeNull();
+  });
+});
+
+describe('heeftBarPakket', () => {
+  it('looks for either arrangement, not for the workshop on location', () => {
+    const pakket = (package_name: string): WorkshopPakket => ({ id: package_name, package_name, price: 32 });
+    expect(heeftBarPakket([pakket('Workshop in de Bar (Streetfood)')])).toBe(true);
+    expect(heeftBarPakket([pakket('Workshop op Locatie')])).toBe(false);
+    expect(heeftBarPakket([])).toBe(false);
   });
 });

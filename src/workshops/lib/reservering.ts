@@ -14,16 +14,16 @@ export const RESERVERING_EMAIL = EMAIL;
 /** The FAQ promises guests can book up to three days ahead. A shorter
  *  booking_notice_hours in the admin panel must never undercut that promise,
  *  so the effective notice is the longer of the two. */
-export const MIN_NOTICE_HOURS = 72;
+const MIN_NOTICE_HOURS = 72;
 
 /** Workshops in the bar start at 19:00 at the latest. */
-export const LAATSTE_STARTTIJD = '19:00';
+const LAATSTE_STARTTIJD = '19:00';
 
 export const MIN_PERSONEN: Record<Waar, number> = { bar: 4, locatie: 15 };
 
-export const ARRANGEMENTEN: Record<Arrangement, string> = {
-  Bites: '€ 32 p.p. — 1,5 tot 2 uur',
-  Streetfood: '€ 42 p.p. — 2 tot 2,5 uur',
+export const ARRANGEMENTEN: Record<Arrangement, { prijs: string; duur: string }> = {
+  Bites: { prijs: '€ 32 p.p.', duur: '1,5 tot 2 uur' },
+  Streetfood: { prijs: '€ 42 p.p.', duur: '2 tot 2,5 uur' },
 };
 
 export interface ReserveringForm {
@@ -61,6 +61,13 @@ export type Fouten = Partial<Record<keyof ReserveringForm, string>>;
 
 export type Stap = 1 | 2;
 
+/** What both steps of the form get. */
+export interface StapProps {
+  form: ReserveringForm;
+  fouten: Fouten;
+  onWijzig: (deel: Partial<ReserveringForm>) => void;
+}
+
 /**
  * Which field belongs to which step. Step 1 is everything about the workshop
  * itself — including the address, which says where the workshop happens, not
@@ -69,10 +76,12 @@ export type Stap = 1 | 2;
  * The order within each step is the order the fields appear in, so the
  * "nog niet compleet" summary names them the way the guest reads them.
  */
-export const STAP_VELDEN: Record<Stap, (keyof ReserveringForm)[]> = {
+const STAP_VELDEN: Record<Stap, (keyof ReserveringForm)[]> = {
   1: ['waar', 'personen', 'arrangement', 'plaats', 'adres', 'datum', 'tijd', 'bericht'],
   2: ['naam', 'email', 'telefoon'],
 };
+
+const STAPPEN: Stap[] = [1, 2];
 
 /** The subset of `fouten` that the given step is responsible for. */
 export function foutenVanStap(fouten: Fouten, stap: Stap): Fouten {
@@ -199,12 +208,17 @@ export function valideerReservering(form: ReserveringForm, ctx: AvailabilityCont
   const fouten: Fouten = {};
 
   if (form.naam.trim() === '') fouten.naam = 'Vul je naam in.';
-  if (!/\S+@\S+\.\S+/.test(form.email.trim())) fouten.email = 'Vul een geldig e-mailadres in.';
-  if (form.telefoon.replace(/\D/g, '').length < 8) fouten.telefoon = 'Vul een geldig telefoonnummer in.';
+  if (form.email.trim() === '') fouten.email = 'Vul je e-mailadres in.';
+  else if (!/^\S+@\S+\.\S+$/.test(form.email.trim())) fouten.email = 'Vul een geldig e-mailadres in.';
+  if (form.telefoon.trim() === '') fouten.telefoon = 'Vul je telefoonnummer in.';
+  else if (form.telefoon.replace(/\D/g, '').length < 8) fouten.telefoon = 'Vul een geldig telefoonnummer in.';
 
   const minimum = MIN_PERSONEN[form.waar];
-  const personen = Number(form.personen);
-  if (form.personen.trim() === '' || !Number.isInteger(personen) || personen < minimum) {
+  if (form.personen.trim() === '') {
+    fouten.personen = `Vul in hoeveel personen meedoen, minimaal ${minimum}.`;
+  } else if (!/^\d{1,5}$/.test(form.personen.trim())) {
+    fouten.personen = `Vul een heel getal in, minimaal ${minimum}.`;
+  } else if (Number(form.personen) < minimum) {
     fouten.personen =
       form.waar === 'bar'
         ? `In de bar starten we vanaf ${minimum} personen.`
@@ -257,6 +271,22 @@ export function valideerReservering(form: ReserveringForm, ctx: AvailabilityCont
   return fouten;
 }
 
+/** What still has to change on this step. `planning` is 'laden' until the free days are in. */
+export function controleerStap(
+  stap: Stap,
+  form: ReserveringForm,
+  planning: AvailabilityContext | 'laden',
+): Fouten {
+  const fouten = valideerReservering(form, planning === 'laden' ? null : planning);
+  if (planning === 'laden') fouten.datum = 'Een datum kiezen kan zodra de vrije dagen geladen zijn.';
+  return foutenVanStap(fouten, stap);
+}
+
+/** The step to go back to, or null when the reservation may be sent. */
+export function eersteFouteStap(form: ReserveringForm, planning: AvailabilityContext | 'laden'): Stap | null {
+  return STAPPEN.find((stap) => Object.keys(controleerStap(stap, form, planning)).length > 0) ?? null;
+}
+
 function waarLabel(form: ReserveringForm): string {
   return form.waar === 'bar' ? 'In de bar (Rijssen)' : 'Op locatie';
 }
@@ -281,7 +311,8 @@ export function bouwBericht(form: ReserveringForm): string {
   ];
 
   if (form.waar === 'bar' && form.arrangement !== null) {
-    regels.push(`Arrangement: ${form.arrangement} (${ARRANGEMENTEN[form.arrangement]})`);
+    const { prijs, duur } = ARRANGEMENTEN[form.arrangement];
+    regels.push(`Arrangement: ${form.arrangement} (${prijs} — ${duur})`);
   }
   if (form.waar === 'locatie') {
     regels.push(`Adres: ${form.adres.trim()}, ${form.plaats.trim()}`);
@@ -321,7 +352,7 @@ export interface WorkshopPakket {
 }
 
 /** Package names as seeded by migrations 0001 and 0006. */
-export const PAKKET_NAAM: { bar: Record<Arrangement, string>; locatie: string } = {
+const PAKKET_NAAM: { bar: Record<Arrangement, string>; locatie: string } = {
   bar: {
     Bites: 'Workshop in de Bar (Bites)',
     Streetfood: 'Workshop in de Bar (Streetfood)',
@@ -342,6 +373,11 @@ export function kiesPakket(form: ReserveringForm, pakketten: WorkshopPakket[]): 
       : PAKKET_NAAM.locatie;
   if (naam === null) return null;
   return pakketten.find((p) => p.package_name === naam) ?? null;
+}
+
+/** False when neither arrangement is on offer in the database: then only the mail is left. */
+export function heeftBarPakket(pakketten: WorkshopPakket[]): boolean {
+  return pakketten.some((p) => Object.values(PAKKET_NAAM.bar).includes(p.package_name));
 }
 
 /**

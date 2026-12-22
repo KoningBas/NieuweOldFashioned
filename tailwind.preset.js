@@ -36,6 +36,7 @@ export default {
         photo: 'var(--shadow-photo)',
         panel: 'var(--shadow-panel)',
         pop: 'var(--shadow-pop)',
+        selected: 'var(--shadow-selected)',
       },
       transitionDuration: {
         fast: 'var(--duration-fast)',

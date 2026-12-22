@@ -1,0 +1,268 @@
+/* The site header and its mobile menu (src/shared/components/Nav.tsx). The
+   desktop layout starts at 1024px, together with the lg: classes there and
+   DESKTOP in the component. */
+@layer components {
+  /* First focusable element on the page; off-screen until it takes focus. */
+  .skip-link {
+    position: absolute;
+    left: 64px; /* clears the menu button in the same corner */
+    top: -100px;
+    z-index: 60;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 18px;
+    border: 1px solid rgb(var(--c-gold-light));
+    border-radius: var(--radius-field);
+    background: rgb(var(--c-surface));
+    color: rgb(var(--c-ink));
+    font-size: 1rem;
+    text-decoration: none;
+    transition: top 160ms ease-out;
+  }
+  .skip-link:focus {
+    top: 12px;
+  }
+  @media (min-width: 1024px) {
+    .skip-link {
+      left: 12px;
+    }
+  }
+
+  /* The page starts underneath the header, so the hero photo runs to the top. */
+  .site-header {
+    height: 80px;
+    margin-bottom: -80px;
+  }
+  @media (min-width: 640px) {
+    .site-header {
+      margin-bottom: -88px;
+    }
+  }
+
+  .nav-inner {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    border: 1px solid transparent;
+    transition:
+      background 300ms ease-out,
+      backdrop-filter 300ms ease-out,
+      border-radius 300ms ease-out,
+      border-color 300ms ease-out;
+  }
+  /* Equal side columns keep the links on the true centre of the viewport, also
+     on the homepage, where the right column is empty. */
+  @media (min-width: 1024px) {
+    .nav-inner {
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    }
+  }
+  .site-header.scrolled .nav-inner,
+  .site-header.menu-open .nav-inner {
+    background: rgb(var(--c-surface) / 0.88);
+    backdrop-filter: blur(12px);
+    border-radius: 0.625rem;
+    border-color: rgb(var(--c-line));
+  }
+
+  /* On top of the hero photo the words need their own shade: on its lightest
+     spots the gold of the current page only reaches 2.2:1. */
+  .site-header:not(.scrolled):not(.menu-open) :is(.nav-link, .font-heading) {
+    text-shadow:
+      0 0 3px rgb(var(--c-surface) / 0.9),
+      0 0 8px rgb(var(--c-surface) / 0.9),
+      0 1px 16px rgb(var(--c-surface) / 0.8);
+  }
+  @media (min-width: 1024px) {
+    .site-header::before {
+      content: '';
+      position: absolute;
+      inset: 0 0 -40px;
+      z-index: -1;
+      background: linear-gradient(to bottom, rgb(var(--c-surface) / 0.5), rgb(var(--c-surface) / 0.4) 50%, transparent);
+      pointer-events: none;
+      transition: opacity 300ms ease-out;
+    }
+    .site-header.scrolled::before {
+      opacity: 0;
+    }
+  }
+
+  .nav-btn {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    transition: color 0.2s ease;
+  }
+  .nav-btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: rgb(var(--c-ink) / 0.1);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.2s ease;
+    z-index: -1;
+  }
+  .nav-btn:active {
+    opacity: 0.8;
+  }
+  .nav-link::after {
+    content: '';
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: 3px;
+    height: 2px;
+    border-radius: 2px;
+    background: linear-gradient(
+      90deg,
+      rgb(var(--c-gold-light) / 0) 0%,
+      rgb(var(--c-gold-light)) 22%,
+      rgb(var(--c-gold-light)) 78%,
+      rgb(var(--c-gold-light) / 0) 100%
+    );
+    transform: scaleX(0);
+    transition:
+      transform 340ms var(--ease-out),
+      opacity 200ms ease;
+  }
+  .nav-link.is-active::after {
+    transform: scaleX(1);
+  }
+  /* Touch devices report a hover that never leaves; guard so a tap doesn't
+     strand the wipe behind the menu button. */
+  @media (hover: hover) {
+    .nav-btn:hover::before {
+      transform: scaleX(1);
+    }
+    .nav-link:not(.is-active):hover::after {
+      transform: scaleX(1);
+      opacity: 0.4;
+    }
+  }
+
+  .hb-bar {
+    display: block;
+    width: 22px;
+    height: 2.2px;
+    background: rgb(var(--c-ink));
+    border-radius: 1px;
+    transition:
+      transform 300ms var(--ease-out),
+      opacity 200ms ease;
+  }
+  .menu-open .hb-bar:nth-child(1) {
+    transform: translateY(7px) rotate(45deg);
+  }
+  .menu-open .hb-bar:nth-child(2) {
+    opacity: 0;
+    transform: scaleX(0.4);
+  }
+  .menu-open .hb-bar:nth-child(3) {
+    transform: translateY(-7px) rotate(-45deg);
+  }
+
+  .mobile-backdrop {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 260ms ease;
+  }
+  .mobile-backdrop.open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .mobile-menu {
+    position: fixed;
+    z-index: 40;
+    top: 74px;
+    left: 12px;
+    right: 12px;
+    max-height: calc(100dvh - 86px);
+    overflow-y: auto;
+    padding: 12px 18px 18px;
+    border: 1px solid rgb(var(--c-line));
+    border-radius: 0.75rem;
+    background: rgb(var(--c-surface) / 0.94);
+    backdrop-filter: blur(16px) saturate(115%);
+    box-shadow: var(--shadow-pop);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-10px);
+    transition:
+      opacity 200ms ease,
+      transform 300ms var(--ease-out),
+      visibility 0s linear 300ms;
+  }
+  .mobile-menu.open {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition:
+      opacity 200ms ease,
+      transform 340ms var(--ease-out),
+      visibility 0s;
+  }
+  /* The rows settle in behind the panel itself. */
+  .mobile-menu .menu-row {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  .mobile-menu.open .menu-row {
+    opacity: 1;
+    transform: none;
+    transition:
+      opacity 260ms ease,
+      transform 380ms var(--ease-out);
+    transition-delay: calc(60ms + var(--i, 0) * 45ms);
+  }
+
+  .menu-link {
+    display: block;
+    padding: 15px 2px;
+    border-radius: 4px;
+    font-size: 1.25rem;
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+    color: rgb(var(--c-ink));
+    text-decoration: none;
+    transition: color 180ms ease;
+  }
+  .menu-row + .menu-row > .menu-link {
+    border-top: 1px solid rgb(var(--c-line));
+  }
+  .menu-link:hover,
+  .menu-link.is-active {
+    color: rgb(var(--c-gold-light));
+  }
+  .menu-link:active {
+    opacity: 0.75;
+  }
+  .menu-link > span {
+    display: inline-block;
+    padding-bottom: 3px;
+  }
+  .menu-link.is-active > span {
+    border-bottom: 2px solid rgb(var(--c-gold-light));
+  }
+
+  .menu-foot {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    font-size: 0.9rem;
+    color: rgb(var(--c-prose));
+    text-decoration: none;
+    transition: color 180ms ease;
+  }
+  .menu-foot:hover {
+    color: rgb(var(--c-ink));
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mobile-menu.open .menu-row {
+      transition-delay: 0s;
+    }
+  }
+}
