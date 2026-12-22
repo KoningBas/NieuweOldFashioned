@@ -14,11 +14,11 @@ export function WorkshopOnLocation() {
         <h2 className="font-heading text-3xl sm:text-4xl lg:text-5xl leading-tight tracking-[-0.02em]">
           Workshop<br />Op Locatie
         </h2>
-        <p className="max-w-md font-body text-base sm:text-lg leading-relaxed text-pretty text-prose">
+        <p className="max-w-md lg:max-w-sm xl:max-w-md font-body text-base sm:text-lg leading-relaxed text-pretty text-prose">
           Wij komen naar jou toe. Onze bartender neemt shakers, ijs, glaswerk en verse ingrediënten mee, en bouwt een
           bar op waar jij wilt: thuis, op kantoor of in een zaal.
         </p>
-        <p className="mb-2 max-w-md font-body text-base sm:text-lg leading-relaxed text-pretty text-prose">
+        <p className="mb-2 max-w-md lg:max-w-sm xl:max-w-md font-body text-base sm:text-lg leading-relaxed text-pretty text-prose">
           Je maakt twee cocktails onder begeleiding, shots inbegrepen. Drinkt er iemand niet? Die maakt dezelfde
           cocktails alcoholvrij.
         </p>

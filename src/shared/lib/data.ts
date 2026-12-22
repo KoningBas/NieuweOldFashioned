@@ -1,5 +1,5 @@
 import type {
-  Availability, BlockedDate, CocktailMenuItem, RequestSource, ServicePackage, ServiceSettings,
+  Availability, BlockedDate, RequestSource, ServicePackage, ServiceSettings,
 } from '../types/db';
 
 /**
@@ -11,17 +11,6 @@ const client = async () => (await import('./supabase')).supabase;
 export async function fetchFeaturedPackages(): Promise<ServicePackage[]> {
   const { data, error } = await (await client())
     .from('service_packages')
-    .select('*')
-    .eq('is_active', true)
-    .eq('is_featured', true)
-    .order('created_at', { ascending: true });
-  if (error) throw error;
-  return data ?? [];
-}
-
-export async function fetchFeaturedCocktails(): Promise<CocktailMenuItem[]> {
-  const { data, error } = await (await client())
-    .from('cocktail_menu')
     .select('*')
     .eq('is_active', true)
     .eq('is_featured', true)

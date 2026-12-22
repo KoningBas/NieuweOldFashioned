@@ -96,7 +96,7 @@ function PackageCard({ pkg, selected, onSelect }: { pkg: ServicePackage; selecte
       aria-pressed={selected}
       onClick={onSelect}
       className={`flex h-full flex-col rounded-card border bg-surface p-4 text-left transition-transform duration-base hover:-translate-y-0.5 md:p-6 ${
-        selected ? 'border-gold ring-1 ring-gold' : 'border-field hover:border-muted'
+        selected ? 'border-gold shadow-selected' : 'border-field hover:border-muted'
       }`}
     >
       <span className={`font-heading text-lg leading-tight md:text-2xl ${selected ? 'text-gold-light' : 'text-white'}`}>

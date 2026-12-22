@@ -1,283 +1,170 @@
+import type { ReactNode } from 'react';
+import { Button } from '../shared/components/Button';
 import { ADRES, EMAIL, NIX18, TELEFOON, TELEFOON_HREF } from '../shared/lib/contact';
-
-/** Page-only CSS. The shell's <style> block is shared across pages and stays untouched. */
-const LEGAL_CSS = `
-  .legal-page {
-    --measure: 66ch;
-    padding: clamp(1.5rem, 5vw, 3rem) 1.25rem clamp(4rem, 10vw, 7rem);
-  }
-  .legal-wrap { max-width: var(--measure); margin: 0 auto; }
-
-  .back-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.6rem;
-    min-height: 44px;
-    padding: 0.5rem 1.1rem 0.5rem 0.9rem;
-    border: 1px solid rgba(200, 146, 42, 0.4);
-    border-radius: 4px;
-    color: #C4B7A6;
-    font-size: 1rem;
-    letter-spacing: 0.02em;
-    text-decoration: none;
-    background: transparent;
-    transition: color 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
-  }
-  .back-link:hover { color: #fff; border-color: #C8922A; background-color: rgba(200, 146, 42, 0.1); }
-  .back-link:focus-visible { outline: 2px solid #E8B86D; outline-offset: 3px; }
-  .back-link svg { transition: transform 0.2s ease; }
-  .back-link:hover svg { transform: translateX(-3px); }
-
-  .legal h1 {
-    font-family: 'Bodoni Moda', Georgia, serif;
-    font-size: clamp(2.2rem, 7vw, 3.4rem);
-    font-weight: 500;
-    line-height: 1.1;
-    letter-spacing: -0.02em;
-    text-wrap: balance;
-    color: #fff;
-    margin: 0;
-  }
-  .legal h2 {
-    font-family: 'Bodoni Moda', Georgia, serif;
-    font-size: clamp(1.35rem, 3.5vw, 1.7rem);
-    font-weight: 500;
-    line-height: 1.25;
-    text-wrap: balance;
-    color: #fff;
-    margin: 0 0 0.9rem;
-  }
-  .legal section { margin-top: clamp(2.5rem, 6vw, 3.75rem); }
-  /* The intro gets a wider break than the sections do, so the page starts once. */
-  .legal section:first-of-type { margin-top: clamp(3.25rem, 8vw, 5rem); }
-  .legal p {
-    font-size: 1.08rem;
-    line-height: 1.75;
-    color: #C4B7A6;
-    text-wrap: pretty;
-    margin: 0 0 1rem;
-  }
-  .legal p:last-child { margin-bottom: 0; }
-  .legal a:not(.back-link) {
-    color: #C8922A;
-    text-decoration: underline;
-    text-underline-offset: 4px;
-    text-decoration-thickness: 1px;
-    transition: color 0.2s ease;
-  }
-  .legal a:not(.back-link):hover { color: #E8B86D; }
-  .legal a:not(.back-link):focus-visible { outline: 2px solid #E8B86D; outline-offset: 3px; border-radius: 2px; }
-
-  .legal dl { margin: 0 0 1.5rem; }
-  .legal dt {
-    font-size: 1.08rem;
-    line-height: 1.5;
-    color: #fff;
-    margin-top: 1.15rem;
-  }
-  .legal dd {
-    font-size: 1.02rem;
-    line-height: 1.7;
-    color: #C4B7A6;
-    margin: 0.15rem 0 0;
-  }
-
-  .legal .accent {
-    width: 64px;
-    height: 2px;
-    border: 0;
-    background: #C8922A;
-    margin: 1.6rem 0 0;
-  }
-  .legal .rule {
-    height: 1px;
-    border: 0;
-    background: rgba(255, 255, 255, 0.1);
-    margin: clamp(2.5rem, 6vw, 3.5rem) 0 0;
-  }
-  .legal .meta { font-size: 0.95rem; color: #8A7A6A; }
-
-  .legal-outro { margin-top: clamp(2.5rem, 6vw, 3.5rem); }
-
-  /* Content is visible by default; the fade only softens the first paint. */
-  @media (prefers-reduced-motion: no-preference) {
-    .legal { animation: legal-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) both; }
-  }
-  @keyframes legal-in {
-    from { opacity: 0; transform: translateY(10px); }
-    to { opacity: 1; transform: none; }
-  }
-`;
 
 function BackLink() {
   return (
-    <a href="/" className="back-link">
+    <Button variant="ghost" size="sm" href="/">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M19 12H5" />
         <path d="m12 19-7-7 7-7" />
       </svg>
       Terug naar de homepage
-    </a>
+    </Button>
+  );
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="mt-12 md:mt-16">
+      <h2 className="mb-4 font-heading text-xl font-medium leading-tight text-white text-balance md:text-2xl">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+function P({ children }: { children: ReactNode }) {
+  return <p className="mb-4 text-lg leading-[1.75] text-pretty last:mb-0">{children}</p>;
+}
+
+function Terms({ children }: { children: ReactNode }) {
+  return <dl className="mb-6 flex flex-col gap-5">{children}</dl>;
+}
+
+function Term({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <div>
+      <dt className="text-lg leading-normal text-white">{name}</dt>
+      <dd className="mt-0.5 text-base leading-[1.7]">{children}</dd>
+    </div>
   );
 }
 
 export function App() {
   return (
-    <>
-      <style>{LEGAL_CSS}</style>
+    <main className="px-5 pb-24 pt-8 text-prose md:pb-32 md:pt-12">
+      <div className="mx-auto max-w-[66ch]">
+        <BackLink />
 
-      <main className="legal-page">
-        <div className="legal-wrap">
+        <article className="reveal-in mt-10 md:mt-16">
+          {/* The soft hyphen lets the narrowest phones break the word. */}
+          <h1 className="font-heading text-3xl font-medium leading-[1.1] tracking-[-0.02em] text-white min-[414px]:text-4xl md:text-5xl">
+            {'Privacy\u00ADverklaring'}
+          </h1>
+          <hr className="mt-7 h-0.5 w-16 border-0 bg-gold" />
+          <p className="mt-6 text-base text-muted">Bijgewerkt in augustus 2026</p>
+          <p className="mb-16 mt-6 text-lg leading-[1.75] text-pretty md:mb-24">
+            Wij bewaren alleen wat we nodig hebben om je aanvraag te beantwoorden en je avond te
+            regelen. Hieronder staat wat dat is, wie het ziet en hoe je het laat verwijderen.
+          </p>
+
+          <Section title="Wie je gegevens bewaart">
+            <P>
+              The Old Fashioned, {ADRES}. Wij bepalen wat er met je gegevens gebeurt en zijn
+              daarop aanspreekbaar. Vragen gaan naar{' '}
+              <a className="text-link" href={`mailto:${EMAIL}?subject=Vraag%20over%20privacy`}>{EMAIL}</a> of{' '}
+              <a className="text-link" href={TELEFOON_HREF}>{TELEFOON}</a>.
+            </P>
+          </Section>
+
+          <Section title="Wat je invult bij een offerte op locatie">
+            <P>Het formulier op de pagina Op Locatie vraagt om:</P>
+            <Terms>
+              <Term name="Naam, e-mailadres en telefoonnummer">Zodat we je kunnen bereiken en de offerte kunnen sturen.</Term>
+              <Term name="Soort gelegenheid, datum en aantal gasten">Zodat we weten of we die dag vrij zijn en wat je nodig hebt.</Term>
+              <Term name="Plaats en postcode van de locatie">Daarmee bepalen we de reisafstand vanaf Rijssen.</Term>
+              <Term name="Aantal cocktails en het gekozen pakket">Daarop baseren we je offerte.</Term>
+              <Term name="Je opmerkingen">Alles wat je zelf kwijt wilt over de avond.</Term>
+            </Terms>
+            <P>
+              Bij een workshopreservering vragen we je naam, e-mailadres en telefoonnummer, plus
+              het arrangement, het aantal personen, de datum en de starttijd.
+            </P>
+          </Section>
+
+          <Section title="Waarvoor we ze gebruiken">
+            <P>
+              We beantwoorden je aanvraag, maken een offerte en plannen de boeking in. Gaat het
+              door, dan gebruiken we dezelfde gegevens om in te kopen, de bar op te bouwen en de
+              factuur te maken.
+            </P>
+            <P>
+              Daarmee voeren we uit wat je ons vraagt, en bij de facturen houden we ons aan de
+              administratieplicht. Andere grondslagen gebruiken we niet.
+            </P>
+            <P>
+              Geen nieuwsbrief, geen advertenties, geen doorverkoop. Je hoort van ons over je
+              eigen aanvraag en verder niet.
+            </P>
+          </Section>
+
+          <Section title="Wie ze verder ziet">
+            <P>
+              Drie partijen verwerken gegevens in onze opdracht en mogen die niet voor zichzelf
+              gebruiken:
+            </P>
+            <Terms>
+              <Term name="Supabase">De database waarin aanvragen, offertes en facturen staan.</Term>
+              <Term name="Vercel">De hosting van deze website.</Term>
+              <Term name="Google Fonts">Levert de lettertypen en ziet daarbij je IP-adres.</Term>
+            </Terms>
+            <P>Daarbuiten geven we niets door, behalve als de wet ons daartoe verplicht.</P>
+          </Section>
+
+          <Section title="Hoe lang we ze bewaren">
+            <P>
+              Vraag je een offerte aan en boek je niet, dan verwijderen we je gegevens binnen
+              twaalf maanden. Boek je wel, dan houden we ze zolang de samenwerking loopt.
+            </P>
+            <P>
+              Facturen en wat daarbij hoort bewaren we zeven jaar. Dat is geen keuze van ons: de
+              Belastingdienst schrijft die termijn voor.
+            </P>
+          </Section>
+
+          <Section title="Cookies">
+            <P>
+              Op deze pagina en de rest van de publieke site staat geen bezoekersstatistiek en
+              geen advertentiecode. We volgen je niet tussen websites en zetten geen
+              trackingcookies.
+            </P>
+          </Section>
+
+          <Section title="Wat je van ons kunt vragen">
+            <Terms>
+              <Term name="Inzage">Een overzicht van alles wat we van je hebben.</Term>
+              <Term name="Correctie">Een verkeerd nummer of adres laten aanpassen.</Term>
+              <Term name="Verwijdering">Je gegevens laten wissen, op de facturen na die we moeten bewaren.</Term>
+              <Term name="Bezwaar">Aangeven dat we je gegevens ergens niet voor mogen gebruiken.</Term>
+              <Term name="Een kopie">Je gegevens in een bestand, zodat je ze kunt meenemen.</Term>
+            </Terms>
+            <P>
+              Mail naar <a className="text-link" href={`mailto:${EMAIL}?subject=Verzoek%20over%20mijn%20gegevens`}>{EMAIL}</a>{' '}
+              en je hoort binnen een maand van ons. Kom je er met ons niet uit, dan kun je een
+              klacht indienen bij de{' '}
+              <a className="text-link" href="https://www.autoriteitpersoonsgegevens.nl/" target="_blank" rel="noopener noreferrer">
+                Autoriteit Persoonsgegevens
+              </a>.
+            </P>
+          </Section>
+
+          <Section title="Contact">
+            <P>
+              The Old Fashioned<br />
+              {ADRES}<br />
+              <a className="text-link" href={TELEFOON_HREF}>{TELEFOON}</a><br />
+              <a className="text-link" href={`mailto:${EMAIL}`}>{EMAIL}</a>
+            </P>
+          </Section>
+
+          <hr className="mt-12 border-line md:mt-16" />
+          <p className="mt-6 text-base text-muted">{NIX18}</p>
+        </article>
+
+        <div className="mt-12 md:mt-16">
           <BackLink />
-
-          <article className="legal" style={{ marginTop: 'clamp(2.5rem, 7vw, 4rem)' }}>
-            <h1>Privacyverklaring</h1>
-            <hr className="accent" />
-            <p className="meta" style={{ marginTop: '1.4rem' }}>Bijgewerkt in augustus 2026</p>
-            <p style={{ marginTop: '1.5rem' }}>
-              Wij bewaren alleen wat we nodig hebben om je aanvraag te beantwoorden en je avond te
-              regelen. Hieronder staat wat dat is, wie het ziet en hoe je het laat verwijderen.
-            </p>
-
-            <section>
-              <h2>Wie je gegevens bewaart</h2>
-              <p>
-                The Old Fashioned, {ADRES}. Wij bepalen wat er met je gegevens gebeurt en zijn
-                daarop aanspreekbaar. Vragen gaan naar{' '}
-                <a href={`mailto:${EMAIL}?subject=Vraag%20over%20privacy`}>{EMAIL}</a> of{' '}
-                <a href={TELEFOON_HREF}>{TELEFOON}</a>.
-              </p>
-            </section>
-
-            <section>
-              <h2>Wat je invult bij een offerte op locatie</h2>
-              <p>Het formulier op de pagina Op Locatie vraagt om:</p>
-              <dl>
-                <dt>Naam, e-mailadres en telefoonnummer</dt>
-                <dd>Zodat we je kunnen bereiken en de offerte kunnen sturen.</dd>
-
-                <dt>Soort gelegenheid, datum en aantal gasten</dt>
-                <dd>Zodat we weten of we die dag vrij zijn en wat je nodig hebt.</dd>
-
-                <dt>Plaats en postcode van de locatie</dt>
-                <dd>Daarmee bepalen we de reisafstand vanaf Rijssen.</dd>
-
-                <dt>Aantal cocktails en het gekozen pakket</dt>
-                <dd>Daarop baseren we je offerte.</dd>
-
-                <dt>Je opmerkingen</dt>
-                <dd>Alles wat je zelf kwijt wilt over de avond.</dd>
-              </dl>
-              <p>
-                Bij een workshopreservering vragen we je naam, e-mailadres en telefoonnummer, plus
-                het arrangement, het aantal personen, de datum en de starttijd.
-              </p>
-            </section>
-
-            <section>
-              <h2>Waarvoor we ze gebruiken</h2>
-              <p>
-                We beantwoorden je aanvraag, maken een offerte en plannen de boeking in. Gaat het
-                door, dan gebruiken we dezelfde gegevens om in te kopen, de bar op te bouwen en de
-                factuur te maken.
-              </p>
-              <p>
-                Daarmee voeren we uit wat je ons vraagt, en bij de facturen houden we ons aan de
-                administratieplicht. Andere grondslagen gebruiken we niet.
-              </p>
-              <p>
-                Geen nieuwsbrief, geen advertenties, geen doorverkoop. Je hoort van ons over je
-                eigen aanvraag en verder niet.
-              </p>
-            </section>
-
-            <section>
-              <h2>Wie ze verder ziet</h2>
-              <p>
-                Drie partijen verwerken gegevens in onze opdracht en mogen die niet voor zichzelf
-                gebruiken:
-              </p>
-              <dl>
-                <dt>Supabase</dt>
-                <dd>De database waarin aanvragen, offertes en facturen staan.</dd>
-
-                <dt>Vercel</dt>
-                <dd>De hosting van deze website.</dd>
-
-                <dt>Google Fonts</dt>
-                <dd>Levert de lettertypen en ziet daarbij je IP-adres, net als de CDN die de opmaak laadt.</dd>
-              </dl>
-              <p>Daarbuiten geven we niets door, behalve als de wet ons daartoe verplicht.</p>
-            </section>
-
-            <section>
-              <h2>Hoe lang we ze bewaren</h2>
-              <p>
-                Vraag je een offerte aan en boek je niet, dan verwijderen we je gegevens binnen
-                twaalf maanden. Boek je wel, dan houden we ze zolang de samenwerking loopt.
-              </p>
-              <p>
-                Facturen en wat daarbij hoort bewaren we zeven jaar. Dat is geen keuze van ons: de
-                Belastingdienst schrijft die termijn voor.
-              </p>
-            </section>
-
-            <section>
-              <h2>Cookies</h2>
-              <p>
-                Op deze pagina en de rest van de publieke site staat geen bezoekersstatistiek en
-                geen advertentiecode. We volgen je niet tussen websites en zetten geen
-                trackingcookies.
-              </p>
-            </section>
-
-            <section>
-              <h2>Wat je van ons kunt vragen</h2>
-              <dl>
-                <dt>Inzage</dt>
-                <dd>Een overzicht van alles wat we van je hebben.</dd>
-
-                <dt>Correctie</dt>
-                <dd>Een verkeerd nummer of adres laten aanpassen.</dd>
-
-                <dt>Verwijdering</dt>
-                <dd>Je gegevens laten wissen, op de facturen na die we moeten bewaren.</dd>
-
-                <dt>Bezwaar</dt>
-                <dd>Aangeven dat we je gegevens ergens niet voor mogen gebruiken.</dd>
-
-                <dt>Een kopie</dt>
-                <dd>Je gegevens in een bestand, zodat je ze kunt meenemen.</dd>
-              </dl>
-              <p>
-                Mail naar <a href={`mailto:${EMAIL}?subject=Verzoek%20over%20mijn%20gegevens`}>{EMAIL}</a>{' '}
-                en je hoort binnen een maand van ons. Kom je er met ons niet uit, dan kun je een
-                klacht indienen bij de{' '}
-                <a href="https://www.autoriteitpersoonsgegevens.nl/" target="_blank" rel="noopener noreferrer">
-                  Autoriteit Persoonsgegevens
-                </a>.
-              </p>
-            </section>
-
-            <section>
-              <h2>Contact</h2>
-              <p>
-                The Old Fashioned<br />
-                {ADRES}<br />
-                <a href={TELEFOON_HREF}>{TELEFOON}</a><br />
-                <a href={`mailto:${EMAIL}`}>{EMAIL}</a>
-              </p>
-            </section>
-
-            <hr className="rule" />
-            <p className="meta" style={{ marginTop: '1.4rem' }}>{NIX18}</p>
-          </article>
-
-          <div className="legal-outro">
-            <BackLink />
-          </div>
         </div>
-      </main>
-    </>
+      </div>
+    </main>
   );
 }

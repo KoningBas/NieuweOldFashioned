@@ -64,6 +64,11 @@ export function Carousel({ id, eyebrow, title, intro, photos }: Props) {
         <div className="relative -mx-6 md:mx-0">
           <div
             ref={track}
+            role="group"
+            aria-label={`Foto's: ${title}`}
+            // A strip that scrolls has to be reachable by keyboard: the arrow keys move it.
+            // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+            tabIndex={0}
             onScroll={() => syncActive(stops)}
             className="flex snap-x snap-mandatory gap-3 overflow-x-auto px-6 pb-1 scroll-px-6 [scrollbar-width:none] md:gap-4 md:scroll-smooth md:px-0 md:scroll-px-0 motion-reduce:scroll-auto [&::-webkit-scrollbar]:hidden"
           >

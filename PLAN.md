@@ -80,6 +80,8 @@ Prioriteit: 1 = blokkeert of misleidt een bezoeker, 2 = toegankelijkheid of duid
 | W31 | locatie | Workshop op locatie slaat cocktails *per persoon* op als totaal; de paklijst rekent daardoor met 2 in plaats van 2 × gasten | Bij `per_person` gasten × per persoon versturen, zoals het workshopformulier al doet | 1 | S2 |
 | W32 | formulieren | Bevestiging na versturen krijgt geen focus en wordt niet voorgelezen | Focus op de bevestigingstitel | 2 | S2, S3 |
 | W33 | formulieren | Hoekrondingen (0,75 en 1 rem) en hulpteksten (wit, muted) lopen door elkaar | Radius `card` en `field`; hulptekst `prose` | 3 | S2, S3 |
+| W34 | home, locatie, workshops | Headerlinks over de herofoto halen op lichte plekken 2,2:1 | Lichte schaduw achter de header zolang die op de foto ligt | 2 | S3 |
+| W35 | home, 1024–1279 px | Tekst loopt over het lichte overhemd op de foto (2,8:1) | Tekstkolom smaller op die breedte | 2 | S3 |
 | W29 | teksten | Streepjes als zinsverbinder, spel- en leesfouten | Alleen fouten herstellen, toon blijft | 3 | S1–S3 |
 
 Elk zichtbaar verschil met de nulmeting hoort bij een nummer hierboven.

@@ -64,6 +64,29 @@
     border-color: rgb(var(--c-line));
   }
 
+  /* On top of the hero photo the words need their own shade: on its lightest
+     spots the gold of the current page only reaches 2.2:1. */
+  .site-header:not(.scrolled):not(.menu-open) :is(.nav-link, .font-heading) {
+    text-shadow:
+      0 0 3px rgb(var(--c-surface) / 0.9),
+      0 0 8px rgb(var(--c-surface) / 0.9),
+      0 1px 16px rgb(var(--c-surface) / 0.8);
+  }
+  @media (min-width: 1024px) {
+    .site-header::before {
+      content: '';
+      position: absolute;
+      inset: 0 0 -40px;
+      z-index: -1;
+      background: linear-gradient(to bottom, rgb(var(--c-surface) / 0.5), rgb(var(--c-surface) / 0.4) 50%, transparent);
+      pointer-events: none;
+      transition: opacity 300ms ease-out;
+    }
+    .site-header.scrolled::before {
+      opacity: 0;
+    }
+  }
+
   .nav-btn {
     position: relative;
     overflow: hidden;

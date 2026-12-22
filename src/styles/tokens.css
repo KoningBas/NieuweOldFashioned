@@ -38,6 +38,9 @@
     0 12px 28px -20px rgb(0 0 0 / 0.9);
   --shadow-pop: 0 2px 8px rgb(0 0 0 / 0.45), 0 32px 64px -28px rgb(0 0 0 / 0.85);
 
+  /* The chosen card: a thin gold ring plus a soft glow under it. */
+  --shadow-selected: 0 0 0 1px rgb(200 146 42 / 0.4), 0 25px 50px -25px rgb(200 146 42 / 0.35);
+
   --duration-fast: 150ms;
   --duration-base: 200ms;
   --duration-slow: 300ms;

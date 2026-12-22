@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { Button } from '../../../shared/components/Button';
 import { ContactText } from '../../../shared/components/ContactText';
 import { FormNoScript } from '../../../shared/components/FormNoScript';
@@ -8,6 +8,7 @@ import { EMAIL, TELEFOON } from '../../../shared/lib/contact';
 import {
   fetchAvailabilityContext, fetchFeaturedPackages, fetchServiceSettings, submitQuoteRequest,
 } from '../../../shared/lib/data';
+import { useFormFocus } from '../../../shared/lib/useFormFocus';
 import { useResource, withTimeout } from '../../../shared/lib/useResource';
 import { Step1Package } from './Step1Package';
 import { Step2Counts } from './Step2Counts';
@@ -27,21 +28,6 @@ async function loadPlanning(): Promise<Planning> {
   return { ...availability, settings };
 }
 
-/** Under the fixed header does not count as in view. */
-const HEADER_HEIGHT = 80;
-function isInView(el: Element): boolean {
-  const { top, bottom } = el.getBoundingClientRect();
-  return top >= HEADER_HEIGHT && bottom <= window.innerHeight;
-}
-
-/** The first field with a mistake, or the button in the group that has one. */
-function focusFirstError(root: HTMLElement) {
-  const found = root.querySelector<HTMLElement>('[aria-invalid="true"], [data-invalid]');
-  const target = found?.matches('[data-invalid]') ? (found.querySelector('button') ?? found) : found;
-  target?.focus({ preventScroll: true });
-  if (target && !isInView(target)) target.scrollIntoView({ block: 'center' });
-}
-
 export function QuoteWizard() {
   // Both on-location services run through this wizard: bartending and the
   // workshop. No pre-selection, since neither is the default. The package's
@@ -56,11 +42,8 @@ export function QuoteWizard() {
   const [submitting, setSubmitting] = useState(false);
   const [submitFailed, setSubmitFailed] = useState(false);
   const [submitted, setSubmitted] = useState(false);
-  /** Where the focus goes once the next screen is drawn. A new object each time, so asking twice works. */
-  const [focus, setFocus] = useState<{ on: 'title' | 'error' } | null>(null);
+  const { formRef, titleRef, moveFocus } = useFormFocus();
 
-  const wizard = useRef<HTMLDivElement>(null);
-  const title = useRef<HTMLHeadingElement>(null);
   // State arrives a render too late for the second click of a double click.
   const sending = useRef(false);
   const requestId = useRef<string>(undefined);
@@ -70,16 +53,6 @@ export function QuoteWizard() {
     ? (packages.resource.data.find((p) => p.id === state.packageId) ?? null)
     : null;
   const errors = checked ? validateStep(step, state, { pkg, planning: planningData }) : {};
-
-  useEffect(() => {
-    if (focus === null || !wizard.current) return;
-    if (focus.on === 'error') {
-      focusFirstError(wizard.current);
-      return;
-    }
-    title.current?.focus({ preventScroll: true });
-    if (title.current && !isInView(title.current)) wizard.current.scrollIntoView();
-  }, [focus]);
 
   function update(patch: Partial<WizardState>) {
     setState((s) => ({ ...s, ...patch }));
@@ -91,7 +64,7 @@ export function QuoteWizard() {
     setStep(next);
     setChecked(on === 'error');
     setSubmitFailed(false);
-    setFocus({ on });
+    moveFocus(on);
   }
 
   async function send() {
@@ -111,7 +84,7 @@ export function QuoteWizard() {
       requestId.current ??= crypto.randomUUID?.();
       await withTimeout(submitQuoteRequest({ id: requestId.current, ...buildQuoteRequest(state, pkg, latest.settings) }));
       setSubmitted(true);
-      setFocus({ on: 'title' });
+      moveFocus('title');
     } catch (err) {
       console.error('Failed to submit quote request', err);
       setSubmitFailed(true);
@@ -141,13 +114,13 @@ export function QuoteWizard() {
         </div>
 
         <FormNoScript />
-        <div ref={wizard} className="js-only scroll-mt-24">
+        <div ref={formRef} className="js-only scroll-mt-24">
           <StepIndicator id={STEP_ID} steps={STEPS} current={step} />
 
           <div className="rounded-card border border-white/10 bg-surface p-5 shadow-panel md:p-10">
             {submitted ? (
               <div className="py-10 text-center">
-                <h3 ref={title} tabIndex={-1} aria-describedby={THANKS_ID} className="mb-4 font-heading text-3xl text-gold-light outline-none">
+                <h3 ref={titleRef} tabIndex={-1} aria-describedby={THANKS_ID} className="mb-4 font-heading text-3xl text-gold-light outline-none">
                   Je aanvraag is binnen
                 </h3>
                 <p id={THANKS_ID} className="mx-auto max-w-md text-balance text-lg leading-[1.7] text-white [overflow-wrap:anywhere]">
@@ -156,7 +129,7 @@ export function QuoteWizard() {
               </div>
             ) : (
               <form noValidate onSubmit={next}>
-                <h3 ref={title} tabIndex={-1} aria-describedby={STEP_ID} className="mb-4 font-heading text-base outline-none md:mb-6 md:text-3xl">
+                <h3 ref={titleRef} tabIndex={-1} aria-describedby={STEP_ID} className="mb-4 font-heading text-base outline-none md:mb-6 md:text-3xl">
                   {TITLES[step - 1]}
                 </h3>
 

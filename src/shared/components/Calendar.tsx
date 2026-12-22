@@ -18,6 +18,8 @@ interface Props {
   invalid?: boolean;
   /** Id of the text that says what is wrong. */
   describedBy?: string;
+  /** Off when `ctx` is a guess: the legend promises that a circled day is free. */
+  legend?: boolean;
 }
 
 // Below 640px seven days of 44px only fit without side padding, so there the
@@ -68,7 +70,7 @@ export function Calendar(props: Props) {
   );
 }
 
-function MonthGrid({ value, onChange, ctx, compact = false, invalid = false, describedBy }: Props) {
+function MonthGrid({ value, onChange, ctx, compact = false, invalid = false, describedBy, legend = true }: Props) {
   const today = useMemo(() => new Date(), []);
   const selected = value ? parseDateOnly(value) : null;
 
@@ -215,9 +217,11 @@ function MonthGrid({ value, onChange, ctx, compact = false, invalid = false, des
         ))}
       </div>
 
-      <p className={`text-sm leading-snug text-prose ${compact ? 'mt-2' : 'mt-3 px-5 sm:px-0'}`}>
-        Omcirkeld is vrij. Doorgestreept is gesloten. Gedimd is te snel of al bezet.
-      </p>
+      {legend && (
+        <p className={`px-5 text-sm leading-snug text-prose sm:px-0 ${compact ? 'mt-2' : 'mt-3'}`}>
+          Omcirkeld is vrij. Doorgestreept is gesloten. Gedimd is te snel of al bezet.
+        </p>
+      )}
     </div>
   );
 }

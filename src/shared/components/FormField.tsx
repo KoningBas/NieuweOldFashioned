@@ -14,6 +14,8 @@ interface Props {
   /** Adds "(optioneel)" to the label. Every other field is required. */
   optional?: boolean;
   hint?: ReactNode;
+  /** For a hint the placeholder already shows: screen readers only. */
+  hintHidden?: boolean;
   error?: string;
   labelClassName?: string;
   className?: string;
@@ -26,7 +28,7 @@ const CONTROL =
 
 /** Label above, explanation and error below, tied to the control for screen readers. */
 export function FormField({
-  label, optional = false, hint, error, labelClassName = 'mb-2 text-sm md:mb-3 md:text-lg', className = '', children,
+  label, optional = false, hint, hintHidden, error, labelClassName = 'mb-2 text-sm md:mb-3 md:text-lg', className = '', children,
 }: Props) {
   const id = useId();
   const describedBy = [error && `${id}-error`, hint && `${id}-hint`].filter(Boolean).join(' ');
@@ -46,7 +48,7 @@ export function FormField({
       })}
       {error && <FieldError id={`${id}-error`}>{error}</FieldError>}
       {hint && (
-        <p id={`${id}-hint`} className="mt-2 text-sm leading-[1.6] text-prose md:text-base">{hint}</p>
+        <p id={`${id}-hint`} className={hintHidden ? 'sr-only' : 'mt-2 text-sm leading-[1.6] text-prose md:text-base'}>{hint}</p>
       )}
     </div>
   );
