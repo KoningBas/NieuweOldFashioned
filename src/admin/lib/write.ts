@@ -26,6 +26,12 @@ async function readBack(table: string, id: string): Promise<Row | null | undefin
   return error ? undefined : data;
 }
 
+/** False as well when nobody answers. */
+export async function isStored(table: string, id: string, values: object): Promise<boolean> {
+  const row = await readBack(table, id);
+  return Boolean(row && holds(row, values));
+}
+
 /** "unknown": it failed, and what is stored cannot be seen either. */
 export type Outcome = 'stored' | 'failed' | 'unknown';
 

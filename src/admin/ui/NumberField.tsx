@@ -17,6 +17,7 @@ interface Props extends Omit<FieldProps, 'error'>, NumberRule {
   /** The form saves by itself, so an error also says this field did not. */
   autosaved?: boolean;
   suffix?: string;
+  readOnly?: boolean;
 }
 
 export function NumberField({

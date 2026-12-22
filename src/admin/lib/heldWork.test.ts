@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { attach, dropLost, getLost, queueFor, retryLost, startSession, writeWithoutScreen } from './heldWork';
-import type { SaveRow } from './rowQueue';
+import { REFUSED, type SaveRow } from './rowQueue';
 
 interface Note { text: string }
 const KEY = 'notitie-1';
@@ -44,6 +44,17 @@ it('stays when the retry fails too, and goes when it is dismissed', async () => 
   expect(await retryLost()).toBe(false);
   expect(getLost().what).toHaveLength(1);
   dropLost();
+  expect(getLost().what).toEqual([]);
+  expect(queue().pending()).toEqual([]);
+});
+
+it('drops what is refused on a retry, without saying that it is stored', async () => {
+  const save = saver().mockResolvedValueOnce('stuk').mockResolvedValueOnce(REFUSED);
+  const leave = open(save);
+  queue().touch('a', { text: 'x' });
+  leave();
+  await settled();
+  expect(await retryLost()).toBe(false);
   expect(getLost().what).toEqual([]);
   expect(queue().pending()).toEqual([]);
 });

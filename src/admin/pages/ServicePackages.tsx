@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { supabase } from '../../shared/lib/supabase';
 import { formatEuro } from '../../shared/lib/format';
 import { AutosaveSheet } from '../components/AutosaveSheet';
@@ -7,6 +7,7 @@ import { PackingTemplateEditor } from '../components/PackingTemplateEditor';
 import { RemoveDialog } from '../components/RemoveDialog';
 import { IconPlus, IconTrash } from '../components/icons';
 import { AdminLayout } from '../layout/AdminLayout';
+import { catchFocus, pageTitle } from '../lib/focus';
 import { formatNumber } from '../lib/numbers';
 import { SaveStatusProvider } from '../lib/saveState';
 import { unwrap, useLoad } from '../lib/useLoad';
@@ -86,6 +87,7 @@ function PackagesScreen() {
   /** Stays the same while the form is open, so saving twice still adds one. */
   const [newId, setNewId] = useState('');
   const [tried, setTried] = useState(false);
+  const opener = useRef<HTMLElement>(null);
   const [removing, setRemoving] = useState(false);
   const [packing, setPacking] = useState<Item | null>(null);
 
@@ -94,6 +96,7 @@ function PackagesScreen() {
     setForm(next);
     setBaseline(next);
     setTried(false);
+    opener.current = document.activeElement as HTMLElement;
     setNewId(crypto.randomUUID());
     setEditing(item);
   }
@@ -132,8 +135,8 @@ function PackagesScreen() {
     setRemoving(false);
     setEditing(undefined);
     toast.success(outcome === 'deleted' ? `${editing.package_name} verwijderd` : `${editing.package_name} staat op inactief`);
-    // The row that opened this may be gone.
-    if (outcome === 'deleted') requestAnimationFrame(() => document.querySelector<HTMLElement>('main h1')?.focus());
+    // Both dialogs close at once, and the row may be gone.
+    catchFocus(() => (opener.current?.isConnected ? opener.current : pageTitle()));
   }
 
   const packingId = packing?.id;

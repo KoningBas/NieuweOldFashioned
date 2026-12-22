@@ -1,10 +1,9 @@
 // Making a quote takes two writes: the quote and its lines. This keeps them
-// together, also when it takes more than one try, and keeps the stored total
-// equal to the stored lines.
+// together, also when it takes more than one try.
 
 import { supabase } from '../../shared/lib/supabase';
-import { documentTotals } from '../../shared/lib/money';
 import type { Quote, QuoteLine } from '../../shared/types/db';
+import { requireDraft } from './draftQuote';
 import { unwrap } from './useLoad';
 import { insertAllOnce, insertOnce, quickly } from './write';
 
@@ -40,6 +39,8 @@ export async function storeQuote(
   quote: Pick<Quote, 'request_id' | 'quote_number' | 'version' | 'valid_until' | 'total_incl'>,
   lines: Omit<QuoteLine, 'id' | 'quote_id'>[],
 ): Promise<{ quote: Quote; lines: QuoteLine[] }> {
+  // Another tab may have filled in the empty one, and sent it.
+  if (unfinished.has(attempt.id)) await requireDraft(attempt.id);
   if (lines.length > 0) unfinished.add(attempt.id);
   const created = await insertOnce<Quote>('quotes', { ...quote, id: attempt.id });
   let stored: QuoteLine[];
@@ -49,7 +50,7 @@ export async function storeQuote(
     })));
   } catch (cause) {
     // A quote without its lines is worse than none.
-    const { error } = await supabase.from('quotes').delete().eq('id', created.id).abortSignal(quickly());
+    const { error } = await supabase.from('quotes').delete().eq('id', created.id).eq('status', 'draft').abortSignal(quickly());
     if (error) console.error('Failed to remove a half-made quote', error);
     throw cause;
   }
@@ -69,30 +70,4 @@ export async function newestQuote(requestId: string): Promise<QuoteWithLines> {
     if (lines.length > 0 || !unfinished.has(quote.id)) return { quote, lines };
   }
   return { quote: null, lines: [] };
-}
-
-/** What the stored lines add up to. */
-export async function readQuoteTotal(quoteId: string): Promise<number> {
-  return documentTotals(unwrap(await supabase
-    .from('quote_lines').select('quantity, unit_price_incl, vat_rate').eq('quote_id', quoteId)) ?? []).totalIncl;
-}
-
-const running = new Map<string, Promise<unknown>>();
-
-/** Reads the lines and does not take the total from the screen: a line can
- *  change in another tab, or after the screen is gone. One at a time per quote,
- *  so the last one to finish has seen every line. */
-export function storeQuoteTotal(quoteId: string): Promise<string | null> {
-  const run = (running.get(quoteId) ?? Promise.resolve()).then(async () => {
-    try {
-      unwrap(await supabase.from('quotes').update({ total_incl: await readQuoteTotal(quoteId) }).eq('id', quoteId));
-      return null;
-    } catch (cause) {
-      console.error('Failed to save quote total', cause);
-      return 'Offertetotaal opslaan lukt niet.';
-    }
-  });
-  running.set(quoteId, run);
-  void run.then(() => { if (running.get(quoteId) === run) running.delete(quoteId); });
-  return run;
 }

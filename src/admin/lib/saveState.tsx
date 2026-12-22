@@ -13,7 +13,7 @@ import {
   type ReactNode,
 } from 'react';
 import { attach, queueFor, writeWithoutScreen } from './heldWork';
-import type { SaveRow } from './rowQueue';
+import { REFUSED, type SaveRow } from './rowQueue';
 
 export type SaveStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
 
@@ -113,7 +113,7 @@ export function usePageSaveState(): PageSaveState {
     const worked = await channel.flushAll();
     setForced(false);
     // Pressing save with nothing pending should still answer you.
-    setConfirmed(true);
+    setConfirmed(worked);
     if (confirmTimer.current) clearTimeout(confirmTimer.current);
     confirmTimer.current = window.setTimeout(() => setConfirmed(false), 2500);
     return worked;
@@ -200,9 +200,10 @@ export function useRowSaver<E extends object>({ key, what, save, enabled = true,
 
     announce('saving');
     const failure = await queue.flush();
-    if (failure) { announce('error', failure); return false; }
+    if (failure && failure !== REFUSED) { announce('error', failure); return false; }
     // Typing carried on during the write; its own timer is already running.
-    if (queue.pending().length > 0) { announce('dirty'); return true; }
+    if (queue.pending().length > 0) { announce('dirty'); return !failure; }
+    if (failure) { announce('idle'); return false; }
 
     announce('saved');
     if (mounted.current) settle.current = window.setTimeout(() => announce('idle'), 2500);

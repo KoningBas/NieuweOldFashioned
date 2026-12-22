@@ -22,7 +22,7 @@ export function TextField({ label, hint, error, optional, hideLabel, className, 
             ref={ref}
             value={value}
             onChange={(e) => onChange(e.target.value)}
-            className={`h-11 ${CONTROL_CLS} ${controlBorder(error)} ${prefix ? 'pl-8' : ''} ${suffix ? 'pr-20 text-right' : ''}`}
+            className={`h-11 ${CONTROL_CLS} ${input.readOnly ? 'cursor-default border-line read-only:bg-transparent read-only:text-muted' : controlBorder(error)} ${prefix ? 'pl-8' : ''} ${suffix ? 'pr-20 text-right' : ''}`}
           />
           {suffix && <span aria-hidden="true" className="pointer-events-none absolute right-3 text-body text-muted">{suffix}</span>}
         </span>

@@ -41,7 +41,7 @@ export function ArrangementenSection() {
                 <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
               </div>
 
-              <div className="flex items-baseline justify-between gap-4 mt-5 md:mt-7">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 mt-5 md:mt-7">
                 <h3 className="font-heading text-2xl md:text-3xl text-white tracking-snug">{a.naam}</h3>
                 <p className="font-heading text-xl md:text-2xl text-gold-light whitespace-nowrap">{ARRANGEMENTEN[a.naam].prijs}</p>
               </div>

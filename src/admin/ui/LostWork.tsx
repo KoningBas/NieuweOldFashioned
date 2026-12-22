@@ -4,6 +4,7 @@
 import { useState, useSyncExternalStore } from 'react';
 import { useAuth } from '../auth/AuthProvider';
 import { IconAlert, IconX } from '../components/icons';
+import { catchFocus, pageTitle } from '../lib/focus';
 import { dropLost, getLost, retryLost, startSession, subscribeLost } from '../lib/heldWork';
 import { Floating } from './FloatHost';
 import { IconButton } from './IconButton';
@@ -20,11 +21,7 @@ export function LostWork() {
   const { what, busy } = useSyncExternalStore(subscribeLost, getLost);
 
   /** The buttons go with the message. */
-  function refocus() {
-    requestAnimationFrame(() => {
-      if (document.activeElement === document.body) document.querySelector<HTMLElement>('main h1')?.focus({ preventScroll: true });
-    });
-  }
+  const refocus = () => catchFocus(pageTitle);
 
   return (
     <Floating>
@@ -42,8 +39,7 @@ export function LostWork() {
                 onClick={() => {
                   if (busy) return;
                   void retryLost().then((worked) => {
-                    if (!worked) return;
-                    toast.success('Alsnog opgeslagen');
+                    if (worked) toast.success('Alsnog opgeslagen');
                     refocus();
                   });
                 }}

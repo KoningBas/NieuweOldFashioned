@@ -3,6 +3,7 @@
 // toast; back and off ask first.
 
 import { useRef, useState } from 'react';
+import { catchFocus } from '../lib/focus';
 import { Button } from '../ui/Button';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Menu } from '../ui/Menu';
@@ -53,9 +54,7 @@ export function StatusActions({ request, primary, onChange }: Props) {
     setAsking(null);
     // The last step takes its button with it, and a menu that was busy lost
     // focus: the menu is what is left to go on with.
-    requestAnimationFrame(() => {
-      if (document.activeElement === document.body) menu.current?.querySelector('button')?.focus({ preventScroll: true });
-    });
+    catchFocus(() => menu.current?.querySelector('button'));
   }
 
   return (

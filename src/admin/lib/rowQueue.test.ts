@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createRowQueue, type SaveRow } from './rowQueue';
+import { createRowQueue, REFUSED, type SaveRow } from './rowQueue';
 
 interface Line { name?: string; count?: number }
 const queueOf = (save: SaveRow<Line>) => createRowQueue<Line>(save);
@@ -51,6 +51,14 @@ describe('createRowQueue', () => {
     expect(queue.pending()).toEqual([]);
     await queue.flush();
     expect(save).not.toHaveBeenCalled();
+  });
+
+  it('lets go of an edit that is refused, and does not call it saved', async () => {
+    const queue = queueOf(saver().mockResolvedValueOnce(REFUSED));
+    queue.touch('a', { count: 1 });
+    queue.touch('b', { count: 2 });
+    expect(await queue.flush()).toBe(REFUSED);
+    expect(queue.pending()).toEqual([]);
   });
 
   it('treats a save that throws as failed', async () => {

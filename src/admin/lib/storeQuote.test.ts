@@ -3,7 +3,8 @@ import { createTestDb } from './testDb';
 
 const db = createTestDb();
 vi.mock('../../shared/lib/supabase', () => ({ supabase: db.client }));
-const { attemptFor, newestQuote, storeQuote, storeQuoteTotal } = await import('./storeQuote');
+const { attemptFor, newestQuote, storeQuote } = await import('./storeQuote');
+const { NotADraft } = await import('./draftQuote');
 
 const QUOTE = { request_id: 'r', quote_number: 'OF-1', version: 1, valid_until: '2027-01-01', total_incl: 30 };
 const LINES = [
@@ -57,27 +58,15 @@ describe('storeQuote', () => {
     expect((await newest()).lines).toHaveLength(2);
     expect(stored()).toEqual([1, 2]);
   });
-});
 
-describe('storeQuoteTotal', () => {
-  beforeEach(async () => { await make(); });
-
-  it('adds up what is stored', async () => {
-    db.rows('quote_lines')[0].quantity = 5;
-    expect(await storeQuoteTotal(db.rows('quotes')[0].id as string)).toBeNull();
-    expect(db.rows('quotes')[0].total_incl).toBe(70);
-  });
-
-  it('ends on the last state when lines change while it is busy', async () => {
-    const id = db.rows('quotes')[0].id as string;
-    const first = storeQuoteTotal(id);
-    db.rows('quote_lines')[1].quantity = 0;
-    await Promise.all([first, storeQuoteTotal(id)]);
-    expect(db.rows('quotes')[0].total_incl).toBe(10);
-  });
-
-  it('reports a failure', async () => {
-    db.fail('quotes:update');
-    expect(await storeQuoteTotal(db.rows('quotes')[0].id as string)).toBeTruthy();
+  it('does not finish or remove a quote that was sent meanwhile', async () => {
+    db.fail('quote_lines:insert');
+    db.fail('quotes:delete');
+    await expect(make()).rejects.toBeTruthy();
+    db.heal();
+    Object.assign(db.rows('quotes')[0], { status: 'sent', total_incl: 99 });
+    await expect(make()).rejects.toBeInstanceOf(NotADraft);
+    expect(stored()).toEqual([1, 0]);
+    expect(db.rows('quotes')[0].total_incl).toBe(99);
   });
 });

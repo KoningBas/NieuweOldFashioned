@@ -207,6 +207,8 @@ Samengevoegd: klantgegevens + notitie + tijdlijn; "Meer" + losse beheerlinks; tw
 - Bestaande workshopaanvragen op locatie hebben mogelijk een te laag cocktailaantal (zie W31).
 - De mailtekst van een workshopaanvraag in de bar bevat nog een gedachtestreepje: "Arrangement: Bites (€ 32 p.p. — 1,5 tot 2 uur)" in `src/workshops/lib/reservering.ts`. Een test legt die tekst vast.
 - De twee afbeeldingen in `public/kaarten/` worden door geen enkele pagina gebruikt.
+- Twee vensters die in dezelfde seconde "Offerte maken" kiezen, maken twee offertes met elk een eigen nummer. Oplossing: een regel in de database die per aanvraag en versie één offerte toestaat.
+- Een verstuurde offerte is alleen in de app beschermd. Wijzigt een tweede apparaat een regel in dezelfde fractie van een seconde, dan draait de app dat terug, maar niet als de verbinding dan wegvalt. Oplossing: een regel in de database die wijzigen van een verstuurde offerte weigert.
 
 ---
 

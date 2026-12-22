@@ -5,17 +5,20 @@ import { useEffect, useMemo, useRef, useState, type FocusEvent, type MouseEvent 
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../../shared/lib/supabase';
 import { logActivity } from '../../lib/activity';
+import {
+  addLine as storeLine, logSent, moveQuote, NotADraft, readSentAmount, removeLine as deleteLine, sendQuote,
+  storeQuoteTotal, updateLine,
+} from '../../lib/draftQuote';
+import { catchFocus } from '../../lib/focus';
 import { formatNumber } from '../../lib/numbers';
 import { usePageSaveState, useRowSaver, withEdits } from '../../lib/saveState';
-import {
-  attemptFor, newestQuote, readQuoteTotal, storeQuote, storeQuoteTotal, type QuoteWithLines,
-} from '../../lib/storeQuote';
+import { REFUSED } from '../../lib/rowQueue';
+import { attemptFor, newestQuote, storeQuote, type QuoteWithLines } from '../../lib/storeQuote';
 import { unwrap, useLoad } from '../../lib/useLoad';
 import { useMedia } from '../../lib/useMedia';
 import { useNumberDrafts } from '../../lib/useNumberDrafts';
 import { useUnsavedForm } from '../../lib/useUnsavedForm';
-import { insertOnce, removeOnce, updateOnce } from '../../lib/write';
-import { IconNote, IconPlus, IconPrinter, IconTrash } from '../../components/icons';
+import { IconAlert, IconNote, IconPlus, IconPrinter, IconTrash } from '../../components/icons';
 import { Button } from '../../ui/Button';
 import { ConfirmDialog } from '../../ui/ConfirmDialog';
 import { EmptyState } from '../../ui/EmptyState';
@@ -54,6 +57,11 @@ const bySort = (a: QuoteLine, b: QuoteLine) => a.sort_order - b.sort_order;
 /** A line, or under the id of the quote only its total. */
 type LineEdit = QuoteLine & { totalOnly: true };
 
+interface Loaded extends QuoteWithLines {
+  /** What it was sent for, once it has been. */
+  sentFor?: number | null;
+}
+
 /** The quote tabs on screen, per request. An undo can come from a tab that was
  *  closed and opened again since. */
 const onScreen = new Map<string, () => Promise<void>>();
@@ -67,10 +75,13 @@ export function QuoteTab({ request, packageName, onLogged, writeStatus }: Props)
   const [freshId, setFreshId] = useState<string | null>(null);
 
   const key = `offerteregels-${request.id}`;
-  const { data, error, loading, reload, setData } = useLoad<QuoteWithLines>(async () => {
+  const { data, error, loading, reload, setData } = useLoad<Loaded>(async () => {
     const { quote, lines } = await newestQuote(request.id);
+    if (quote?.status !== 'draft') return { quote, lines, sentFor: quote && await readSentAmount(quote) };
     // Left behind by a line that changed where the total could not follow.
-    if (quote?.status === 'draft' && documentTotals(lines).totalIncl !== quote.total_incl) void storeQuoteTotal(quote.id);
+    if (documentTotals(lines).totalIncl !== quote.total_incl) {
+      storeQuoteTotal(quote.id).catch((cause) => { console.error('Failed to repair a quote total', cause); });
+    }
     return { quote, lines: withEdits(key, lines) };
   }, [request.id]);
   useEffect(() => {
@@ -82,45 +93,79 @@ export function QuoteTab({ request, packageName, onLogged, writeStatus }: Props)
   const lines = useMemo(() => data?.lines ?? [], [data]);
   const totals = useMemo(() => documentTotals(lines), [lines]);
   const editable = quote?.status === 'draft';
-  useUnsavedForm(drafts.any);
+  /** From the tap on "verstuurd" until it is settled. */
+  const locked = busy === 'sent';
+  const invalid = editable && drafts.any;
+  useUnsavedForm(invalid);
+
+  // Every step in the life of a quote takes its own button away.
+  const heading = useRef<HTMLHeadingElement>(null);
+  const step = quote && `${quote.id} ${quote.status}`;
+  const seen = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (!data || busy || declining) return;
+    const moved = seen.current !== undefined && seen.current !== step;
+    seen.current = step;
+    if (moved) catchFocus(() => heading.current);
+  }, [data, step, busy, declining]);
 
   const setLines = (change: (lines: QuoteLine[]) => QuoteLine[]) => setData((d) => ({ ...d, lines: change(d.lines) }));
   const setQuote = (patch: Partial<Quote>) => setData((d) => ({ ...d, quote: d.quote && { ...d.quote, ...patch } }));
+
+  /** The last save was refused, and that has been said. */
+  const wasRefused = useRef(false);
+  /** The quote was sent meanwhile, here or in another tab. Works without this
+   *  screen too: a message, and what is stored on the screen that is there. */
+  function refused(cause: NotADraft, lost = 'Je wijziging is niet opgeslagen.') {
+    wasRefused.current = true;
+    const name = quote ? `Offerte ${quote.quote_number}` : 'Deze offerte';
+    toast.error(cause.left
+      ? `${name} is al verstuurd, maar je laatste wijziging is er nog in terechtgekomen. Kijk de regels na.`
+      : `${name} is al verstuurd. ${lost} Maak een nieuwe versie om hem aan te passen.`);
+    void onScreen.get(request.id)?.();
+  }
 
   // A line is saved once the total on the quote has followed it.
   const saver = useRowSaver<LineEdit>({
     key,
     what: `offerte van ${request.full_name}`,
-    save: async (id, edit) => {
-      if (edit.totalOnly) return storeQuoteTotal(id);
-      const { data: line, error: err } = await supabase.from('quote_lines').update(edit).eq('id', id).select('quote_id, description').maybeSingle();
-      if (err) {
-        console.error('Failed to save quote line', err);
-        return 'Offerteregel opslaan lukt niet.';
+    save: async (id, { totalOnly, quote_id, ...edit }) => {
+      try {
+        if (totalOnly) await storeQuoteTotal(id);
+        else await updateLine(quote_id!, id, edit);
+        return null;
+      } catch (cause) {
+        if (cause instanceof NotADraft) { refused(cause); return REFUSED; }
+        console.error('Failed to save quote line', cause);
+        return totalOnly ? 'Offertetotaal opslaan lukt niet.' : 'Offerteregel opslaan lukt niet.';
       }
-      // No row: the line was deleted in another tab.
-      return line && ('quantity' in edit || 'unit_price_incl' in edit) ? storeQuoteTotal(line.quote_id) : null;
     },
   });
 
   /** One action at a time; says what failed and then shows what is stored. */
-  async function run(name: string, failed: string, action: () => Promise<void>) {
+  async function run(name: string, failed: string, action: () => Promise<void>, lost?: string) {
     if (busy) return;
     setBusy(name);
     try {
       await action();
     } catch (cause) {
-      console.error(failed, cause);
-      toast.error(`${failed} Probeer het opnieuw.`);
-      void reload();
+      if (cause instanceof NotADraft) refused(cause, lost);
+      else {
+        console.error(failed, cause);
+        toast.error(`${failed} Probeer het opnieuw.`);
+        void reload();
+      }
     }
     setBusy(null);
   }
 
-  /** The update of a status, which counts as done when it is stored. */
-  async function writeQuote(id: string, patch: Partial<Quote>) {
-    if (await updateOnce('quotes', id, patch) !== 'stored') throw new Error('Quote not updated');
-    setQuote(patch);
+  /** False when the quote had already moved on in another tab. */
+  async function answered(id: string, patch: Partial<Quote>): Promise<boolean> {
+    const stored = await moveQuote(id, 'sent', patch);
+    if (stored) { setQuote(stored); return true; }
+    toast.error('Deze offerte is intussen in een ander venster gewijzigd. Dit staat er nu.');
+    await reload();
+    return false;
   }
 
   /** Made from another tab, or by a try whose answer got lost. */
@@ -138,9 +183,10 @@ export function QuoteTab({ request, packageName, onLogged, writeStatus }: Props)
 
   /** What you see has to be what is stored before the quote leaves. */
   async function storeFirst(): Promise<boolean> {
-    if (drafts.any) { toast.error('Vul eerst in elke regel een geldig getal in.'); return false; }
+    if (invalid) { toast.error('Vul eerst in elke regel een geldig getal in.'); return false; }
+    wasRefused.current = false;
     if (await page.saveNow()) return true;
-    toast.error('Niet alle wijzigingen zijn opgeslagen. Probeer dat eerst opnieuw.');
+    if (!wasRefused.current) toast.error('Niet alle wijzigingen zijn opgeslagen. Probeer dat eerst opnieuw.');
     return false;
   }
 
@@ -184,21 +230,23 @@ export function QuoteTab({ request, packageName, onLogged, writeStatus }: Props)
 
   const markSent = () => run('sent', 'Markeren als verstuurd lukt niet.', async () => {
     if (!quote || !await storeFirst()) return;
-    if (await readQuoteTotal(quote.id) !== totals.totalIncl) {
-      toast.error('Deze offerte is in een ander venster gewijzigd. Kijk de regels na en probeer het opnieuw.');
+    const sent = await sendQuote(quote, lines);
+    if (!sent) {
+      toast.error('De regels zijn intussen gewijzigd. Kijk ze na en probeer het opnieuw.');
       await reload();
       return;
     }
-    await writeQuote(quote.id, { status: 'sent', sent_at: new Date().toISOString(), total_incl: totals.totalIncl });
-    await log(`Offerte ${quote.quote_number} gemarkeerd als verstuurd (${formatEuro(totals.totalIncl)})`);
+    setQuote(sent);
+    if (await logSent(quote, totals.totalIncl)) onLogged();
     const from = normalizeStatus(request.status);
     if (quoteAdvances(from, 'quoted') && !await writeStatus(from, 'quoted')) return;
-    toast.success(`Offerte ${quote.quote_number} staat op verstuurd`);
-  });
+    // An undo that came too late has just said the same, and more.
+    if (!wasRefused.current) toast.success(`Offerte ${quote.quote_number} staat op verstuurd`);
+  }, 'Dit staat er nu.');
 
   const accept = () => run('accept', 'Akkoord vastleggen lukt niet.', async () => {
     if (!quote) return;
-    await writeQuote(quote.id, { status: 'accepted', accepted_at: new Date().toISOString() });
+    if (!await answered(quote.id, { status: 'accepted', accepted_at: new Date().toISOString() })) return;
     await log(`Klant akkoord met offerte ${quote.quote_number}`);
     const from = normalizeStatus(request.status);
     if (quoteAdvances(from, 'booked') && !await writeStatus(from, 'booked')) return;
@@ -209,33 +257,43 @@ export function QuoteTab({ request, packageName, onLogged, writeStatus }: Props)
   const declineEndsRequest = isTransitionAllowed(from, 'declined');
   const decline = () => run('decline', 'Afwijzing vastleggen lukt niet.', async () => {
     if (!quote) return;
-    await writeQuote(quote.id, { status: 'declined' });
+    if (!await answered(quote.id, { status: 'declined' })) return;
     await log(`Klant heeft offerte ${quote.quote_number} afgewezen`);
     if (declineEndsRequest && !await writeStatus(from, 'declined')) return;
     toast.success(`Offerte ${quote.quote_number} is afgewezen`);
   }).finally(() => setDeclining(false));
 
-  function patchLine(id: string, patch: Partial<QuoteLine>) {
+  function patchLine({ id, quote_id }: QuoteLine, patch: Partial<QuoteLine>) {
     setLines((prev) => prev.map((l) => (l.id === id ? { ...l, ...patch } : l)));
-    saver.touch(id, patch);
+    saver.touch(id, { ...patch, quote_id });
   }
+
+  /** For a line that is stored while its total is not. */
+  const followUp = (quoteId: string, { totalStored }: { totalStored: boolean }) => {
+    if (!totalStored) saver.touch(quoteId, { totalOnly: true });
+  };
 
   const addLine = () => run('line', 'Regel toevoegen lukt niet.', async () => {
     if (!quote) return;
-    const line = await insertOnce<QuoteLine>('quote_lines', {
+    const line: QuoteLine = {
       id: crypto.randomUUID(), quote_id: quote.id, description: '', quantity: 1, unit: 'st', unit_price_incl: 0,
       vat_rate: lines[0]?.vat_rate ?? 21, sort_order: Math.max(-1, ...lines.map((l) => l.sort_order)) + 1,
-    });
+    };
+    followUp(quote.id, await storeLine(line));
     setLines((prev) => [...prev, line]);
     setFreshId(line.id);
-  });
+  }, 'Er is geen regel toegevoegd.');
 
   async function removeLine(line: QuoteLine) {
     const name = line.description || 'Regel zonder omschrijving';
     const edits = saver.edits(line.id);
     saver.forget(line.id);
     setLines((prev) => prev.filter((l) => l.id !== line.id));
-    if (!(await removeOnce('quote_lines', line.id)).gone) {
+    try {
+      followUp(line.quote_id, await deleteLine(line));
+    } catch (cause) {
+      if (cause instanceof NotADraft) { refused(cause, 'De regel is niet verwijderd.'); return; }
+      console.error('Failed to delete quote line', cause);
       setLines((prev) => [...prev, line].sort(bySort));
       // An edit that was waiting has to be written after all.
       saver.touch(line.id, edits);
@@ -243,18 +301,17 @@ export function QuoteTab({ request, packageName, onLogged, writeStatus }: Props)
       return;
     }
     drafts.drop(line.id);
-    saver.touch(line.quote_id, { totalOnly: true });
     toast.undo(`${name} verwijderd`, async () => {
       try {
-        await insertOnce('quote_lines', { ...line });
+        // Pressed while the quote is on its way out: this waits for the outcome.
+        followUp(line.quote_id, await storeLine(line));
       } catch (cause) {
+        if (cause instanceof NotADraft) { refused(cause, 'De regel is niet teruggezet.'); return; }
         console.error('Failed to restore quote line', cause);
         toast.error(`${name} terugzetten lukt niet. Voeg de regel opnieuw toe.`);
         return;
       }
       setLines((prev) => [...prev, line].sort(bySort));
-      // Works without this screen too, unlike a total taken from the lines on it.
-      saver.touch(line.quote_id, { totalOnly: true });
       const shown = onScreen.get(request.id);
       if (shown !== reload) await shown?.();
     });
@@ -286,7 +343,7 @@ export function QuoteTab({ request, packageName, onLogged, writeStatus }: Props)
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_16rem] xl:gap-x-8">
       <div className="flex flex-col gap-4 xl:col-span-2 xl:flex-row xl:items-center xl:justify-between">
         <div>
-          <h2 className="flex flex-wrap items-center gap-x-3 gap-y-1 text-title">
+          <h2 ref={heading} tabIndex={-1} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-title outline-none">
             Offerte {quote.quote_number}
             <span className={`rounded-full border border-line bg-surface px-2.5 py-1 text-caption font-medium ${status.className}`}>{status.label}</span>
           </h2>
@@ -309,12 +366,14 @@ export function QuoteTab({ request, packageName, onLogged, writeStatus }: Props)
               <Button className="max-sm:flex-1 max-sm:px-3" onClick={() => setDeclining(true)}>Klant wijst af</Button>
             </div>
           )}
-          <PreviewButton quoteId={quote.id} unsaved={page.unsaved || drafts.any} storeFirst={storeFirst} />
+          <PreviewButton quoteId={quote.id} unsaved={page.unsaved || invalid} storeFirst={storeFirst} />
           {quote.status !== 'draft' && quote.status !== 'expired' && (
             <Button busy={busy === 'version'} onClick={() => void newVersion()}>Nieuwe versie</Button>
           )}
         </div>
       </div>
+
+      {!editable && <SentNotice sentFor={data.sentFor} now={totals.totalIncl} />}
 
       {editable && (
         <StickyBar className="xl:hidden">
@@ -331,6 +390,7 @@ export function QuoteTab({ request, packageName, onLogged, writeStatus }: Props)
             drafts={drafts}
             freshId={freshId}
             adding={busy === 'line'}
+            locked={locked}
             onPatch={patchLine}
             onRemove={(line) => void removeLine(line)}
             onAdd={() => void addLine()}
@@ -354,6 +414,21 @@ export function QuoteTab({ request, packageName, onLogged, writeStatus }: Props)
           : <>Alleen de offerte wordt afgewezen. De klus zelf blijft staan; gaat die niet door, wijzig dan de status bovenaan.</>}
       </ConfirmDialog>
     </div>
+  );
+}
+
+/** The app never changes a quote that has left. It did once, and a change from
+ *  another device can still cross the sending. */
+function SentNotice({ sentFor, now }: { sentFor?: number | null; now: number }) {
+  if (sentFor === undefined || sentFor === null || sentFor === now) return null;
+  return (
+    <p role="note" className="flex items-start gap-2 rounded-card border border-danger px-4 py-3 text-body text-ink xl:col-span-2">
+      <IconAlert size={18} className="mt-0.5 shrink-0 text-danger" />
+      <span className="min-w-0">
+        Deze offerte is verstuurd met {formatEuro(sentFor)}, maar de regels tellen nu op tot {formatEuro(now)}.
+        {' '}Kijk na welk bedrag de klant heeft gekregen. Klopt dit niet, maak dan een nieuwe versie.
+      </span>
+    </p>
   );
 }
 
@@ -403,12 +478,14 @@ const PRICE = { decimals: 2, min: -999_999, max: 999_999, money: true, autosaved
 const QUANTITY = { decimals: 2, autosaved: true } as const;
 const COLUMNS = 'grid-cols-[minmax(0,1fr)_5rem_6rem_6.5rem_6.5rem_2.75rem]';
 
-function LineEditor({ lines, drafts, freshId, adding, onPatch, onRemove, onAdd }: {
+function LineEditor({ lines, drafts, freshId, adding, locked, onPatch, onRemove, onAdd }: {
   lines: QuoteLine[];
   drafts: ReturnType<typeof useNumberDrafts>;
   freshId: string | null;
   adding: boolean;
-  onPatch: (id: string, patch: Partial<QuoteLine>) => void;
+  /** Read-only for a moment, and not disabled: that would drop the focus. */
+  locked: boolean;
+  onPatch: (line: QuoteLine, patch: Partial<QuoteLine>) => void;
   onRemove: (line: QuoteLine) => void;
   onAdd: () => void;
 }) {
@@ -453,13 +530,14 @@ function LineEditor({ lines, drafts, freshId, adding, onPatch, onRemove, onAdd }
           const description = (
             <TextField
               label="Omschrijving" hideLabel={wide} className="min-w-0 flex-1"
+              readOnly={locked}
               value={line.description}
-              onChange={(next) => onPatch(line.id, { description: next })}
+              onChange={(next) => onPatch(line, { description: next })}
             />
           );
           const bin = (
             <IconButton
-              tone="danger" icon={IconTrash}
+              tone="danger" icon={IconTrash} disabled={locked}
               label={`${line.description || 'Regel zonder omschrijving'} verwijderen`}
               onClick={() => remove(line, i)}
             />
@@ -473,19 +551,20 @@ function LineEditor({ lines, drafts, freshId, adding, onPatch, onRemove, onAdd }
             >
               {wide ? description : <span className="col-span-full -mr-2 flex items-end gap-1">{description}{bin}</span>}
               <NumberField
-                {...QUANTITY} label="Aantal" hideLabel={wide} className={right}
+                {...QUANTITY} readOnly={locked} label="Aantal" hideLabel={wide} className={right}
                 value={quantity}
-                onChange={(n) => drafts.take(`${line.id}:quantity`, n, (value) => onPatch(line.id, { quantity: value }))}
+                onChange={(n) => drafts.take(`${line.id}:quantity`, n, (value) => onPatch(line, { quantity: value }))}
               />
               <TextField
                 label="Eenheid" hideLabel={wide}
+                readOnly={locked}
                 value={line.unit}
-                onChange={(unit) => onPatch(line.id, { unit })}
+                onChange={(unit) => onPatch(line, { unit })}
               />
               <NumberField
-                {...PRICE} label="Prijs incl. btw" hideLabel={wide} className={right}
+                {...PRICE} readOnly={locked} label="Prijs incl. btw" hideLabel={wide} className={right}
                 value={price}
-                onChange={(n) => drafts.take(`${line.id}:price`, n, (value) => onPatch(line.id, { unit_price_incl: value }))}
+                onChange={(n) => drafts.take(`${line.id}:price`, n, (value) => onPatch(line, { unit_price_incl: value }))}
               />
               {wide
                 ? <span className="flex min-h-11 items-center justify-end self-start text-right">{total}</span>
@@ -500,7 +579,7 @@ function LineEditor({ lines, drafts, freshId, adding, onPatch, onRemove, onAdd }
         })}
       </ul>
       <div ref={add} className="p-2">
-        <Button variant="quiet" icon={IconPlus} busy={adding} onClick={onAdd}>Regel toevoegen</Button>
+        <Button variant="quiet" icon={IconPlus} busy={adding} disabled={locked} onClick={onAdd}>Regel toevoegen</Button>
       </div>
     </div>
   );

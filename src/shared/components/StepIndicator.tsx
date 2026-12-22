@@ -11,7 +11,8 @@ export function StepIndicator({ steps, current, id }: Props) {
   return (
     <div className="mb-6 md:mb-12">
       <p id={id} className="sr-only">Stap {current} van {steps.length}</p>
-      <ol className="flex lg:gap-3">
+      {/* Wraps only when the text is enlarged. */}
+      <ol className="flex lg:flex-wrap lg:gap-3">
         {steps.map((name, i) => {
           const step = i + 1;
           const active = step === current;

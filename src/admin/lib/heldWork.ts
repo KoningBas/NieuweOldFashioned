@@ -4,7 +4,7 @@
 // screen picks it up again. In memory only: customer data never stays behind on
 // the device.
 
-import { createRowQueue, type RowQueue, type SaveRow } from './rowQueue';
+import { createRowQueue, REFUSED, type RowQueue, type SaveRow } from './rowQueue';
 import { setUnsavedWork } from './unsavedWork';
 
 type Edit = Record<string, unknown>;
@@ -16,6 +16,7 @@ interface Held {
   what: () => string;
   screens: number;
   failed: boolean;
+  refused: boolean;
 }
 
 const all = new Map<string, Held>();
@@ -43,7 +44,7 @@ function hold(key: string): Held {
   if (!held) {
     const made: Held = {
       queue: createRowQueue<Edit>((id, edit) => made.save(id, edit)),
-      save: async () => 'Opslaan lukt niet.', what: () => '', screens: 0, failed: false,
+      save: async () => 'Opslaan lukt niet.', what: () => '', screens: 0, failed: false, refused: false,
     };
     all.set(key, held = made);
   }
@@ -53,7 +54,9 @@ function hold(key: string): Held {
 async function settle(held: Held) {
   if (!held.queue.busy()) return;
   announce();
-  held.failed = (await held.queue.flush()) !== null;
+  const outcome = await held.queue.flush();
+  held.refused = outcome === REFUSED;
+  held.failed = outcome !== null && !held.refused;
   announce();
 }
 
@@ -91,7 +94,7 @@ export async function retryLost(): Promise<boolean> {
   await Promise.all(waiting.map(settle));
   retrying = false;
   announce();
-  return waiting.every((h) => !h.failed);
+  return waiting.every((h) => !h.failed && !h.refused);
 }
 
 export function dropLost() {

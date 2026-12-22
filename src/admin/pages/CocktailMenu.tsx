@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { supabase } from '../../shared/lib/supabase';
 import { AutosaveSheet } from '../components/AutosaveSheet';
 import { IngredientEditor } from '../components/IngredientEditor';
@@ -6,6 +6,7 @@ import { FieldGroup, ItemSheet } from '../components/ItemSheet';
 import { RemoveDialog } from '../components/RemoveDialog';
 import { IconPlus, IconTrash } from '../components/icons';
 import { AdminLayout } from '../layout/AdminLayout';
+import { catchFocus, pageTitle } from '../lib/focus';
 import { SaveStatusProvider } from '../lib/saveState';
 import { unwrap, useLoad } from '../lib/useLoad';
 import { insertOnce, updateOnce } from '../lib/write';
@@ -62,6 +63,7 @@ function CocktailScreen() {
   /** Stays the same while the form is open, so saving twice still adds one. */
   const [newId, setNewId] = useState('');
   const [tried, setTried] = useState(false);
+  const opener = useRef<HTMLElement>(null);
   const [removing, setRemoving] = useState(false);
   const [recipe, setRecipe] = useState<Item | null>(null);
 
@@ -70,6 +72,7 @@ function CocktailScreen() {
     setForm(next);
     setBaseline(next);
     setTried(false);
+    opener.current = document.activeElement as HTMLElement;
     setNewId(crypto.randomUUID());
     setEditing(item);
   }
@@ -107,8 +110,8 @@ function CocktailScreen() {
     setRemoving(false);
     setEditing(undefined);
     toast.success(outcome === 'deleted' ? `${editing.name} verwijderd` : `${editing.name} staat op inactief`);
-    // The row that opened this may be gone.
-    if (outcome === 'deleted') requestAnimationFrame(() => document.querySelector<HTMLElement>('main h1')?.focus());
+    // Both dialogs close at once, and the row may be gone.
+    catchFocus(() => (opener.current?.isConnected ? opener.current : pageTitle()));
   }
 
   const recipeId = recipe?.id;

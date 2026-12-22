@@ -1,9 +1,15 @@
 // Changes waiting to be written, per row and per field. Kept apart from React so
 // the promises "what failed is tried again" and "newer wins" can be tested.
 
-/** Writes these fields of one row. Returns null when it worked, or the message
- *  to show when it did not. */
-export type SaveRow<E extends object> = (id: string, edit: Partial<E>) => Promise<string | null>;
+/** This edit can never be stored any more. It is dropped, and the save itself
+ *  has told the user. */
+export const REFUSED = Symbol('refused');
+
+/** Null when it worked, or the message to show when it did not. */
+export type SaveOutcome = string | null | typeof REFUSED;
+
+/** Writes these fields of one row. */
+export type SaveRow<E extends object> = (id: string, edit: Partial<E>) => Promise<SaveOutcome>;
 
 export interface RowQueue<E extends object> {
   /** A field set to undefined holds nothing that can be stored: it drops out. */
@@ -16,14 +22,15 @@ export interface RowQueue<E extends object> {
   busy: () => boolean;
   /** What is not stored yet, to lay over a row that was just read. */
   edits: (id: string) => Partial<E>;
-  /** Writes what waits. Returns the first problem; those rows keep waiting. */
-  flush: () => Promise<string | null>;
+  /** Writes what waits. Returns the first problem; those rows keep waiting.
+   *  REFUSED when that is all that went wrong. */
+  flush: () => Promise<SaveOutcome>;
 }
 
 export function createRowQueue<E extends object>(save: SaveRow<E>): RowQueue<E> {
   const waiting = new Map<string, Partial<E>>();
   let writing = new Map<string, Partial<E>>();
-  let running: Promise<string | null> | null = null;
+  let running: Promise<SaveOutcome> | null = null;
 
   function put(id: string, edit: Partial<E>) {
     const fields = Object.entries(edit).filter(([, value]) => value !== undefined);
@@ -31,7 +38,7 @@ export function createRowQueue<E extends object>(save: SaveRow<E>): RowQueue<E> 
     else waiting.delete(id);
   }
 
-  async function round(): Promise<string | null> {
+  async function round(): Promise<SaveOutcome> {
     const batch = [...waiting];
     waiting.clear();
     writing = new Map(batch);
@@ -45,12 +52,13 @@ export function createRowQueue<E extends object>(save: SaveRow<E>): RowQueue<E> 
     let failure: string | null = null;
     batch.forEach(([id, edit], i) => {
       // Not in `writing` any more: the row was deleted meanwhile.
-      if (!results[i] || !writing.has(id)) return;
-      failure ??= results[i];
+      const result = results[i];
+      if (result === null || result === REFUSED || !writing.has(id)) return;
+      failure ??= result;
       put(id, { ...edit, ...waiting.get(id) });
     });
     writing.clear();
-    return failure;
+    return failure ?? (results.includes(REFUSED) ? REFUSED : null);
   }
 
   return {

@@ -11,6 +11,8 @@ export function createTestDb() {
   /** "quotes:insert" fails this many more times. */
   let failures: { on: string; how: Failure; times: number }[] = [];
   const calls: string[] = [];
+  /** What somebody else does just before a step reaches the database. */
+  let meanwhile: { on: string; run: () => void }[] = [];
   const unique: Record<string, string[][]> = {
     quotes: [['quote_number', 'version']], packing_lists: [['request_id']],
   };
@@ -31,7 +33,8 @@ export function createTestDb() {
         const keys = [['id'], ...(unique[table] ?? [])];
         const taken = values.some((v) => rows.some((r) => keys.some((k) => k.every((c) => r[c] === v[c]))));
         if (taken) return { data: null, error: { code: '23505', message: 'duplicate' } };
-        const added = values.map((v, i) => ({ id: `made-${rows.length + i}`, ...v }));
+        const defaults = table === 'quotes' ? { status: 'draft' } : {};
+        const added = values.map((v, i) => ({ id: `made-${rows.length + i}`, ...defaults, ...v }));
         rows.push(...added);
         return pick(added);
       }
@@ -55,6 +58,8 @@ export function createTestDb() {
     const chain: Row = {
       then: (resolve: (v: unknown) => void) => {
         calls.push(`${table}:${action}`);
+        const other = meanwhile.find((m) => m.on === `${table}:${action}`);
+        if (other) { meanwhile = meanwhile.filter((m) => m !== other); other.run(); }
         const failure = failures.find((f) => f.times > 0 && (f.on === `${table}:${action}` || f.on === '*'));
         if (!failure) { resolve(apply()); return; }
         failure.times -= 1;
@@ -84,9 +89,12 @@ export function createTestDb() {
     rows: (table: string) => tables[table] ?? [],
     fail: (on: string, how: Failure = 'refuse', times = Infinity) => { failures.push({ on, how, times }); },
     heal: () => { failures = []; },
+    /** Once, the next time this step comes by. */
+    before: (on: string, run: () => void) => { meanwhile.push({ on, run }); },
     reset(next: Record<string, Row[]> = {}) {
       tables = structuredClone(next);
       failures = [];
+      meanwhile = [];
       calls.length = 0;
       vi.spyOn(console, 'error').mockImplementation(() => {});
     },

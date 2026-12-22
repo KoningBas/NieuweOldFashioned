@@ -29,6 +29,11 @@ Keuzes die ik zelf heb gemaakt omdat de opdracht ze openliet. Per keuze: wat, wa
 25. **"Eerst dit" toont de volledige naam.** Dat past op een telefoon en voorkomt fouten met tussenvoegsels.
 26. **"Je bent bij" staat er alleen als elke aanvraag antwoord heeft.** Anders staat er "Niets dat haast heeft", met het aantal aanvragen dat nog wacht.
 27. **Een e-mailadres dat niet kan kloppen, wordt niet opgeslagen in Instellingen.** Leeg mag. Telefoon, KVK en IBAN controleert de app niet.
+28. **Een verstuurde offerte verandert nooit meer.** Alles wat regels of een totaal opslaat, loopt via `admin/lib/draftQuote.ts`. Dat kijkt vlak voor het opslaan of de offerte nog een concept is. Zo niet, dan vervalt de wijziging, zegt de app dat en toont hij wat is opgeslagen. Ook "Markeren als verstuurd", "Klant akkoord" en "Klant wijst af" gaan alleen door vanuit de status die je op het scherm ziet.
+29. **Tijdens het versturen staan de regels op slot.** De velden blijven in beeld en houden hun focus, maar je kunt er niet in typen. Druk je dan op "Ongedaan maken", dan wacht de app af: is de offerte verstuurd, dan komt de regel niet terug en lees je waarom; mislukt het versturen, dan komt hij wel terug.
+30. **Kruisen twee apparaten elkaar toch, dan draait de app de late wijziging terug.** Tussen kijken en opslaan zit een fractie van een seconde. Alleen een regel in de database sluit dat gat helemaal (zie de open punten in `PLAN.md`).
+31. **Een afwijkend bedrag op een verstuurde offerte krijgt een melding, geen reparatie.** De app vergelijkt de regels met het bedrag in de tijdlijn. Hij weet niet welke versie de klant kreeg, dus dat kijk jij na.
+32. **Na een stap in de offerte gaat de toetsenbordfocus naar de kop "Offerte …"**, en niet naar de volgende knop. Anders zet een tweede Enter de offerte meteen op akkoord.
 
 ## Ontbrekende hulpmiddelen
 - `cdn.tailwindcss.com`, `esm.sh`, `*.supabase.co`, `placehold.co` en `w3.org` zijn in deze omgeving geblokkeerd. Testen gebeurt tegen een lokale database, gebouwd uit de eigen migraties. WCAG-teksten komen uit de officiële GitHub-bron.
