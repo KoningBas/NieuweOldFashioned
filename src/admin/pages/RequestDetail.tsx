@@ -11,6 +11,7 @@ import { invalidateNavCounts } from '../layout/navCounts';
 import { logActivity } from '../lib/activity';
 import { SaveStatusProvider } from '../lib/saveState';
 import { unwrap, useLoad } from '../lib/useLoad';
+import { updateOnce } from '../lib/write';
 import { Button } from '../ui/Button';
 import { EmptyState } from '../ui/EmptyState';
 import { ErrorState } from '../ui/ErrorState';
@@ -113,10 +114,11 @@ function Detail({ request, packageName, onPatch }: {
   }
 
   async function writeStatus(from: CanonicalStatus, to: CanonicalStatus): Promise<boolean> {
-    const { error } = await supabase.from('quote_requests').update({ status: to }).eq('id', request.id);
-    if (error) {
-      console.error('Failed to update status', error);
-      toast.error(`Status wijzigen lukt niet. De aanvraag staat nog op ${STATUS_LABELS[from].toLowerCase()}.`);
+    const outcome = await updateOnce('quote_requests', request.id, { status: to });
+    if (outcome !== 'stored') {
+      toast.error(outcome === 'failed'
+        ? `Status wijzigen lukt niet. De aanvraag staat nog op ${STATUS_LABELS[from].toLowerCase()}.`
+        : 'De app krijgt geen antwoord en weet niet of de status is gewijzigd. Probeer het opnieuw zodra je verbinding hebt.');
       return false;
     }
     onPatch({ status: to });

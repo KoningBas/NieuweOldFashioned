@@ -1,49 +1,72 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createRowQueue } from './rowQueue';
+import { createRowQueue, type SaveRow } from './rowQueue';
+
+interface Line { name?: string; count?: number }
+const queueOf = (save: SaveRow<Line>) => createRowQueue<Line>(save);
+const saver = () => vi.fn<SaveRow<Line>>().mockResolvedValue(null);
 
 describe('createRowQueue', () => {
   it('keeps a failed row and saves it on the next try', async () => {
-    const save = vi.fn<(id: string) => Promise<string | null>>()
-      .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce('Opslaan lukt niet')
-      .mockResolvedValue(null);
-    const queue = createRowQueue(save);
-    queue.touch('a');
-    queue.touch('b');
+    const save = saver().mockResolvedValueOnce(null).mockResolvedValueOnce('Opslaan lukt niet');
+    const queue = queueOf(save);
+    queue.touch('a', { count: 1 });
+    queue.touch('b', { count: 2 });
 
     expect(await queue.flush()).toBe('Opslaan lukt niet');
     expect(queue.pending()).toEqual(['b']);
 
     expect(await queue.flush()).toBeNull();
     expect(queue.pending()).toEqual([]);
-    expect(save.mock.calls.map(([id]) => id)).toEqual(['a', 'b', 'b']);
+    expect(save.mock.calls).toEqual([['a', { count: 1 }], ['b', { count: 2 }], ['b', { count: 2 }]]);
+  });
+
+  it('writes only the fields that changed, once per round', async () => {
+    const save = saver();
+    const queue = queueOf(save);
+    queue.touch('a', { name: 'IJ' });
+    queue.touch('a', { name: 'IJs' });
+    await queue.flush();
+    expect(save.mock.calls).toEqual([['a', { name: 'IJs' }]]);
+  });
+
+  it('never puts a failed older value over a newer one', async () => {
+    let finish = (_: string) => {};
+    const save = saver().mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    const queue = queueOf(save);
+    queue.touch('a', { name: 'oud', count: 1 });
+    const first = queue.flush();
+    queue.touch('a', { name: 'nieuw' });
+    expect(queue.edits('a')).toEqual({ name: 'nieuw', count: 1 });
+    finish('Geen antwoord');
+    await first;
+    await queue.flush();
+    expect(save.mock.lastCall).toEqual(['a', { name: 'nieuw', count: 1 }]);
+  });
+
+  it('drops a field that no longer holds anything usable', async () => {
+    const save = saver();
+    const queue = queueOf(save);
+    queue.touch('a', { count: 5 });
+    queue.touch('a', { count: undefined });
+    expect(queue.pending()).toEqual([]);
+    await queue.flush();
+    expect(save).not.toHaveBeenCalled();
   });
 
   it('treats a save that throws as failed', async () => {
-    const queue = createRowQueue(vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(null));
-    queue.touch('a');
+    const queue = queueOf(saver().mockRejectedValueOnce(new Error('offline')));
+    queue.touch('a', { count: 1 });
     expect(await queue.flush()).toBeTruthy();
     expect(await queue.flush()).toBeNull();
   });
 
-  it('writes a row once per round, however often it changed', async () => {
-    const save = vi.fn().mockResolvedValue(null);
-    const queue = createRowQueue(save);
-    queue.touch('a');
-    queue.touch('a');
-    await queue.flush();
-    expect(save).toHaveBeenCalledTimes(1);
-  });
-
   it('never has two writes of one row under way: the older could land last', async () => {
     let finish = (_: null) => {};
-    const save = vi.fn<(id: string) => Promise<string | null>>()
-      .mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }))
-      .mockResolvedValue(null);
-    const queue = createRowQueue(save);
-    queue.touch('a');
+    const save = saver().mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    const queue = queueOf(save);
+    queue.touch('a', { count: 1 });
     const first = queue.flush();
-    queue.touch('a');
+    queue.touch('a', { count: 2 });
     const second = queue.flush();
     await Promise.resolve();
     expect(save).toHaveBeenCalledTimes(1);
@@ -56,8 +79,8 @@ describe('createRowQueue', () => {
 
   it('forgets a deleted row, also when its save is failing at that moment', async () => {
     let finish = (_: string) => {};
-    const queue = createRowQueue(() => new Promise<string>((resolve) => { finish = resolve; }));
-    queue.touch('a');
+    const queue = queueOf(() => new Promise<string>((resolve) => { finish = resolve; }));
+    queue.touch('a', { count: 1 });
     const run = queue.flush();
     await Promise.resolve();
     queue.forget('a');

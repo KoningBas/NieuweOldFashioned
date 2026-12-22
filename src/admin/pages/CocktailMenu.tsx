@@ -8,6 +8,7 @@ import { IconPlus, IconTrash } from '../components/icons';
 import { AdminLayout } from '../layout/AdminLayout';
 import { SaveStatusProvider } from '../lib/saveState';
 import { unwrap, useLoad } from '../lib/useLoad';
+import { insertOnce, updateOnce } from '../lib/write';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { EmptyState } from '../ui/EmptyState';
@@ -58,6 +59,8 @@ function CocktailScreen() {
   const [editing, setEditing] = useState<Item | null | undefined>(undefined);
   const [form, setForm] = useState<Form>(EMPTY);
   const [baseline, setBaseline] = useState<Form>(EMPTY);
+  /** Stays the same while the form is open, so saving twice still adds one. */
+  const [newId, setNewId] = useState('');
   const [tried, setTried] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [recipe, setRecipe] = useState<Item | null>(null);
@@ -67,6 +70,7 @@ function CocktailScreen() {
     setForm(next);
     setBaseline(next);
     setTried(false);
+    setNewId(crypto.randomUUID());
     setEditing(item);
   }
   const set = (values: Partial<Form>) => setForm((f) => ({ ...f, ...values }));
@@ -76,14 +80,17 @@ function CocktailScreen() {
     setTried(true);
     if (!form.name.trim() || !form.description.trim() || !form.category.trim()) return 'invalid';
 
-    const { data, error: failed } = editing
-      ? await supabase.from('cocktail_menu').update(form).eq('id', editing.id).select().single()
-      : await supabase.from('cocktail_menu').insert(form).select().single();
-    if (failed || !data) {
-      console.error('Failed to save cocktail', failed);
+    let saved: CocktailMenuItem;
+    try {
+      if (!editing) saved = await insertOnce<CocktailMenuItem>('cocktail_menu', { ...form, id: newId });
+      else if (await updateOnce('cocktail_menu', editing.id, form) === 'stored') saved = { ...editing, ...form } as CocktailMenuItem;
+      else throw new Error('Not stored');
+    } catch (cause) {
+      console.error('Failed to save cocktail', cause);
+      // The list behind the form shows what is stored.
+      void reload();
       return 'failed';
     }
-    const saved = data as CocktailMenuItem;
     setCocktails((all) => byName(editing
       ? all.map((c) => (c.id === saved.id ? { ...c, ...saved } : c))
       : [...all, { ...saved, ingredients: 0 }]));
@@ -201,7 +208,7 @@ function CocktailScreen() {
       />
 
       <AutosaveSheet open={recipe !== null} title={`Recept ${recipe?.name ?? ''}`} onClose={closeRecipe}>
-        {recipe && <IngredientEditor cocktailId={recipe.id} onCount={countIngredients} />}
+        {recipe && <IngredientEditor cocktailId={recipe.id} cocktailName={recipe.name} onCount={countIngredients} />}
       </AutosaveSheet>
     </AdminLayout>
   );

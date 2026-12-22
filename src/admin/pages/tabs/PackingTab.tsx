@@ -3,11 +3,12 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../../../shared/lib/supabase';
-import { generatePackingList } from '../../lib/generatePacking';
+import { generatePackingList, PackingError, type Left } from '../../lib/generatePacking';
 import { formatNumber } from '../../lib/numbers';
 import { usePageSaveState } from '../../lib/saveState';
 import { createTickQueue } from '../../lib/tickQueue';
 import { unwrap, useLoad } from '../../lib/useLoad';
+import { insertOnce, removeOnce, updateOnce } from '../../lib/write';
 import { ItemSheet } from '../../components/ItemSheet';
 import { IconAlert, IconMore, IconPackage, IconPlus, IconTrash } from '../../components/icons';
 import { Button } from '../../ui/Button';
@@ -41,6 +42,13 @@ interface Loaded {
   items: PackingListItem[];
   chosen: { name: string; count: number }[];
 }
+
+/** By what is stored when it goes wrong halfway. */
+const REMAKE_FAILED: Record<Left, string> = {
+  old: 'Paklijst opnieuw maken lukt niet. Je oude lijst staat er nog.',
+  both: 'Paklijst opnieuw maken is halverwege gestopt. De oude en de nieuwe regels staan nu door elkaar. Maak de lijst nog een keer opnieuw.',
+  unknown: 'De app krijgt geen antwoord en weet niet of je paklijst is gewijzigd. Maak hem opnieuw zodra je verbinding hebt.',
+};
 
 type Order = 'categorie' | 'houdbaarheid';
 const ORDERS = [
@@ -109,11 +117,7 @@ export function PackingTab({ request, onLogged, onOpenCocktails }: Props) {
     toast.error(`${name} ${stored ? 'terugzetten' : 'afvinken'} lukt niet. Probeer het opnieuw.`);
   };
   const tick = useMemo(() => createTickQueue(
-    async (id, checked) => {
-      const { error: err } = await supabase.from('packing_list_items').update({ is_checked: checked }).eq('id', id);
-      if (err) console.error('Failed to tick item', err);
-      return !err;
-    },
+    async (id, checked) => await updateOnce('packing_list_items', id, { is_checked: checked }) === 'stored',
     (id, stored) => onTickFailed.current(id, stored),
   ), []);
 
@@ -131,8 +135,11 @@ export function PackingTab({ request, onLogged, onOpenCocktails }: Props) {
   function openSheet(item: PackingListItem | null) {
     setForm(item ? toForm(item) : NEW_ITEM);
     setCheckedForm(false);
+    newId.current = crypto.randomUUID();
     setSheet({ open: true, item });
   }
+  /** Stays the same while the sheet is open, so saving twice still adds one. */
+  const newId = useRef('');
   const closeSheet = () => setSheet((s) => ({ ...s, open: false }));
 
   async function saveSheet(): Promise<'saved' | 'failed' | 'invalid'> {
@@ -141,13 +148,13 @@ export function PackingTab({ request, onLogged, onOpenCocktails }: Props) {
     const values = { ...form, name, quantity: form.quantity, unit: form.unit.trim() };
     try {
       if (sheet.item) {
-        unwrap(await supabase.from('packing_list_items').update(values).eq('id', sheet.item.id));
+        if (await updateOnce('packing_list_items', sheet.item.id, values) !== 'stored') return 'failed';
         patchItem(sheet.item.id, values);
       } else {
-        const added = unwrap(await supabase.from('packing_list_items').insert({
-          ...values, list_id: data!.list!.id, origin: 'manual',
+        const added = await insertOnce<PackingListItem>('packing_list_items', {
+          ...values, id: newId.current, list_id: data!.list!.id, origin: 'manual',
           sort_order: Math.max(-1, ...data!.items.map((i) => i.sort_order)) + 1,
-        }).select().single()) as PackingListItem;
+        });
         setItems((items) => [...items, added]);
       }
     } catch (cause) {
@@ -162,9 +169,7 @@ export function PackingTab({ request, onLogged, onOpenCocktails }: Props) {
   async function remove(item: PackingListItem) {
     const name = item.name || 'Regel';
     closeSheet();
-    const { error: err } = await supabase.from('packing_list_items').delete().eq('id', item.id);
-    if (err) {
-      console.error('Failed to delete packing item', err);
+    if (!(await removeOnce('packing_list_items', item.id)).gone) {
       toast.error(`${name} verwijderen lukt niet. De regel staat er nog.`);
       return;
     }
@@ -172,9 +177,10 @@ export function PackingTab({ request, onLogged, onOpenCocktails }: Props) {
     actions.current?.querySelector('button')?.focus({ preventScroll: true });
     setItems((items) => items.filter((i) => i.id !== item.id));
     toast.undo(`${name} verwijderd`, async () => {
-      const { error: backErr } = await supabase.from('packing_list_items').insert(item);
-      if (backErr) {
-        console.error('Failed to restore packing item', backErr);
+      try {
+        await insertOnce('packing_list_items', { ...item });
+      } catch (cause) {
+        console.error('Failed to restore packing item', cause);
         toast.error(`${name} terugzetten lukt niet. Voeg de regel opnieuw toe.`);
         return;
       }
@@ -191,16 +197,17 @@ export function PackingTab({ request, onLogged, onOpenCocktails }: Props) {
         toast.error('Niet alle wijzigingen zijn opgeslagen. Probeer dat eerst opnieuw.');
         return;
       }
-      const made = await generatePackingList(request, data.list);
-      setData((d) => ({ ...d, ...made }));
-      toast.success(`Paklijst klaar, ${made.items.length} regels`);
+      const { list, items, stamped } = await generatePackingList(request, data.list);
+      setData((d) => ({ ...d, list, items }));
+      if (stamped) toast.success(`Paklijst klaar, ${items.length} regels`);
+      else toast.error('De nieuwe paklijst staat er. Alleen het tijdstip is niet bewaard, dus een melding over gewijzigde cocktails kan blijven staan.');
       onLogged();
     } catch (cause) {
       console.error('Failed to generate packing list', cause);
-      toast.error(data.list
-        ? 'Paklijst opnieuw maken lukt niet. Je oude lijst staat er nog.'
+      toast.error(data.list && cause instanceof PackingError
+        ? REMAKE_FAILED[cause.left]
         : 'Paklijst maken lukt niet. Probeer het opnieuw.');
-      await reload();
+      void reload();
     } finally {
       setBusy(false);
       setAsking(false);
@@ -283,12 +290,12 @@ export function PackingTab({ request, onLogged, onOpenCocktails }: Props) {
         <div className="lg:columns-2 lg:gap-8">
           {groups.map((group) => (
             <section key={group.title} aria-label={group.title} className="break-inside-avoid pb-6">
-              <h3 className="mb-2 flex items-baseline justify-between gap-4 text-body font-medium text-ink">
+              <h2 className="mb-2 flex items-baseline justify-between gap-4 text-body font-medium text-ink">
                 {group.title}
                 <span className="text-small font-normal text-muted">
                   {group.rows.filter((r) => r.is_checked).length} van {group.rows.length}
                 </span>
-              </h3>
+              </h2>
               <List>
                 {group.rows.map((item) => (
                   <CheckRow

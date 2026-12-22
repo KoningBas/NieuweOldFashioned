@@ -8,11 +8,6 @@ export function useUnsavedForm(dirty: boolean) {
   useEffect(() => {
     if (!dirty) return;
     setUnsavedWork(true, holder);
-    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); };
-    window.addEventListener('beforeunload', warn);
-    return () => {
-      setUnsavedWork(false, holder);
-      window.removeEventListener('beforeunload', warn);
-    };
+    return () => setUnsavedWork(false, holder);
   }, [dirty, holder]);
 }

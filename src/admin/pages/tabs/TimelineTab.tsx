@@ -3,9 +3,9 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { supabase } from '../../../shared/lib/supabase';
-import { logActivity } from '../../lib/activity';
+import { saveContact } from '../../lib/activity';
+import { getDraft, setDraft, type ContactDraft, type ContactKind } from '../../lib/contactDrafts';
 import { unwrap, useLoad } from '../../lib/useLoad';
-import { useUnsavedForm } from '../../lib/useUnsavedForm';
 import { IconChat, IconClock, IconMail, IconNote, IconPhone } from '../../components/icons';
 import { Button, type IconType } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
@@ -13,9 +13,7 @@ import { ErrorState } from '../../ui/ErrorState';
 import { SkeletonList } from '../../ui/Skeleton';
 import { TextArea } from '../../ui/TextArea';
 import { useToast } from '../../ui/Toast';
-import type { ActivityKind, QuoteActivity } from '../../../shared/types/db';
-
-type ContactKind = Exclude<ActivityKind, 'system'>;
+import type { QuoteActivity } from '../../../shared/types/db';
 
 const KINDS: Record<ContactKind, { label: string; icon: IconType }> = {
   call: { label: 'Gebeld', icon: IconPhone },
@@ -42,33 +40,45 @@ export function TimelineTab({ requestId, logged }: { requestId: string; logged: 
   }, [logged, reload]);
 
   const toast = useToast();
-  const [kind, setKind] = useState<ContactKind | null>(null);
+  const [draft, setShown] = useState(() => getDraft(requestId));
+  const kind = draft?.kind ?? null;
+  const change = (next: ContactDraft | null) => { setDraft(requestId, next); setShown(next); };
+
+  const kinds = useRef<HTMLDivElement>(null);
+  /** The form is gone; go back to the button that opened it. */
+  function close() {
+    change(null);
+    requestAnimationFrame(() => kinds.current?.querySelector<HTMLElement>(`[data-kind="${kind}"]`)?.focus({ preventScroll: true }));
+  }
 
   return (
     <section aria-labelledby="contact" className="min-w-0">
       <h2 id="contact" className="mb-3 text-title">Contact</h2>
-      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+      <div ref={kinds} className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
         {(Object.keys(KINDS) as ContactKind[]).map((k) => (
           <Button
             key={k}
+            data-kind={k}
             icon={KINDS[k].icon}
             aria-pressed={kind === k}
             className={kind === k ? 'bg-gold/15 text-gold-light' : ''}
-            onClick={() => setKind(k)}
+            onClick={() => change(draft ? { ...draft, kind: k } : { id: crypto.randomUUID(), kind: k, body: '' })}
           >
             {KINDS[k].label}
           </Button>
         ))}
       </div>
-      {kind && (
+      {draft && (
         <Composer
-          kind={kind}
+          draft={draft}
           requestId={requestId}
-          onCancel={() => setKind(null)}
+          onChange={change}
+          onCancel={close}
           onSaved={(entry) => {
-            setData((list) => [entry, ...list]);
-            setKind(null);
-            toast.success(`${KINDS[kind].label} vastgelegd`);
+            // The timeline may have loaded it already, after a lost answer.
+            setData((list) => [entry, ...list.filter((e) => e.id !== entry.id)]);
+            close();
+            toast.success(`${KINDS[draft.kind].label} vastgelegd`);
           }}
         />
       )}
@@ -107,20 +117,22 @@ function Entry({ entry }: { entry: QuoteActivity }) {
   );
 }
 
-function Composer({ kind, requestId, onCancel, onSaved }: {
-  kind: ContactKind;
+function Composer({ draft, requestId, onChange, onCancel, onSaved }: {
+  draft: ContactDraft;
   requestId: string;
+  onChange: (draft: ContactDraft) => void;
   onCancel: () => void;
   onSaved: (entry: QuoteActivity) => void;
 }) {
-  const [body, setBody] = useState('');
+  const { kind, body } = draft;
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const form = useRef<HTMLFormElement>(null);
   const text = body.trim();
-  useUnsavedForm(text !== '');
-  // Opened by a button, so the next thing you do is type.
-  useEffect(() => { form.current?.querySelector('textarea')?.focus(); }, []);
+  // Opened by a button, so the next thing you do is type. A draft that was
+  // already there comes with the screen.
+  const isNew = useRef(body === '');
+  useEffect(() => { if (isNew.current) form.current?.querySelector('textarea')?.focus(); }, []);
 
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -129,11 +141,10 @@ function Composer({ kind, requestId, onCancel, onSaved }: {
     if (kind === 'note' && !text) { setProblem('Schrijf eerst je notitie.'); return; }
     setSaving(true);
     setProblem(null);
-    const saved = await logActivity(requestId, kind, text);
+    const saved = await saveContact(requestId, draft);
     setSaving(false);
     if (!saved) { setProblem('Vastleggen lukt niet. Je tekst staat er nog, probeer het opnieuw.'); return; }
-    // Shown right away; the real row comes with the next load.
-    onSaved({ id: `new-${Date.now()}`, request_id: requestId, kind, body: text, created_at: new Date().toISOString() });
+    onSaved(saved);
   }
 
   return (
@@ -142,7 +153,7 @@ function Composer({ kind, requestId, onCancel, onSaved }: {
         label={kind === 'note' ? 'Notitie' : 'Wat is er besproken?'}
         optional={kind !== 'note'}
         value={body}
-        onChange={setBody}
+        onChange={(next) => onChange({ ...draft, body: next })}
         error={problem}
       />
       <div className="flex flex-wrap gap-3">

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countItems, figures, groupByWhen, upcomingJobs } from './today';
+import { countItems, figures, groupByWhen, upcomingJobs, waitingRequests } from './today';
 
 const now = new Date(2026, 6, 18, 21, 30); // 18 juli 2026, 's avonds
 
@@ -69,5 +69,12 @@ describe('countItems', () => {
     ]);
     expect(counts.get('a')).toEqual({ total: 2, checked: 1 });
     expect(counts.get('b')).toEqual({ total: 1, checked: 0 });
+  });
+});
+
+describe('waitingRequests', () => {
+  it('counts every request without an answer, however fresh', () => {
+    expect(waitingRequests([{ status: 'new' }, { status: 'reviewed' }, { status: 'quoted' }, { status: 'booked' }, { status: 'declined' }])).toBe(2);
+    expect(waitingRequests([{ status: 'quoted' }])).toBe(0);
   });
 });

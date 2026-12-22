@@ -12,8 +12,8 @@ import {
   createContext, useCallback, useContext, useEffect, useMemo, useRef, useState,
   type ReactNode,
 } from 'react';
-import { useToast } from '../ui/Toast';
-import { createRowQueue } from './rowQueue';
+import { attach, queueFor, writeWithoutScreen } from './heldWork';
+import type { SaveRow } from './rowQueue';
 
 export type SaveStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
 
@@ -154,154 +154,35 @@ function useChannelReport(key: string) {
   return { report, registerFlush };
 }
 
-/** For a write that only fails after its screen is gone: nothing else is left to
- *  say so. */
-function useLostWork() {
-  const toast = useToast();
-  const latest = useRef(toast);
-  latest.current = toast;
-  return useCallback((message: SaveResult) => {
-    if (message) latest.current.error(`${message} Je laatste wijziging is niet bewaard.`);
-  }, []);
-}
-
-/** After a failed write nobody knows what is stored. No JSON equals this, so any
- *  value counts as a change, also the one from before the edit. */
-const UNKNOWN = '';
-
-interface AutosaveOptions<T> {
-  /** Unique within the page. Two editors sharing a key overwrite each other. */
+interface RowSaverOptions<E extends object> {
+  /** Unique in the whole app, so it names the record too: `notitie-<id>`. What
+   *  could not be saved waits under this key until the editor is back. */
   key: string;
-  value: T;
-  save: (value: T) => Promise<SaveResult>;
-  /** False parks the editor: no scheduling, no status. Read-only documents. */
+  /** Names the work when it could not be saved: "Niet opgeslagen: <what>". */
+  what: string;
+  /** Writes these fields of one row. */
+  save: SaveRow<E>;
+  /** False parks the editor until it is ready: nothing is written yet. */
   enabled?: boolean;
   delay?: number;
 }
 
 /**
- * Watches one value and writes it back on its own. Comparison is by JSON, which
- * is exact enough for the shapes here (settings rows, form state) and cheap.
- */
-export function useAutosave<T>({ key, value, save, enabled = true, delay = 800 }: AutosaveOptions<T>) {
-  const { report, registerFlush } = useChannelReport(key);
-  const reportLost = useLostWork();
-  const [status, setStatus] = useState<SaveStatus>('idle');
-  const [error, setError] = useState<string | null>(null);
-
-  const serialized = JSON.stringify(value);
-  const baseline = useRef(serialized);
-  const latest = useRef({ value, save });
-  latest.current = { value, save };
-
-  const timer = useRef<number | null>(null);
-  const settle = useRef<number | null>(null);
-  const inFlight = useRef<Promise<void> | null>(null);
-  const mounted = useRef(true);
-
-  const announce = useCallback((next: SaveStatus, message: string | null = null) => {
-    // The fade of an earlier 'saved' must not wipe out what happened since,
-    // a failed write above all.
-    if (settle.current) { clearTimeout(settle.current); settle.current = null; }
-    if (!mounted.current) return;
-    setStatus(next);
-    setError(message);
-    report(next, message);
-  }, [report]);
-
-  const run = useCallback(async (): Promise<boolean> => {
-    if (timer.current) { clearTimeout(timer.current); timer.current = null; }
-    if (inFlight.current) await inFlight.current;
-
-    const snapshot = JSON.stringify(latest.current.value);
-    if (snapshot === baseline.current) return true;
-
-    announce('saving');
-    let worked = false;
-    const pending = (async () => {
-      const message = await latest.current.save(latest.current.value);
-      if (message) { baseline.current = UNKNOWN; announce('error', message); return; }
-      worked = true;
-      baseline.current = snapshot;
-      announce('saved');
-      settle.current = window.setTimeout(() => announce('idle'), 2500);
-    })();
-
-    inFlight.current = pending;
-    await pending;
-    inFlight.current = null;
-
-    // Typing carried on during the write; go round again for the remainder.
-    if (mounted.current && JSON.stringify(latest.current.value) !== (worked ? baseline.current : snapshot)) {
-      timer.current = window.setTimeout(() => { void run(); }, delay);
-    }
-    return worked;
-  }, [announce, delay]);
-
-  const waiting = useRef(false);
-  waiting.current = status === 'dirty';
-  useEffect(() => {
-    if (!enabled) return;
-    if (serialized === baseline.current) {
-      // Typed and taken back before it was written: nothing left to save.
-      if (waiting.current) announce('idle');
-      return;
-    }
-    announce('dirty');
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => { void run(); }, delay);
-    return () => { if (timer.current) clearTimeout(timer.current); };
-  }, [serialized, enabled, delay, run, announce]);
-
-  useEffect(() => { registerFlush(run); }, [registerFlush, run]);
-
-  useEffect(() => { mounted.current = true; }, []);
-  useEffect(() => () => {
-    mounted.current = false;
-    if (timer.current) clearTimeout(timer.current);
-    if (settle.current) clearTimeout(settle.current);
-    // Closing a panel mid-edit should not throw the edit away. A write that is
-    // still under way goes first, or it could land last.
-    void (async () => {
-      await inFlight.current;
-      if (JSON.stringify(latest.current.value) !== baseline.current) {
-        reportLost(await latest.current.save(latest.current.value));
-      }
-    })();
-  }, [reportLost]);
-
-  /** Call after loading fresh data so the new values do not read as edits. */
-  const reset = useCallback((next: T) => {
-    baseline.current = JSON.stringify(next);
-  }, []);
-
-  return { status, error, saveNow: run, reset };
-}
-
-interface RowSaverOptions {
-  key: string;
-  /** Writes one row by id. Reads the row from current state itself. */
-  save: (id: string) => Promise<SaveResult>;
-  delay?: number;
-}
-
-/**
- * For editable tables. Rows are saved one at a time, so a table of forty lines
- * does not round-trip forty rows because you fixed one typo. `touch` after
+ * For editable tables. Rows are saved one at a time and only in the fields you
+ * changed, so another tab keeps what it changed in the same row. `touch` after
  * every change; the rest is timing.
  */
-export function useRowSaver({ key, save, delay = 800 }: RowSaverOptions) {
+export function useRowSaver<E extends object>({ key, what, save, enabled = true, delay = 800 }: RowSaverOptions<E>) {
   const { report, registerFlush } = useChannelReport(key);
-  const reportLost = useLostWork();
   const [status, setStatus] = useState<SaveStatus>('idle');
   const [error, setError] = useState<string | null>(null);
 
   const timer = useRef<number | null>(null);
   const settle = useRef<number | null>(null);
-  const saveRef = useRef(save);
-  saveRef.current = save;
+  const latest = useRef({ what, save });
+  latest.current = { what, save };
   const mounted = useRef(true);
-  const queue = useMemo(() => createRowQueue((id) => saveRef.current(id)), []);
+  const queue = useMemo(() => queueFor<E>(key), [key]);
 
   const announce = useCallback((next: SaveStatus, message: string | null = null) => {
     // The fade of an earlier 'saved' must not wipe out what happened since,
@@ -315,8 +196,7 @@ export function useRowSaver({ key, save, delay = 800 }: RowSaverOptions) {
 
   const flush = useCallback(async (): Promise<boolean> => {
     if (timer.current) { clearTimeout(timer.current); timer.current = null; }
-    // Nothing waits, but a round may still be under way.
-    if (queue.pending().length === 0) return (await queue.flush()) === null;
+    if (!queue.busy()) return true;
 
     announce('saving');
     const failure = await queue.flush();
@@ -325,33 +205,121 @@ export function useRowSaver({ key, save, delay = 800 }: RowSaverOptions) {
     if (queue.pending().length > 0) { announce('dirty'); return true; }
 
     announce('saved');
-    settle.current = window.setTimeout(() => announce('idle'), 2500);
+    if (mounted.current) settle.current = window.setTimeout(() => announce('idle'), 2500);
     return true;
   }, [announce, queue]);
 
-  const touch = useCallback((id: string) => {
-    queue.touch(id);
+  const schedule = useCallback(() => {
     announce('dirty');
     if (timer.current) clearTimeout(timer.current);
     timer.current = window.setTimeout(() => { void flush(); }, delay);
-  }, [announce, delay, flush, queue]);
+  }, [announce, delay, flush]);
+
+  /** After a change that takes work away. */
+  const settleDown = useCallback((waited: boolean) => {
+    if (waited && !queue.busy()) announce('idle');
+  }, [announce, queue]);
+
+  const touch = useCallback((id: string, edit: Partial<E>) => {
+    const waited = queue.pending().length > 0;
+    queue.touch(id, edit);
+    if (!mounted.current) writeWithoutScreen(key);
+    else if (queue.pending().length > 0) schedule();
+    else settleDown(waited);
+  }, [key, queue, schedule, settleDown]);
 
   /** A row that no longer exists must not be written back after deletion. */
   const forget = useCallback((id: string) => {
     const waited = queue.pending().length > 0;
     queue.forget(id);
-    if (waited && queue.pending().length === 0) announce('idle');
-  }, [announce, queue]);
+    settleDown(waited);
+  }, [queue, settleDown]);
 
   useEffect(() => { registerFlush(flush); }, [registerFlush, flush]);
 
-  useEffect(() => { mounted.current = true; }, []);
-  useEffect(() => () => {
-    mounted.current = false;
-    if (timer.current) clearTimeout(timer.current);
-    if (settle.current) clearTimeout(settle.current);
-    void queue.flush().then(reportLost);
-  }, [queue, reportLost]);
+  useEffect(() => {
+    mounted.current = true;
+    if (!enabled) return () => { mounted.current = false; };
+    const leave = attach<E>(key, () => latest.current.what, (id, edit) => latest.current.save(id, edit));
+    // Left over from an earlier visit; the fields show it again.
+    if (queue.busy()) schedule();
+    return () => {
+      mounted.current = false;
+      if (timer.current) clearTimeout(timer.current);
+      if (settle.current) clearTimeout(settle.current);
+      leave();
+    };
+  }, [key, enabled, queue, schedule]);
 
-  return { status, error, touch, forget, saveNow: flush };
+  return { status, error, touch, forget, edits: queue.edits, saveNow: flush };
+}
+
+/** Rows as they were just read, with the edits on top that are not stored yet.
+ *  Use it in every load of rows that a useRowSaver edits. */
+export function withEdits<T extends { id: string }>(key: string, rows: T[]): T[] {
+  const { edits } = queueFor<T>(key);
+  return rows.map((row) => ({ ...row, ...edits(row.id) }));
+}
+
+const ONLY = 'value';
+
+/** What an autosaved value was when it could not be saved, or undefined. Start
+ *  the field with it. */
+export function unsavedValue<T>(key: string): T | undefined {
+  return queueFor<{ value: T }>(key).edits(ONLY).value;
+}
+
+interface AutosaveOptions<T> extends Omit<RowSaverOptions<{ value: T }>, 'save'> {
+  value: T;
+  save: (value: T) => Promise<SaveResult>;
+}
+
+/**
+ * Watches one value and writes it back on its own. Comparison is by JSON, which
+ * is exact enough for the shapes here and cheap.
+ */
+export function useAutosave<T>({ value, save, ...options }: AutosaveOptions<T>) {
+  const serialized = JSON.stringify(value);
+  /** The last value this looked at. */
+  const seen = useRef(serialized);
+  /** What is stored. Null while a write runs and after one that failed: then
+   *  nobody knows, so every value counts as a change. */
+  const stored = useRef<string | null>(null);
+  const first = useRef(true);
+  if (first.current) {
+    first.current = false;
+    if (unsavedValue(options.key) === undefined) stored.current = serialized;
+  }
+
+  const { touch, forget, saveNow, status, error } = useRowSaver<{ value: T }>({
+    ...options,
+    save: async (_id, edit) => {
+      stored.current = null;
+      const message = await save(edit.value as T);
+      if (!message) stored.current = JSON.stringify(edit.value);
+      return message;
+    },
+  });
+
+  const latest = useRef(value);
+  latest.current = value;
+  const { enabled = true } = options;
+  useEffect(() => {
+    if (!enabled || serialized === seen.current) return;
+    seen.current = serialized;
+    // Typed and taken back before it was written: nothing left to save.
+    if (serialized === stored.current) forget(ONLY);
+    else touch(ONLY, { value: latest.current });
+  }, [serialized, enabled, touch, forget]);
+
+  /** Call after loading fresh data so the new values do not read as edits. */
+  const reset = useCallback((next: T) => {
+    seen.current = JSON.stringify(next);
+    stored.current = unsavedValue(options.key) === undefined ? seen.current : null;
+  }, [options.key]);
+
+  /** Writes this value, also when the screen is gone. */
+  const write = useCallback((next: T) => touch(ONLY, { value: next }), [touch]);
+
+  return { status, error, saveNow, reset, write };
 }

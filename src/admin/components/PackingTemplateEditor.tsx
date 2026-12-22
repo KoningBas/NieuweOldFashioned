@@ -11,6 +11,7 @@ import {
   CATEGORY_LABELS, CATEGORY_ORDER, PERISHABILITY_LABELS, PERISHABILITY_ORDER, scaleTemplateItem,
 } from '../../shared/lib/packing';
 import { formatNumber } from '../lib/numbers';
+import { withEdits } from '../lib/saveState';
 import { unwrap, useLoad, type SetData } from '../lib/useLoad';
 import { kindOf, useRows } from '../lib/useRows';
 import { Button } from '../ui/Button';
@@ -29,7 +30,7 @@ import type { PackingTemplate, PackingTemplateItem, ScaleBasis } from '../../sha
 /** Null while what is typed is not an amount. */
 type Row = Omit<PackingTemplateItem, 'scale_factor'> & { scale_factor: number | null };
 
-const COLUMNS = ['name', 'category', 'perishability', 'unit', 'scale_basis', 'scale_factor'] as const;
+const keyOf = (template: PackingTemplate) => `sjabloon-${template.id}`;
 
 const SCALES: { value: ScaleBasis; label: string }[] = [
   { value: 'fixed', label: 'Vast aantal' },
@@ -66,7 +67,8 @@ export function PackingTemplateEditor({ packageId, packageName, onCount }: Props
     if (!template) return { template, rows: [] };
     return {
       template,
-      rows: unwrap(await supabase.from('packing_template_items').select('*').eq('template_id', template.id).order('sort_order')) ?? [],
+      rows: withEdits<Row>(keyOf(template), unwrap(await supabase
+        .from('packing_template_items').select('*').eq('template_id', template.id).order('sort_order')) ?? []),
     };
   }, [packageId]);
 
@@ -117,6 +119,7 @@ export function PackingTemplateEditor({ packageId, packageName, onCount }: Props
   return (
     <Rows
       isBase={isBase}
+      what={isBase ? 'basisuitrusting' : `paklijst van ${packageName}`}
       template={data.template}
       rows={data.rows}
       setRows={(next) => setData((current) => ({ ...current, rows: typeof next === 'function' ? next(current.rows) : next }))}
@@ -124,15 +127,15 @@ export function PackingTemplateEditor({ packageId, packageName, onCount }: Props
   );
 }
 
-function Rows({ isBase, template, rows, setRows }: {
-  isBase: boolean; template: PackingTemplate; rows: Row[]; setRows: SetData<Row[]>;
+function Rows({ isBase, what, template, rows, setRows }: {
+  isBase: boolean; what: string; template: PackingTemplate; rows: Row[]; setRows: SetData<Row[]>;
 }) {
   // An example job, not stored anywhere.
   const [guests, setGuests] = useState<number | null>(80);
   const [cocktails, setCocktails] = useState<number | null>(200);
 
   const edit = useRows<Row>({
-    key: `sjabloon-${template.id}`, table: 'packing_template_items', rows, setRows, columns: COLUMNS,
+    key: keyOf(template), what, table: 'packing_template_items', rows, setRows,
   });
 
   /** The base kit has no choice of scale, so every change pins it to fixed

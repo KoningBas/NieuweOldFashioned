@@ -5,7 +5,7 @@ import { useMemo, useRef } from 'react';
 import { supabase } from '../../../shared/lib/supabase';
 import { planChanges, spreadEvenly, type Plan } from '../../lib/cocktailPlan';
 import { formatNumber } from '../../lib/numbers';
-import { useAutosave } from '../../lib/saveState';
+import { unsavedValue, useAutosave } from '../../lib/saveState';
 import { unwrap, useLoad } from '../../lib/useLoad';
 import { useNumberDrafts } from '../../lib/useNumberDrafts';
 import { useUnsavedForm } from '../../lib/useUnsavedForm';
@@ -42,7 +42,8 @@ export function CocktailsTab({ request, onSaved }: Props) {
   const toast = useToast();
   const drafts = useNumberDrafts();
   useUnsavedForm(drafts.any);
-  /** The cocktails that have a row in the database. */
+  const key = `cocktailkeuze-${request.id}`;
+  /** The cocktails that have, or may have, a row in the database. */
   const stored = useRef(new Set<string>());
 
   const { data, error, loading, reload, setData } = useLoad<Loaded>(async () => {
@@ -63,8 +64,8 @@ export function CocktailsTab({ request, onSaved }: Props) {
       ? unwrap(await supabase.from('cocktail_ingredients').select('*').in('cocktail_id', menu.map((c) => c.id))) ?? []
       : [];
 
-    const plan = Object.fromEntries(chosen.map((c) => [c.cocktail_id, c.planned_count]));
-    stored.current = new Set(Object.keys(plan));
+    stored.current = new Set(chosen.map((c) => c.cocktail_id));
+    const plan = unsavedValue<Plan>(key) ?? Object.fromEntries(chosen.map((c) => [c.cocktail_id, c.planned_count]));
     reset(plan);
     return { menu, ingredients, plan };
   }, [request.id]);
@@ -72,19 +73,21 @@ export function CocktailsTab({ request, onSaved }: Props) {
   const plan = data?.plan ?? NO_PLAN;
   const setPlan = (next: Plan) => setData((d) => ({ ...d, plan: next }));
 
-  const { reset } = useAutosave({
-    key: 'cocktailkeuze',
+  const { reset, write: storePlan } = useAutosave({
+    key,
+    what: `cocktails van ${request.full_name}`,
     value: plan,
     enabled: data !== null,
     save: async (next) => {
       const { write, remove } = planChanges(stored.current, next);
       try {
         if (write.length > 0) {
+          // Before the write: an answer that gets lost does not mean it failed.
+          write.forEach((row) => stored.current.add(row.cocktail_id));
           unwrap(await supabase.from('request_cocktails').upsert(
             write.map((row) => ({ ...row, request_id: request.id })),
             { onConflict: 'request_id,cocktail_id' },
           ));
-          write.forEach((row) => stored.current.add(row.cocktail_id));
         }
         if (remove.length > 0) {
           unwrap(await supabase.from('request_cocktails').delete().eq('request_id', request.id).in('cocktail_id', remove));
@@ -139,7 +142,7 @@ export function CocktailsTab({ request, onSaved }: Props) {
     setPlan({ ...plan, ...spreadEvenly(wanted, ids) });
     toast.undo(
       ids.length === 1 ? 'Alles op één cocktail gezet' : `${wanted} cocktails verdeeld over ${ids.length} soorten`,
-      () => { drafts.clear(); setPlan(before); },
+      () => { drafts.clear(); setPlan(before); storePlan(before); },
     );
   }
 

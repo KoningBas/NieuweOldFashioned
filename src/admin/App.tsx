@@ -18,6 +18,7 @@ import { ServicePackages } from './pages/ServicePackages';
 import { ServiceSettings } from './pages/ServiceSettings';
 import { Today } from './pages/Today';
 import { FloatHost } from './ui/FloatHost';
+import { LostWork } from './ui/LostWork';
 import { ToastProvider } from './ui/Toast';
 
 /** The base kit used to be a tab here; it has its own screen now. */
@@ -38,6 +39,7 @@ export function App() {
         <Gate onRetry={retry}>
           <FloatHost>
             <ToastProvider>
+              <LostWork />
               <BrowserRouter basename="/admin">
                 <Routes>
                   <Route element={<AppShell />}>

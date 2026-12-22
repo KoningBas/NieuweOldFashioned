@@ -102,7 +102,7 @@ describe('attentionSignals', () => {
     const onBoundary = attentionSignals([request({ created_at: '2026-07-15T00:00:00' })], [], [], settings, today);
     expect(onBoundary).toHaveLength(1);
     expect(onBoundary[0].kind).toBe('unanswered');
-    expect(onBoundary[0].title).toBe('Jansen, bruiloft');
+    expect(onBoundary[0].title).toBe('Marieke Jansen, bruiloft');
     expect(onBoundary[0].date).toBe('12\u00a0sep');
 
     const tooFresh = attentionSignals([request({ created_at: '2026-07-16T00:00:00' })], [], [], settings, today);
@@ -149,6 +149,16 @@ describe('attentionSignals', () => {
     const tomorrow = request({ id: 'b', status: 'booked', event_date: '2026-07-19', created_at: '2026-07-01T00:00:00' });
     const signals = attentionSignals([waiting, tomorrow], [], [], settings, today);
     expect(signals.map((s) => s.requestId)).toEqual(['b', 'a']);
+  });
+});
+
+describe('attentionSignals: who it is about', () => {
+  it.each(['Lars de Boer', 'Tom Hendriks-van der Woudenberg', 'Cher'])('names %s in full', (full_name) => {
+    const [signal] = attentionSignals([{
+      id: 'r1', full_name, event_type: 'Bruiloft', event_date: '2026-09-12', status: 'new',
+      created_at: '2026-07-01T10:00:00', cocktails_updated_at: null,
+    }], [], [], { nudge_new_days: 3, nudge_quote_days: 7 }, new Date(2026, 6, 18, 12));
+    expect(signal.title).toBe(`${full_name}, bruiloft`);
   });
 });
 

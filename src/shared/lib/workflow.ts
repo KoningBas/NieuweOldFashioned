@@ -111,7 +111,7 @@ export type SignalKind = 'packing_missing' | 'packing_stale' | 'unanswered' | 'q
 export interface AttentionSignal {
   kind: SignalKind;
   requestId: string;
-  /** Who/what the row is about, e.g. "Jansen, bruiloft". */
+  /** Who/what the row is about, e.g. "Lars de Boer, bruiloft". */
   title: string;
   /** What is wrong, e.g. "over 3 dagen, nog geen paklijst". */
   detail: string;
@@ -148,8 +148,7 @@ export function daysSince(fromIso: string, today: Date): number {
 const NL_DAY_MONTH = new Intl.DateTimeFormat('nl-NL', { day: 'numeric', month: 'short' });
 
 function requestTitle(r: SignalRequest): string {
-  const surname = r.full_name.trim().split(/\s+/).slice(-1)[0] || r.full_name;
-  return `${surname}, ${r.event_type.toLowerCase()}`;
+  return `${r.full_name.trim()}, ${r.event_type.toLowerCase()}`;
 }
 
 function dayMonth(r: SignalRequest): string {
