@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite';
+import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { resolve } from 'path';
 import { fileURLToPath } from 'url';
@@ -51,6 +51,7 @@ export default defineConfig({
     outDir: 'dist',
     rollupOptions: {
       input: {
+        home: resolve(root, 'index.html'),
         locatie: resolve(root, 'locatie/index.html'),
         workshops: resolve(root, 'workshops/index.html'),
         admin: resolve(root, 'admin/index.html'),

@@ -1,0 +1,78 @@
+/* Design tokens for the site and the app. PLAN.md has the role and contrast of
+   each colour. Colours are RGB triplets so Tailwind's alpha modifiers
+   (bg-gold/15) keep working: use them as rgb(var(--c-gold)). */
+:root {
+  --c-surface: 13 13 13;            /* #0D0D0D */
+  --c-surface-elevated: 26 20 16;   /* #1A1410 */
+  --c-surface-raised: 36 28 21;     /* #241C15 */
+  --c-surface-warm: 58 36 16;       /* #3A2410 */
+  --c-ink: 244 239 231;             /* #F4EFE7; site.css sets pure white */
+  --c-prose: 196 183 166;           /* #C4B7A6 */
+  --c-muted: 168 153 133;           /* #A89985 */
+  --c-gold: 200 146 42;             /* #C8922A */
+  --c-gold-light: 232 184 109;      /* #E8B86D */
+  --c-gold-dark: 165 117 32;        /* #A57520 pressed, never text */
+  --c-gold-shine: 240 192 96;       /* #F0C060 site button gradient only */
+  --c-on-gold: 13 13 13;            /* #0D0D0D */
+  --c-line: 42 35 28;               /* #2A231C separates, purely visual */
+  --c-field: 125 107 87;            /* #7D6B57 outline of a control, >= 3:1 */
+  --c-ok: 111 199 149;              /* #6FC795 */
+  --c-danger: 232 135 122;          /* #E8877A */
+  --c-info: 125 178 235;            /* #7DB2EB */
+
+  --radius-control: 0.375rem;
+  --radius-field: 0.5rem;
+  --radius-card: 1rem;
+
+  --shadow-glow:
+    0 0 20px rgb(200 146 42 / 0.5),
+    0 5px 5px -1px rgb(180 120 20 / 0.25),
+    inset 4px 4px 8px rgb(255 220 130 / 0.5),
+    inset -4px -4px 8px rgb(160 100 10 / 0.35);
+  --shadow-photo: 0 30px 60px -20px rgb(0 0 0 / 0.7);
+  /* Depth on near-black needs a dark shadow plus a hairline of light on the top
+     edge; without the highlight the card just gets muddier. */
+  --shadow-panel:
+    inset 0 1px 0 rgb(255 244 226 / 0.04),
+    0 1px 2px rgb(0 0 0 / 0.5),
+    0 12px 28px -20px rgb(0 0 0 / 0.9);
+  --shadow-pop: 0 2px 8px rgb(0 0 0 / 0.45), 0 32px 64px -28px rgb(0 0 0 / 0.85);
+
+  --duration-fast: 150ms;
+  --duration-base: 200ms;
+  --duration-slow: 300ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Only the app offers a light theme. */
+[data-theme='light'] {
+  --c-surface: 243 238 229;         /* #F3EEE5 */
+  --c-surface-elevated: 255 254 252; /* #FFFEFC */
+  --c-surface-raised: 236 229 218;  /* #ECE5DA */
+  --c-ink: 32 26 18;                /* #201A12 */
+  --c-prose: 74 64 50;              /* #4A4032 */
+  --c-muted: 107 95 79;             /* #6B5F4F */
+  --c-gold: 138 97 20;              /* #8A6114 */
+  --c-gold-light: 122 85 20;        /* #7A5514 */
+  --c-gold-dark: 107 74 15;         /* #6B4A0F */
+  --c-on-gold: 255 254 252;         /* #FFFEFC */
+  --c-line: 225 215 199;            /* #E1D7C7 */
+  --c-field: 133 118 96;            /* #857660 */
+  --c-ok: 23 110 69;                /* #176E45 */
+  --c-danger: 176 58 58;            /* #B03A3A */
+  --c-info: 42 101 154;             /* #2A659A */
+
+  --shadow-panel: 0 1px 2px rgb(66 50 24 / 0.07), 0 10px 24px -18px rgb(66 50 24 / 0.28);
+  --shadow-pop: 0 2px 8px rgb(66 50 24 / 0.12), 0 32px 64px -30px rgb(66 50 24 / 0.4);
+}
+
+/* Not 0ms: transitionend and animationend still have to fire. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

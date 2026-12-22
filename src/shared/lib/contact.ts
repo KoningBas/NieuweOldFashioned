@@ -19,7 +19,7 @@ export const PLAATS = 'Rijssen';
 /** One line, the way it is written everywhere else: footers, invoices, Google. */
 export const ADRES = `${STRAAT}, ${POSTCODE} ${PLAATS}`;
 
-export const EMAIL = 'Info@oldfashionedbar.nl';
+export const EMAIL = 'info@oldfashionedbar.nl';
 
 /** Displayed the way a Dutch reader expects to see a landline from Rijssen. */
 export const TELEFOON = '0548 51 98 04';

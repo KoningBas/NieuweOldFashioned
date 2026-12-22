@@ -22,376 +22,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400;0,6..96,700;0,6..96,900;1,6..96,400;1,6..96,700&family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&display=swap" rel="stylesheet">
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          colors: {
-            primary: '#C8922A',
-            'primary-dark': '#A57520',
-            'surface': '#0D0D0D',
-            'surface-elevated': '#1A1410',
-            'gold': '#C8922A',
-            'gold-light': '#E8B86D',
-            'muted': '#8A7A6A',
-            'prose': '#C4B7A6',
-            'danger': '#E8877A',
-          },
-          fontFamily: {
-            heading: ['"Bodoni Moda"', 'Georgia', 'serif'],
-            body: ['"Cormorant Garamond"', 'Georgia', 'serif'],
-          },
-        }
-      }
-    }
-  </script>
-  <style>
-    *, *::before, *::after { box-sizing: border-box; }
-    html { scroll-behavior: smooth; font-size: 120%; }
-    body {
-      font-family: 'Cormorant Garamond', Georgia, serif;
-      background: #0D0D0D;
-      color: #fff;
-      margin: 0;
-      overflow-x: hidden;
-    }
-    .font-heading { font-family: 'Bodoni Moda', Georgia, serif; }
-
-    /* ================================================================
-       NAV — mirrors src/shared/components/Nav.tsx. Change one, change both.
-       ================================================================ */
-    .nav-inner {
-      grid-template-columns: auto 1fr auto;
-      transition: background 300ms ease-out, backdrop-filter 300ms ease-out,
-                  border-radius 300ms ease-out, border-color 300ms ease-out;
-      border: 1px solid transparent;
-    }
-    /* From tablet up the side columns are equal, so the links sit on the true
-       centre of the viewport even here, where the right column is empty. */
-    @media (min-width: 768px) {
-      .nav-inner { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
-    }
-    header.scrolled .nav-inner,
-    header.menu-open .nav-inner {
-      background: rgba(13,13,13,0.88);
-      backdrop-filter: blur(12px);
-      border-radius: 12px;
-      border-color: rgba(255,255,255,0.08);
-    }
-
-    .wordmark { letter-spacing: -0.01em; }
-    .wordmark:focus-visible { outline: 2px solid rgba(255,255,255,0.6); outline-offset: 4px; border-radius: 4px; }
-    /* Centre the mobile wordmark on the viewport, not on the space left over
-       by the hamburger. Display stays with the Tailwind classes. */
-    .wordmark-mobile {
-      position: absolute;
-      left: 50%;
-      top: 50%;
-      transform: translate(-50%, -50%);
-    }
-    /* On a 320px phone the wordmark and the CTA fight for the same pixels.
-       This page has no CTA, but the rule stays mirrored with the component. */
-    @media (max-width: 359px) {
-      .wordmark-mobile .font-heading { font-size: 0.78rem; }
-      .nav-cta { padding-left: 10px; padding-right: 10px; font-size: 0.76rem; }
-    }
-
-    .nav-btn {
-      position: relative;
-      overflow: hidden;
-      isolation: isolate;
-      transition: color 0.2s ease;
-    }
-    .nav-btn::before {
-      content: '';
-      position: absolute;
-      inset: 0;
-      background: rgba(255,255,255,0.1);
-      transform: scaleX(0);
-      transform-origin: left;
-      transition: transform 0.2s ease;
-      z-index: -1;
-    }
-    /* Touch devices report a hover that never leaves; guard so a tap doesn't
-       strand the wipe behind the hamburger. */
-    @media (hover: hover) {
-      .nav-btn:hover::before { transform: scaleX(1); }
-    }
-    .nav-btn:active { opacity: 0.8; }
-
-    .nav-link::after {
-      content: '';
-      position: absolute;
-      left: 12px;
-      right: 12px;
-      bottom: 3px;
-      height: 2px;
-      border-radius: 2px;
-      background: linear-gradient(90deg, rgba(232,184,109,0) 0%, #E8B86D 22%, #E8B86D 78%, rgba(232,184,109,0) 100%);
-      transform: scaleX(0);
-      transform-origin: center;
-      transition: transform 340ms cubic-bezier(0.22,1,0.36,1), opacity 200ms ease;
-    }
-    .nav-link.is-active::after { transform: scaleX(1); }
-    @media (hover: hover) {
-      .nav-link:hover::after { transform: scaleX(1); opacity: 0.4; }
-      .nav-link.is-active:hover::after { opacity: 1; }
-    }
-
-    #mobile-backdrop {
-      background: rgba(0,0,0,0.55);
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 260ms ease;
-    }
-    #mobile-backdrop.open { opacity: 1; pointer-events: auto; }
-
-    #mobile-menu {
-      position: fixed;
-      z-index: 40;
-      top: 74px;
-      left: 12px;
-      right: 12px;
-      padding: 8px 18px 18px;
-      border-radius: 14px;
-      background: rgba(13,13,13,0.94);
-      backdrop-filter: blur(16px) saturate(115%);
-      border: 1px solid rgba(255,255,255,0.09);
-      box-shadow:
-        0 26px 60px -22px rgba(0,0,0,0.92),
-        0 10px 34px -16px rgba(200,146,42,0.18),
-        inset 0 1px 0 rgba(255,255,255,0.05);
-      opacity: 0;
-      visibility: hidden;
-      transform: translateY(-10px);
-      transition: opacity 200ms ease, transform 300ms cubic-bezier(0.22,1,0.36,1),
-                  visibility 0s linear 300ms;
-    }
-    #mobile-menu.open {
-      opacity: 1;
-      visibility: visible;
-      transform: translateY(0);
-      transition: opacity 200ms ease, transform 340ms cubic-bezier(0.22,1,0.36,1),
-                  visibility 0s linear 0s;
-    }
-
-    .menu-row + .menu-row .menu-link { border-top: 1px solid rgba(255,255,255,0.07); }
-    .menu-link {
-      display: block;
-      padding: 15px 2px;
-      font-size: 1.25rem;
-      line-height: 1.3;
-      letter-spacing: -0.01em;
-      color: #fff;
-      text-decoration: none;
-      transition: color 180ms ease;
-    }
-    .menu-link:hover { color: #E8B86D; }
-    .menu-link:active { opacity: 0.75; }
-    .menu-link.is-active { color: #E8B86D; }
-    .menu-label { display: inline-block; padding-bottom: 3px; }
-    .menu-link.is-active .menu-label { border-bottom: 2px solid #E8B86D; }
-
-    .menu-foot {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin-top: 18px;
-      padding-top: 14px;
-      border-top: 1px solid rgba(255,255,255,0.07);
-      font-family: 'Cormorant Garamond', Georgia, serif;
-      font-size: 0.9rem;
-      color: #C4B7A6;
-      text-decoration: none;
-      transition: color 180ms ease;
-    }
-    /* Two rows sit under one rule, not two. */
-    .menu-foot + .menu-foot { margin-top: 0; padding-top: 10px; border-top: none; }
-    .menu-foot:hover { color: #fff; }
-    .menu-foot-sep { color: rgba(255,255,255,0.3); }
-    .menu-foot-link { color: #C8922A; }
-    .menu-foot:hover .menu-foot-link { color: #E8B86D; }
-
-    /* Panel contents settle in behind the panel itself. */
-    #mobile-menu .menu-row,
-    #mobile-menu .menu-foot { opacity: 0; transform: translateY(-6px); }
-    #mobile-menu.open .menu-row,
-    #mobile-menu.open .menu-foot {
-      opacity: 1;
-      transform: translateY(0);
-      transition: opacity 260ms ease, transform 380ms cubic-bezier(0.22,1,0.36,1);
-      transition-delay: calc(60ms + var(--i, 0) * 45ms);
-    }
-
-    .hb-bar {
-      display: block;
-      width: 22px;
-      height: 2.2px;
-      background: #fff;
-      border-radius: 1px;
-      transform-origin: center;
-      transition: transform 300ms cubic-bezier(0.22,1,0.36,1), opacity 200ms ease;
-    }
-    #hamburger.open .hb-top { transform: translateY(7.2px) rotate(45deg); }
-    #hamburger.open .hb-mid { opacity: 0; transform: scaleX(0.4); }
-    #hamburger.open .hb-bot { transform: translateY(-7.2px) rotate(-45deg); }
-
-    @media (prefers-reduced-motion: reduce) {
-      .nav-inner, .nav-btn, .nav-btn::before, .nav-link::after, .hb-bar,
-      #mobile-backdrop, #mobile-menu,
-      #mobile-menu.open .menu-row, #mobile-menu.open .menu-foot {
-        transition-duration: 1ms !important;
-        transition-delay: 0s !important;
-      }
-      #mobile-menu, #mobile-menu.open { transform: none; }
-      #mobile-menu .menu-row, #mobile-menu .menu-foot { transform: none; }
-    }
-
-    /* Primary button — shiny gold */
-    .btn-primary {
-      display: inline-block;
-      border: none;
-      border-radius: 4px;
-      background-image: linear-gradient(325deg, #C8922A 0%, #F0C060 55%, #C8922A 90%);
-      background-size: 280% auto;
-      background-position: left center;
-      color: #0D0D0D;
-      font-weight: 600;
-      box-shadow: 0px 0px 20px rgba(200,146,42,0.5), 0px 5px 5px -1px rgba(180,120,20,0.25), inset 4px 4px 8px rgba(255,220,130,0.5), inset -4px -4px 8px rgba(160,100,10,0.35);
-      transition: background-position 0.7s ease;
-      cursor: pointer;
-    }
-    .btn-primary:hover { background-position: right top; }
-    .btn-primary:active { opacity: 0.9; }
-    .btn-primary:focus-visible { outline: 2px solid #E8B86D; outline-offset: 2px; }
-    /* Disabled drops the gold entirely. Dimming the gradient left a glowing
-       ghost button that still read as the thing to press. */
-    .btn-primary:disabled,
-    .btn-primary[aria-disabled='true'] {
-      background-image: none;
-      background-color: transparent;
-      color: #8A7A6A;
-      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.18);
-      cursor: not-allowed;
-    }
-    .btn-primary:disabled:hover,
-    .btn-primary[aria-disabled='true']:hover { background-color: transparent; }
-
-    /* Ghost button */
-    .btn-ghost {
-      position: relative;
-      overflow: hidden;
-      isolation: isolate;
-      transition: background 0.2s ease, color 0.2s ease;
-      border: 2px solid rgba(255,255,255,0.7);
-      color: #fff;
-      background: transparent;
-    }
-    .btn-ghost:hover { background: #fff; color: #000; }
-    .btn-ghost:active { opacity: 0.85; }
-    .btn-ghost:focus-visible { outline: 2px solid rgba(255,255,255,0.7); outline-offset: 2px; }
-
-    /* Card image hover */
-    .card-img {
-      transition: transform 0.5s cubic-bezier(0,0,0,1);
-    }
-
-    /* Fade-in sections. Visible is the base state: only a page that has
-       already installed the observer (html.js-reveal) hides anything, so a
-       crawler, a headless render or a broken script still sees every section. */
-    .js-reveal .fade-section {
-      opacity: 0;
-      transform: translateY(20px);
-      transition: opacity 0.6s ease, transform 0.6s ease;
-    }
-    .js-reveal .fade-section.visible {
-      opacity: 1;
-      transform: translateY(0);
-    }
-
-    /* ---- Tiles (Over The Old Fashioned) ---- */
-    .tile { position: relative; overflow: hidden; border-radius: 3px; aspect-ratio: 1 / 1; display: block; }
-    .tile-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
-                transition: transform 700ms cubic-bezier(0.16,1,0.3,1); }
-    /* colour treatment layer — warms the photo toward the brand */
-    .tile-tone { position: absolute; inset: 0; background: #3A2410; mix-blend-mode: multiply; opacity: 0.42; }
-    .tile-scrim { position: absolute; inset: 0;
-      background: linear-gradient(to top, rgba(0,0,0,0.88) 0%, rgba(0,0,0,0.45) 32%, rgba(0,0,0,0.05) 68%, transparent 100%); }
-    .tile-label { position: absolute; inset-inline: 0; bottom: 0; display: flex; align-items: center;
-                  justify-content: space-between; gap: 10px; padding: 18px 18px 16px; }
-    .tile-text { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 0.86rem;
-                 text-transform: uppercase; letter-spacing: 0.13em; line-height: 1.3; }
-    @media (min-width: 1024px) { .tile-text { font-size: 0.95rem; letter-spacing: 0.16em; } }
-    /* The three tiles are all static now; none of them links anywhere. */
-    .tile--still { box-shadow: inset 0 0 0 1px rgba(255,255,255,0.07), 0 18px 40px -28px rgba(0,0,0,0.9); }
-    .tile--still .tile-text { color: #E8B86D; }
-    @media (prefers-reduced-motion: reduce) {
-      html { scroll-behavior: auto; }
-      .btn-primary, .btn-ghost { transition: none !important; }
-      .tile-img, .card-img { transition: none !important; }
-      .js-reveal .fade-section { opacity: 1; transform: none; transition: opacity 0.2s ease; }
-    }
-
-    /* Section kicker. Sixteen copies of this used to disagree on size, tracking
-       and gold; they are one class now. The negative right margin cancels the
-       trailing letter-space so centred kickers sit on the true centre. */
-    .eyebrow {
-      font-family: 'Cormorant Garamond', Georgia, serif;
-      text-transform: uppercase;
-      color: #E8B86D;
-      font-size: 0.85rem;
-      letter-spacing: 0.26em;
-      line-height: 1.4;
-      margin-right: -0.26em;
-    }
-    @media (min-width: 768px) {
-      .eyebrow { font-size: 0.95rem; letter-spacing: 0.3em; margin-right: -0.3em; }
-    }
-
-    /* Skip link — mirrors src/shared/components/Nav.tsx. Sits off-screen until
-       it takes focus, so the first Tab on the page jumps past the navigation. */
-    .skip-link {
-      position: absolute;
-      left: 12px;
-      top: -100px;
-      z-index: 60;
-      display: inline-flex;
-      align-items: center;
-      min-height: 44px;
-      padding: 0 18px;
-      border-radius: 8px;
-      background: #0D0D0D;
-      border: 1px solid #E8B86D;
-      color: #fff;
-      font-family: 'Cormorant Garamond', Georgia, serif;
-      font-size: 1rem;
-      text-decoration: none;
-      transition: top 160ms ease-out;
-    }
-    .skip-link:focus { top: 12px; outline: 2px solid #E8B86D; outline-offset: 2px; }
-    /* Clears the hamburger, which sits in the same corner, so a mouse user
-       who tabbed here can still reach the menu button. */
-    @media (max-width: 767px) { .skip-link { left: 64px; } }
-    @media (prefers-reduced-motion: reduce) { .skip-link { transition: none; } }
-
-    /* Footer navigation. Bare text links were ~24px tall, under the 44px a
-       thumb needs; the padding is what makes them tappable, so it lives here
-       rather than being nudged per link. */
-    .footer-nav a,
-    .footer-contact a {
-      display: inline-flex;
-      align-items: center;
-      min-height: 44px;
-      padding-block: 2px;
-    }
-
-    /* Focus states */
-    .nav-btn:focus-visible { outline: 2px solid rgba(255,255,255,0.6); outline-offset: 2px; }
-    .menu-link:focus-visible { outline: 2px solid #C8922A; outline-offset: 2px; border-radius: 4px; }
-    .menu-foot:focus-visible { outline: 2px solid #C8922A; outline-offset: 3px; border-radius: 4px; }
-    footer a:focus-visible { outline: 2px solid #C8922A; outline-offset: 2px; border-radius: 2px; }
-  </style>
+  <link rel="stylesheet" href="/src/home/home.css">
+  <link rel="stylesheet" href="/src/styles/site.css">
 </head>
 <body>
 
@@ -466,7 +98,7 @@
     <div class="relative flex w-full items-center justify-center overflow-hidden" style="height:100%;">
       <!-- Background image -->
       <img
-        src="OldImages/Oldmuur.png"
+        src="/OldImages/Oldmuur.png"
         alt=""
         aria-hidden="true"
         class="card-img absolute inset-0 h-full w-full object-cover"
@@ -515,7 +147,7 @@
 
         <!-- 1. Signature cocktails -->
         <div class="tile tile--still">
-          <img src="OldImages/Vuurcock.png" alt="Cocktail met een vlam, geshaked achter de bar in Rijssen" class="tile-img" loading="lazy">
+          <img src="/OldImages/Vuurcock.png" alt="Cocktail met een vlam, geshaked achter de bar in Rijssen" class="tile-img" loading="lazy">
           <div class="tile-tone"></div>
           <div class="tile-scrim"></div>
           <div class="tile-label">
@@ -525,7 +157,7 @@
 
         <!-- 2. Food & Bites -->
         <div class="tile tile--still">
-          <img src="OldImages/SushiFoodBites.jpg" alt="Sushi en bites op de bar" class="tile-img" loading="lazy">
+          <img src="/OldImages/SushiFoodBites.jpg" alt="Sushi en bites op de bar" class="tile-img" loading="lazy">
           <div class="tile-tone"></div>
           <div class="tile-scrim"></div>
           <div class="tile-label">
@@ -535,7 +167,7 @@
 
         <!-- 3. High Cocktail -->
         <div class="tile tile--still">
-          <img src="OldImages/HighCocktail.jpg" alt="High Cocktail: etagère met hapjes naast twee cocktails" class="tile-img" loading="lazy">
+          <img src="/OldImages/HighCocktail.jpg" alt="High Cocktail: etagère met hapjes naast twee cocktails" class="tile-img" loading="lazy">
           <div class="tile-tone"></div>
           <div class="tile-scrim"></div>
           <div class="tile-label">
@@ -553,7 +185,7 @@
 
       <!-- Foto -->
       <div class="relative rounded-2xl overflow-hidden aspect-[4/5] bg-surface-elevated shadow-[0_30px_60px_-20px_rgba(0,0,0,0.7)]">
-        <img src="OldImages/paco-bas.jpeg"
+        <img src="/OldImages/paco-bas.jpeg"
              alt="Twee bartenders in gilet en opgestroopte mouwen, klaar voor de gasten bij de ingang"
              class="w-full h-full object-cover"
              style="object-position:center 22%; filter:sepia(0.14) saturate(0.95) contrast(1.03) brightness(1.14);"
@@ -607,7 +239,7 @@
 
       <!-- Foto — rechts op desktop, bovenaan op mobiel -->
       <div class="order-1 md:order-2 relative rounded-2xl overflow-hidden aspect-[4/5] bg-surface-elevated shadow-[0_30px_60px_-20px_rgba(0,0,0,0.7)]">
-        <img src="OldImages/hostess-indy.jpg"
+        <img src="/OldImages/hostess-indy.jpg"
              alt="Hostess Indy serveert twee signature cocktails op een dienblad tijdens een feest"
              class="w-full h-full object-cover"
              style="object-position:center 20%; filter:sepia(0.3) saturate(1.05) hue-rotate(-14deg) contrast(1.04);"
@@ -627,10 +259,10 @@
     <div class="relative w-full overflow-hidden h-[280px] lg:h-auto lg:absolute lg:inset-0">
       <!-- op desktop vult dit de hele sectie -->
       <div class="lg:absolute lg:inset-0 w-full h-full">
-        <img src="OldImages/AbgarLocatie.jpg" alt="" aria-hidden="true"
+        <img src="/OldImages/AbgarLocatie.jpg" alt="" aria-hidden="true"
           class="card-img absolute inset-0 h-full w-full object-cover"
           style="object-position: center center; transform: scaleX(-1);"
-          loading="lazy" onerror="this.src='OldImages/Workshop.png'">
+          loading="lazy" onerror="this.src='/OldImages/Workshop.png'">
         <!-- gradient alleen zichtbaar op desktop -->
         <div class="hidden lg:block absolute inset-0" style="background: linear-gradient(to right, rgba(13,13,13,0.92) 0%, rgba(13,13,13,0.5) 60%, rgba(13,13,13,0.2) 100%);"></div>
         <div class="hidden lg:block absolute inset-0" style="background: radial-gradient(ellipse at 0% 100%, rgba(200,146,42,0.14) 0%, transparent 50%);"></div>
@@ -705,13 +337,13 @@
         <div class="footer-contact flex flex-col gap-1.5">
           <p class="eyebrow">Contact</p>
           <a href="tel:+31548519804" class="font-body text-base no-underline text-gold transition-colors hover:text-gold-light">0548 51 98 04</a>
-          <a href="mailto:Info@oldfashionedbar.nl" class="font-body text-base no-underline text-gold transition-colors hover:text-gold-light">Info@oldfashionedbar.nl</a>
+          <a href="mailto:info@oldfashionedbar.nl" class="font-body text-base no-underline text-gold transition-colors hover:text-gold-light">info@oldfashionedbar.nl</a>
         </div>
       </div>
 
       <!-- Sfeerbeeld: de kaart in handen van een gast -->
       <div class="w-full lg:w-1/2 relative overflow-hidden rounded-sm aspect-[4/3] lg:aspect-auto lg:min-h-[400px]">
-        <img src="OldImages/Kaart.png" alt="Gast bladert door de kaart aan een tafel in de bar" class="absolute inset-0 h-full w-full object-cover" loading="lazy">
+        <img src="/OldImages/Kaart.png" alt="Gast bladert door de kaart aan een tafel in de bar" class="absolute inset-0 h-full w-full object-cover" loading="lazy">
         <div class="absolute inset-0 bg-gradient-to-t from-black/30 to-transparent"></div>
       </div>
 
@@ -768,7 +400,7 @@
       </div>
       <div class="footer-contact flex flex-col mt-1">
         <a href="tel:+31548519804" class="font-body text-base no-underline text-gold transition-colors hover:text-gold-light">0548 51 98 04</a>
-        <a href="mailto:Info@oldfashionedbar.nl" class="font-body text-base no-underline text-gold transition-colors hover:text-gold-light">Info@oldfashionedbar.nl</a>
+        <a href="mailto:info@oldfashionedbar.nl" class="font-body text-base no-underline text-gold transition-colors hover:text-gold-light">info@oldfashionedbar.nl</a>
       </div>
     </div>
 
@@ -852,104 +484,6 @@
   }
 </script>
 
-<!-- ================================================================
-  LIVE OPENINGSTIJDEN — leest de availability-tabel uit Supabase en
-  vult de grote sectie (#oh-hours) en de footer-kolom (#oh-hours-footer).
-  Deze pagina valt buiten de Vite-build, dus Supabase komt via een ESM-CDN.
-  Bij een fout of onvolledige data blijft de statische fallback-HTML staan.
-================================================================ -->
-<script type="module">
-  import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-
-  const SB_URL = 'https://qbfieohnyzjzelbaxbrz.supabase.co';
-  const SB_KEY = 'sb_publishable_Rblimh5mQuUwnJqFr7loxA_lih0PylA';
-
-  const FULL = ['Zondag', 'Maandag', 'Dinsdag', 'Woensdag', 'Donderdag', 'Vrijdag', 'Zaterdag'];
-  const SHORT = ['Zo', 'Ma', 'Di', 'Wo', 'Do', 'Vr', 'Za'];
-  const ORDER = [2, 3, 4, 5, 6, 0, 1]; // Di..Za, dan Zo, Ma — houdt gesloten Zo/Ma gegroepeerd achteraan
-  const MUTED = '#8A7A6A';
-
-  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const hhmm = (s) => (s || '').slice(0, 5);
-
-  function closedLabelBig(run) {
-    if (run.length === 1) return FULL[run[0]];
-    if (run.length === 2) return `${FULL[run[0]]} & ${FULL[run[1]]}`;
-    return `${FULL[run[0]]} – ${FULL[run[run.length - 1]]}`;
-  }
-
-  function renderBig(byDay) {
-    const rows = [];
-    let i = 0;
-    while (i < ORDER.length) {
-      const wd = ORDER[i];
-      const r = byDay[wd];
-      if (r.is_available) {
-        rows.push({ label: FULL[wd], open: true, value: `${hhmm(r.start_time)} – ${hhmm(r.end_time)}` });
-        i++;
-      } else {
-        const run = [];
-        while (i < ORDER.length && !byDay[ORDER[i]].is_available) { run.push(ORDER[i]); i++; }
-        rows.push({ label: closedLabelBig(run), open: false });
-      }
-    }
-    const html = rows.map((row, idx) => {
-      const border = idx === rows.length - 1 ? '' : ' style="border-bottom:1px solid rgba(255,255,255,0.07);"';
-      const val = row.open
-        ? `<span class="font-body text-base text-white">${esc(row.value)}</span>`
-        : `<span class="font-body text-base" style="color:${MUTED};">Gesloten</span>`;
-      return `<div class="flex justify-between items-center py-2.5"${border}><span class="font-body text-base text-prose">${esc(row.label)}</span>${val}</div>`;
-    }).join('');
-    const el = document.getElementById('oh-hours');
-    if (el) el.innerHTML = html;
-  }
-
-  function footerLabel(run) {
-    if (run.length === 1) return FULL[run[0]];
-    return `${SHORT[run[0]]} – ${SHORT[run[run.length - 1]]}`;
-  }
-
-  function renderFooter(byDay) {
-    const groups = [];
-    let i = 0;
-    while (i < ORDER.length) {
-      const r = byDay[ORDER[i]];
-      const key = r.is_available ? `o${hhmm(r.start_time)}-${hhmm(r.end_time)}` : 'c';
-      const run = [ORDER[i]];
-      i++;
-      while (i < ORDER.length) {
-        const nr = byDay[ORDER[i]];
-        const nkey = nr.is_available ? `o${hhmm(nr.start_time)}-${hhmm(nr.end_time)}` : 'c';
-        if (nkey !== key) break;
-        run.push(ORDER[i]);
-        i++;
-      }
-      groups.push({ run, open: r.is_available, value: `${hhmm(r.start_time)}–${hhmm(r.end_time)}` });
-    }
-    const html = groups.map((g) => {
-      const val = g.open
-        ? `<span class="font-body text-base text-prose">${esc(g.value)}</span>`
-        : `<span class="font-body text-base" style="color:${MUTED};">Gesloten</span>`;
-      return `<div class="flex justify-between gap-4"><span class="font-body text-base" style="color:${MUTED};">${esc(footerLabel(g.run))}</span>${val}</div>`;
-    }).join('');
-    const el = document.getElementById('oh-hours-footer');
-    if (el) el.innerHTML = html;
-  }
-
-  (async () => {
-    try {
-      const sb = createClient(SB_URL, SB_KEY);
-      const { data, error } = await sb.from('availability').select('*').order('weekday', { ascending: true });
-      if (error || !data) return; // netwerk-/RLS-fout → statische fallback blijft staan
-      const byDay = {};
-      data.forEach((r) => { byDay[r.weekday] = r; });
-      if (ORDER.some((wd) => !byDay[wd])) return; // onvolledige data → fallback
-      renderBig(byDay);
-      renderFooter(byDay);
-    } catch (_) {
-      // stil falen — de statische HTML is de fallback
-    }
-  })();
-</script>
+<script type="module" src="/src/home/openingHours.ts"></script>
 </body>
 </html>

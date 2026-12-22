@@ -1,6 +1,6 @@
 import type { ServicePackage } from '../../../shared/types/db';
 import { EMAIL } from '../../../shared/lib/contact';
-import { formatPrijs } from '../../../shared/lib/format';
+import { formatEuro } from '../../../shared/lib/format';
 
 interface Props {
   packages: ServicePackage[];
@@ -47,7 +47,7 @@ export function Step1Package({ packages, selectedPackageId, eventType, onSelectP
               </span>
               <p className="mt-2 text-sm leading-[1.6] text-white md:mt-3 md:text-base">{pkg.description}</p>
               <div className="mt-3 text-base text-gold-light md:mt-4 md:text-lg">
-                {formatPrijs(pkg.price)} {pkg.price_unit === 'per_cocktail' ? 'per cocktail' : 'per persoon'}
+                {formatEuro(pkg.price)} {pkg.price_unit === 'per_cocktail' ? 'per cocktail' : 'per persoon'}
               </div>
               {pkg.price_unit === 'per_cocktail' && (
                 <p className="mt-1 text-sm text-prose md:text-base">Vanaf {pkg.min_quantity} cocktails</p>
@@ -64,7 +64,7 @@ export function Step1Package({ packages, selectedPackageId, eventType, onSelectP
           value={eventType}
           placeholder="Bijv. Bruiloft"
           onChange={(e) => onEventTypeChange(e.target.value)}
-          className="w-full rounded-lg bg-surface border border-white/15 px-4 py-3 text-base md:px-5 md:py-3.5 md:text-lg text-white placeholder:text-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light"
+          className="w-full rounded-lg bg-surface border border-field px-4 py-3 text-base md:px-5 md:py-3.5 md:text-lg text-white placeholder:text-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light"
         />
       </label>
 

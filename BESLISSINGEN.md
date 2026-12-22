@@ -13,6 +13,8 @@ Keuzes die ik zelf heb gemaakt omdat de opdracht ze openliet. Per keuze: wat, wa
 9. **Lettertype van de app zelf gehost.** Nodig om offline te openen. De website blijft Google Fonts gebruiken, zoals in de privacyverklaring staat.
 10. **Controle per taak door de hoofdagent, plus een onafhankelijke eindcontrole.** De skill vraagt per taak een aparte beoordelaar; jouw opdracht zegt dat ik elke taak zelf controleer.
 11. **Website en app door twee subagents tegelijk**, omdat ze verschillende bestanden raken. Gedeelde bestanden horen bij één van de twee.
+12. **Plan nagekeken door een aparte agent.** Twintig punten gevonden, allemaal verwerkt.
+13. **Website en app elk in een eigen werkkopie (git worktree)**, zodat half werk van de een de controles van de ander niet breekt. Ik voeg samen na goedkeuring.
 
 ## Ontbrekende hulpmiddelen
 - `cdn.tailwindcss.com`, `esm.sh`, `*.supabase.co`, `placehold.co` en `w3.org` zijn in deze omgeving geblokkeerd. Testen gebeurt tegen een lokale database, gebouwd uit de eigen migraties. WCAG-teksten komen uit de officiële GitHub-bron.

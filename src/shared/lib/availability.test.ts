@@ -30,7 +30,7 @@ function daysFromNow(days: number): Date {
 }
 
 function nextWeekday(target: number, minDaysOut: number): Date {
-  let d = daysFromNow(minDaysOut);
+  const d = daysFromNow(minDaysOut);
   while (d.getDay() !== target) d.setDate(d.getDate() + 1);
   return d;
 }

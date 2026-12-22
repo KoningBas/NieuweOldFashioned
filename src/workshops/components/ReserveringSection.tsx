@@ -26,7 +26,7 @@ import {
 } from '../lib/reservering';
 
 const veldClass =
-  'w-full rounded-lg bg-surface border border-white/15 px-3 py-2 text-sm md:px-3.5 md:py-2.5 md:text-base text-white placeholder:text-muted transition-colors duration-200 hover:border-white/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:-outline-offset-1 motion-reduce:transition-none';
+  'w-full rounded-lg bg-surface border border-field px-3 py-2 text-sm md:px-3.5 md:py-2.5 md:text-base text-white placeholder:text-muted transition-colors duration-200 hover:border-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:-outline-offset-1 motion-reduce:transition-none';
 const labelClass = 'block text-sm md:text-base text-white mb-1.5';
 const foutClass = 'mt-1 text-xs md:text-sm text-danger';
 const hintClass = 'mt-1 block text-xs md:text-sm text-prose';

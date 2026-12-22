@@ -17,7 +17,7 @@ const WORKSHOP_MIN_GUESTS = 15;
 const WORKSHOP_MIN_COCKTAILS_PP = 2;
 
 const inputClass =
-  'w-full rounded-lg bg-surface border border-white/15 px-4 py-3 text-base md:px-5 md:py-3.5 md:text-lg text-white placeholder:text-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light';
+  'w-full rounded-lg bg-surface border border-field px-4 py-3 text-base md:px-5 md:py-3.5 md:text-lg text-white placeholder:text-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light';
 const labelClass = 'block text-sm md:text-lg text-white mb-2 md:mb-3';
 
 export function Step2Counts({ pkg, guestCount, cocktailCount, onGuestCountChange, onCocktailCountChange, onNext, onBack }: Props) {

@@ -19,7 +19,8 @@ export function toDateOnly(date: Date): string {
 
 const NL_DATE = new Intl.DateTimeFormat('nl-NL', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 const NL_DATE_LONG = new Intl.DateTimeFormat('nl-NL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-const NL_EURO = new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR', minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const NL_EURO_WHOLE = new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR', minimumFractionDigits: 0, maximumFractionDigits: 0 });
+const NL_EURO_CENTS = new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** e.g. "za 12 jul 2026" */
 export function formatDateNL(value: string): string {
@@ -31,19 +32,9 @@ export function formatDateLongNL(value: string): string {
   return NL_DATE_LONG.format(parseDateOnly(value));
 }
 
-/** e.g. "€ 1.240" */
+/** "€ 1.240" for a whole amount, "€ 8,50" when there are cents. */
 export function formatEuro(value: number): string {
-  return NL_EURO.format(value);
-}
-
-const NL_PRIJS_HEEL = new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR', minimumFractionDigits: 0, maximumFractionDigits: 0 });
-const NL_PRIJS_CENT = new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
-/**
- * A price the way a menu writes it: "€ 8" for a whole euro, "€ 8,50" when
- * there are cents. formatEuro() caps at two decimals but does not pad, so
- * 8.5 came out as "€ 8,5" — which reads as a typo on a price card.
- */
-export function formatPrijs(value: number): string {
-  return Number.isInteger(value) ? NL_PRIJS_HEEL.format(value) : NL_PRIJS_CENT.format(value);
+  // Decide on whole cents, so 7.999 prints as "€ 8" and not "€ 8,00".
+  const whole = Math.round(value * 100) % 100 === 0;
+  return (whole ? NL_EURO_WHOLE : NL_EURO_CENTS).format(value);
 }

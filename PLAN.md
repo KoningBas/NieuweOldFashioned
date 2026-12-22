@@ -14,11 +14,11 @@
 
 | Taak | Status |
 |---|---|
-| T1 Fundament: tokens, CSS-build, lint | open |
-| S1 Website: gedeelde componenten, homepage | open |
+| T1 Fundament: tokens, CSS-build, lint | klaar |
+| S1 Website: gedeelde componenten, homepage | bezig |
 | S2 Website: offerteaanvraag | open |
 | S3 Website: workshops, privacy, restfouten | open |
-| A1 App: basis, navigatie, installatie, Vandaag | open |
+| A1 App: basis, navigatie, installatie, Vandaag | bezig |
 | A2 App: aanvragen en detail | open |
 | A3 App: agenda en inpakken | open |
 | A4 App: beheerschermen, print, inloggen | open |
@@ -60,12 +60,12 @@ Prioriteit: 1 = blokkeert of misleidt een bezoeker, 2 = toegankelijkheid of duid
 | W10 | locatie | Stapnamen ontbreken op mobiel | `StepIndicator` met naam op elke breedte en "Stap 2 van 4" voor schermlezers | 2 | S2 |
 | W11 | workshops | Geen stappen zichtbaar | Zelfde `StepIndicator` | 2 | S3 |
 | W12 | alle | `Info@…` | `info@…`, ook in mailto | 3 | T1 |
-| W13 | alle, 768 px | Tweekolomssecties te smal: koppen breken per woord | Twee kolommen pas vanaf 1024 px | 2 | S1, S3 |
+| W13 | alle, 768 px | Tweekolomssecties en formulieren te smal: koppen breken per woord, kalenderdagen 30 px | Twee kolommen pas vanaf 1024 px | 2 | S1, S2, S3 |
 | W14 | alle, 768 px | Merknaam in header over twee regels | `whitespace-nowrap`, menuknop tot 1024 px als het niet past | 2 | S1 |
 | W15 | home, 768 px | Eén knop over de volle breedte | Natuurlijke breedte zoals de andere | 3 | S1 |
 | W16 | formulieren | Knop uit zonder uitleg; foutieve invoer niet benoemd | Knop blijft aan; bij klik foutmelding per veld en focus op het eerste foute veld | 1 | S2, S3 |
 | W17 | formulieren | Nieuwe stap krijgt geen focus | Focus op de staptitel | 2 | S2, S3 |
-| W18 | formulieren | Kalender begint op zondag; dagen 40 px | Maandag eerst, 44 px | 2 | S2 |
+| W18 | formulieren | Kalender begint op zondag; dagen 40 px | Maandag eerst (Home/End mee), 44 px | 2 | S2 |
 | W19 | formulieren | Veldrand 1,49:1 | Token `field` (≥ 3:1) | 2 | T1, S2, S3 |
 | W20 | alle | `muted` haalt 4,41:1 op panelen en 3,52:1 op het bruine vlak | `muted` wordt `#A89985` | 2 | T1 |
 | W21 | alle | Focusring op home `gold`, elders `gold-light`, één `ring-offset-background` dat niet bestaat | Overal `gold-light`, 2 px, offset 2 px | 2 | S1–S3 |
@@ -76,6 +76,9 @@ Prioriteit: 1 = blokkeert of misleidt een bezoeker, 2 = toegankelijkheid of duid
 | W26 | locatie | Maximum aantal gasten uit de instellingen wordt niet gecontroleerd | Melding met maximum en contactoptie | 2 | S2 |
 | W27 | home | Jaartal vast op 2026 | Huidig jaar | 3 | S1 |
 | W28 | locatie | `#offerte` verdwijnt deels onder de header | `scroll-mt-24` zoals `#reserveren` | 3 | S2 |
+| W30 | locatie, workshops | `border-white/8` bestaat niet, dus footer en FAQ krijgen een felle standaardrand | Footerlijn `line` zoals op home, FAQ-rand `field` (bedienbaar) | 3 | S1 |
+| W31 | locatie | Workshop op locatie slaat cocktails *per persoon* op als totaal; de paklijst rekent daardoor met 2 in plaats van 2 × gasten | Bij `per_person` gasten × per persoon versturen, zoals het workshopformulier al doet | 1 | S2 |
+| W32 | formulieren | Bevestiging na versturen krijgt geen focus en wordt niet voorgelezen | Focus op de bevestigingstitel | 2 | S2, S3 |
 | W29 | teksten | Streepjes als zinsverbinder, spel- en leesfouten | Alleen fouten herstellen, toon blijft | 3 | S1–S3 |
 
 Elk zichtbaar verschil met de nulmeting hoort bij een nummer hierboven.
@@ -104,7 +107,7 @@ Eén set voor website en app. Kleuren zijn CSS-variabelen (RGB-triplets) zodat `
 | `danger` | `#E8877A` | `#B03A3A` | fout, verwijderen | 7,6 / 7,1 |
 | `info` | `#7DB2EB` | `#2A659A` | nieuwe aanvraag | ≥ 8 |
 
-`white` blijft op de site wit; in de app wordt `white` vervangen door `ink`.
+Goud als tekst op `surface-raised` gebruikt altijd `gold-light` (licht: `gold` haalt daar 4,42:1). `white` blijft op de site wit; in de app wordt `white` vervangen door `ink`.
 
 - **Typografie site:** Bodoni Moda koppen, Cormorant Garamond tekst, `html` 120%, bestaande Tailwind-schaal. Niets onder `text-sm`.
 - **Typografie app:** Inter (zelf gehost), alleen de merknaam in Bodoni. `html` 100%. Schaal: `caption` 12/16, `small` 14/20, `body` 16/24, `title` 18/24 600, `heading` 22/28 600, `display` 28/34 600. Invoervelden 16 px, zodat iOS niet inzoomt.
@@ -180,6 +183,17 @@ Samengevoegd: klantgegevens + notitie + tijdlijn; "Meer" + losse beheerlinks; tw
 
 ---
 
+## Open punten voor de eigenaar
+
+- Database: `business_email` staat op `Info@…`, pakketomschrijving mist het trema in "ingrediënten"; wijzigen kan in Instellingen en Pakketten.
+- FAQ zegt dat workshops elke dag kunnen, de kalender blokkeert gesloten dagen.
+- Reisafstand is in de offerteaanvraag altijd 5 km: er wordt nooit naar gevraagd, dus voorrijkosten "veraf" komen nooit in de schatting.
+- Schatting rekent met de prijs uit Instellingen, de kaart op de site met de prijs van het pakket; die kunnen uiteenlopen.
+- `AuthProvider` haalt een scherm weg als de beheerderscontrole halverwege door een verbindingsfout mislukt. Echte oplossing raakt het inlogsysteem.
+- Bestaande workshopaanvragen op locatie hebben mogelijk een te laag cocktailaantal (zie W31).
+
+---
+
 ## Taken
 
 ### T1: Fundament
@@ -188,11 +202,14 @@ Samengevoegd: klantgegevens + notitie + tijdlijn; "Meer" + losse beheerlinks; tw
 - [ ] Test voor `formatEuro(8.5) === '€ 8,50'`, `formatEuro(1487.5) === '€ 1.487,50'`, `formatEuro(1240) === '€ 1.240'` (vaste spatie), eerst falend.
 - [ ] Tailwind 3.4.17 via PostCSS met `@config` per CSS-bestand. CDN-script en inline config uit alle pagina's. `index.html` wordt een gewone Vite-entry; het module-script importeert `src/shared/lib/supabase`.
 - [ ] ESLint 9 flat config met typescript-eslint, react-hooks, jsx-a11y. `check-tokens.mjs` kent een tijdelijke lijst van nog niet omgebouwde bestanden; elke latere taak haalt zijn bestanden eraf.
-- [ ] Pixelvergelijking met de nulmeting: alleen W12, W19, W20 zichtbaar.
+- [ ] `.btn-primary`, `.btn-ghost`, `.eyebrow` in `@layer components`, zodat utilities blijven winnen. `.save-bar`, `.undo-toast` en oude tokennamen blijven als alias tot T2. `copy-static.mjs` weg.
+- [ ] Pixelvergelijking met de nulmeting. Website: alleen W12, W19, W20 zichtbaar. App: ook achtergrond- en paneelkleur.
 
 ### S1: Gedeelde sitecomponenten en homepage
-**Bestanden:** `src/shared/components/{Button,Nav,Footer,Hero,PhotoText,Carousel,Faq,SectionHeading,Reveal}.tsx`, `src/home/**`, `index.html`, `scripts/prerender.mjs`, `src/{locatie,workshops}/App.tsx` en hun Hero/About/Sfeer/Faq/Footer; verwijder `copy-static.mjs`.
+**Bestanden:** `src/shared/components/{Button,Nav,Footer,Hero,PhotoText,Carousel,Faq,SectionHeading,Reveal}.tsx`, `src/home/**`, `index.html`, `scripts/prerender.mjs`, `src/{locatie,workshops}/App.tsx` en hun Hero/About/Sfeer/Faq/Footer.
 **Levert:** `<Button variant="primary"|"ghost" size="md"|"sm" href?>`, `<SectionHeading eyebrow title intro align="center"|"left">`, `<Footer page>`; homepage in React met dezelfde inhoud; alle publieke pagina's staan als HTML in `dist`.
+**Ook:** `src/*/main.tsx` van de publieke pagina's, `src/privacy/App.tsx` (alleen Footer/entry), `package.json`, `vite.config.ts`.
+- [ ] Voorrenderen via een Vite SSR-build. De Supabase-client wordt pas in effecten geladen, dus de build werkt zonder env. `hydrateRoot`; datumafhankelijke delen (kalender) pas na mount. Formulieren krijgen een `<noscript>` met telefoon en e-mail. Geen hydration-waarschuwingen.
 - [ ] Homepage-inhoud één op één overzetten; openingstijden via `src/shared/lib/data`, met dezelfde vaste tijden als terugval.
 - [ ] W5–W7, W9, W13–W15, W21–W24, W27, W29 (eigen bestanden).
 - [ ] Controle met JavaScript uit: alle vier de pagina's tonen hun tekst.
@@ -210,26 +227,34 @@ Samengevoegd: klantgegevens + notitie + tijdlijn; "Meer" + losse beheerlinks; tw
 - [ ] Lijst van nog niet omgebouwde sitebestanden in `check-tokens.mjs` is leeg.
 
 ### A1: Appbasis, navigatie, installatie, Vandaag
-**Bestanden:** `src/admin/ui/**` (nieuw), `src/admin/layout/**`, `src/admin/App.tsx`, `src/admin/theme.tsx`, `src/admin/pages/{Overview→Today,Manage}.tsx`, `admin/index.html`, `public/admin/{manifest.webmanifest,sw.js,icon-192.png,icon-512.png,icon-maskable-512.png}`, `src/admin/lib/{useLoad,install}.ts`, `vercel.json`.
-**Levert:** `Button` (`primary|secondary|quiet|danger`, `busy`), `IconButton`, `TextField`, `SelectField`, `TextArea`, `Switch`, `Segmented`, `Tabs`, `Sheet` (native `<dialog>`: onderin op telefoon, rechts vanaf 768), `ConfirmDialog`, `Menu`, `List`/`ListRow`, `StatusBadge`, `Skeleton`, `EmptyState`, `ErrorState({onRetry})`, `useToast()` (`success|error|undo`), `SaveStatus`, `PageHeader`; `useLoad<T>(fn, deps): {data, error, loading, reload}`.
+**Bestanden:** `src/shared/lib/workflow.ts` + test, `src/admin/ui/**` (nieuw), `src/admin/pages/BaseKit.tsx`, `src/admin/layout/**`, `src/admin/App.tsx`, `src/admin/theme.tsx`, `src/admin/pages/{Overview→Today,Manage}.tsx`, `admin/index.html`, `public/admin/{manifest.webmanifest,sw.js,icon-192.png,icon-512.png,icon-maskable-512.png}`, `src/admin/lib/{useLoad,install}.ts`, `vercel.json`, `vite.config.ts`.
+**Levert:** `Button` (`primary|secondary|quiet|danger`, `busy`), `IconButton`, `TextField`, `SelectField`, `TextArea`, `Switch`, `Checkbox`, `CheckRow`, `SearchField`, `Disclosure`, `ProgressBar`, `Segmented`, `Tabs`, `Sheet` (native `<dialog>`: onderin op telefoon, rechts vanaf 768; `onRequestClose` voor niet-opgeslagen werk), `ConfirmDialog`, `Menu`, `List`/`ListRow`, `StatusBadge`, `Skeleton`, `EmptyState`, `ErrorState({onRetry})`, `useToast()` (`success|error|undo`), `SaveIndicator` (vervangt `SaveBar`: alleen zichtbaar bij wijziging, bezig, fout en kort na opslaan; knop "Nu opslaan"), `PageHeader`; `useLoad<T>(fn, deps): {data, setData, error, loading, reload}`. Toasts renderen in de bovenste open dialoog, zodat "Ongedaan maken" ook daar werkt.
 - [ ] Tests voor `useLoad`-logica (verouderd antwoord genegeerd, fout, herkansing) en voor de volgorde van "Eerst dit".
-- [ ] Serviceworker met bereik `/admin/`: navigatie eerst via netwerk, daarna de bewaarde schil; `/assets/` en lettertypes uit cache; Supabase-antwoorden nooit bewaren. Offline-balk in de app. Na een nieuwe versie laadt de schil bij de volgende navigatie opnieuw.
+- [ ] Serviceworker met bereik `/admin/`: de build schrijft bestandslijst en versiehash in `dist/admin/sw.js`; alleen in productie geregistreerd. Navigatie eerst via netwerk, daarna de bewaarde schil; `/assets/` uit cache; Supabase-antwoorden nooit bewaren. Nieuwe versie: herladen bij een schermwissel, alleen als niets onopgeslagen is.
+- [ ] Offline-balk. Als het controleren van de beheerder door een verbindingsfout mislukt, toont `Gate` "Geen verbinding" met herkansing in plaats van "geen toegang" (alleen weergave; `AuthProvider` blijft zoals hij is).
+- [ ] `viewport-fit=cover`, apple-touch-icon, theme-color, zelf gehoste Inter en Bodoni (`@fontsource-variable/inter`, `@fontsource/bodoni-moda`). Onbekend adres: scherm "Niet gevonden" met link naar Vandaag. Error boundary met herladen.
+- [ ] "Eerst dit" krijgt het signaal "offerte zonder reactie" op basis van `nudge_quote_days`; die instelling deed tot nu toe niets. Route `/basisuitrusting` erbij.
 - [ ] Installeren: knop in Beheer als de browser het aanbiedt; op iPhone/iPad uitleg "Deel, Zet op beginscherm".
 - [ ] Weergave: automatisch, licht, donker; bestaande keuze in `admin-theme` blijft gelden.
 
 ### A2: Aanvragen en detail
-**Bestanden:** `src/admin/pages/{Requests,RequestDetail}.tsx`, `pages/tabs/**`, `components/StatusStepper.tsx`, `lib/generatePacking.ts`, `lib/saveState.ts`, `components/SaveBar.tsx`.
-- [ ] Tests voor filteren op fase, periode, status en zoekterm.
+**Bestanden:** `src/admin/pages/{Requests,RequestDetail}.tsx`, `pages/tabs/**`, `components/StatusStepper.tsx`, `lib/generatePacking.ts`, `lib/saveState.tsx`, `components/SaveBar.tsx`.
+- [ ] Eerst: mislukte rijen gaan terug in de wachtrij van `useRowSaver`, met test (mislukt, daarna herkansing slaagt).
+- [ ] Fase-indeling met tellers: Open = nieuw + bekeken; Offerte = offerte verstuurd; Geboekt = geboekt t/m betaald (deze drie alleen als de datum nog komt); Archief = `isArchived` (datum voorbij, afgewezen, geannuleerd); Alles = alles. Termijnkolom gebruikt `nudge_new_days`. Tests voor fase, periode, status en zoekterm.
+- [ ] Paklijst herbouwen: eerst nieuwe rijen toevoegen, dan de oude op id verwijderen. Cocktails: upsert op `(request_id, cocktail_id)`, daarna alleen de verwijderde weg.
+- [ ] Bestaande functies blijven: Gebeld/Gemaild/WhatsApp/Notitie vastleggen, interne notitie, Verdeel gelijk, inkooplijst, sorteren op categorie/houdbaarheid, melding verouderde lijst, eigen regels, opnieuw genereren met waarschuwing, regel wijzigen/verwijderen, nieuwe offerteversie, verstuurd, klant akkoord/wijst af, voorbeeld/afdrukken, waarschuwing bij verlaten.
 - [ ] Alle overgangen uit `allowedTransitions` bereikbaar; elke mutatie toont een fout als hij mislukt en draait de weergave terug.
 - [ ] Offerteregels en totalen passen op 320 px. Paklijst: rijen 56 px, voortgang blijft in beeld, afvinken direct zichtbaar en teruggedraaid bij een fout.
 
 ### A3: Agenda en Inpakken
 **Bestanden:** `src/admin/pages/{Agenda,PackingLists}.tsx`, `src/admin/components/agenda/**`.
 - [ ] Maandraster op telefoon met stippen en daglijst; dagen met pijltoetsen te bedienen; legenda ook voor schermlezers.
+- [ ] Maand en week blijven op elke breedte; week is op de telefoon een daglijst. Dagsheet houdt gegevens, bellen, mailen, open aanvraag. `/paklijsten?tab=basis` stuurt door naar `/basisuitrusting`.
 - [ ] Blokkeren en opheffen melden gelukt of mislukt, opheffen met "Ongedaan maken".
 
 ### A4: Beheerschermen, print, inloggen
 **Bestanden:** `src/admin/pages/{ServicePackages,CocktailMenu,Availability,ServiceSettings,PrintQuote,BaseKit}.tsx`, `components/{IngredientEditor,PackingTemplateEditor}.tsx`, `auth/{Login,IdleWarning}.tsx` (alleen opmaak).
+- [ ] Bestaande functies blijven: voorbeeldberekening met gasten en cocktails, sjabloon aanmaken, inactief zetten als iets in gebruik is, waarschuwing bij weggooien, uitgelicht/actief, ongedaan maken. Print opent in de geïnstalleerde app in hetzelfde venster, met "Terug".
 - [ ] Recepten en sjablonen als kaartrijen onder 1024 px. Schakelaars in tokenkleuren. Print past op 375 px en blijft wit op papier.
 
 ### T2: Opruimen en documentatie

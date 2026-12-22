@@ -29,22 +29,22 @@ export function Step4Contact({
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:gap-6 mb-4 md:mb-6">
         <label className="block">
           <span className="block text-sm md:text-lg text-white mb-2 md:mb-3">Naam</span>
-          <input type="text" value={fullName} autoComplete="name" onChange={(e) => onFullNameChange(e.target.value)} className="w-full rounded-lg bg-surface border border-white/15 px-4 py-3 text-base md:px-5 md:py-3.5 md:text-lg text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light" />
+          <input type="text" value={fullName} autoComplete="name" onChange={(e) => onFullNameChange(e.target.value)} className="w-full rounded-lg bg-surface border border-field px-4 py-3 text-base md:px-5 md:py-3.5 md:text-lg text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light" />
         </label>
         <label className="block">
           <span className="block text-sm md:text-lg text-white mb-2 md:mb-3">E-mailadres</span>
-          <input type="email" value={email} autoComplete="email" onChange={(e) => onEmailChange(e.target.value)} className="w-full rounded-lg bg-surface border border-white/15 px-4 py-3 text-base md:px-5 md:py-3.5 md:text-lg text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light" />
+          <input type="email" value={email} autoComplete="email" onChange={(e) => onEmailChange(e.target.value)} className="w-full rounded-lg bg-surface border border-field px-4 py-3 text-base md:px-5 md:py-3.5 md:text-lg text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light" />
         </label>
       </div>
 
       <label className="block mb-4 md:mb-6">
         <span className="block text-sm md:text-lg text-white mb-2 md:mb-3">Telefoonnummer</span>
-        <input type="tel" value={phone} autoComplete="tel" onChange={(e) => onPhoneChange(e.target.value)} className="w-full rounded-lg bg-surface border border-white/15 px-4 py-3 text-base md:px-5 md:py-3.5 md:text-lg text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light" />
+        <input type="tel" value={phone} autoComplete="tel" onChange={(e) => onPhoneChange(e.target.value)} className="w-full rounded-lg bg-surface border border-field px-4 py-3 text-base md:px-5 md:py-3.5 md:text-lg text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light" />
       </label>
 
       <label className="block mb-5 md:mb-10">
         <span className="block text-sm md:text-lg text-white mb-2 md:mb-3">Bijzonderheden (optioneel)</span>
-        <textarea rows={2} value={specialRequests} onChange={(e) => onSpecialRequestsChange(e.target.value)} className="w-full rounded-lg bg-surface border border-white/15 px-4 py-3 text-base md:px-5 md:py-3.5 md:text-lg md:min-h-[8rem] text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light" />
+        <textarea rows={2} value={specialRequests} onChange={(e) => onSpecialRequestsChange(e.target.value)} className="w-full rounded-lg bg-surface border border-field px-4 py-3 text-base md:px-5 md:py-3.5 md:text-lg md:min-h-[8rem] text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light" />
       </label>
 
       {/* AVG art. 13: say what happens to the data where it is handed over,

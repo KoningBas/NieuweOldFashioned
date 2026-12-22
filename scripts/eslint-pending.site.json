@@ -1,0 +1,10 @@
+{
+  "src/shared/components/Calendar.tsx": [
+    "jsx-a11y/interactive-supports-focus",
+    "jsx-a11y/role-supports-aria-props"
+  ],
+  "src/shared/components/KaartDialog.tsx": [
+    "jsx-a11y/click-events-have-key-events",
+    "jsx-a11y/no-noninteractive-element-interactions"
+  ]
+}
