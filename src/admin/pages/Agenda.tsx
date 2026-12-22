@@ -1,449 +1,216 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+// Is this day free, and what is on it? The view, the date and the open day live
+// in the address, so coming back from a request lands where you were.
+
+import { useMemo, useState } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '../../shared/lib/supabase';
+import { parseDateOnly, toDateOnly } from '../../shared/lib/format';
+import { loadAgenda, type AgendaDay } from '../components/agenda/data';
+import { DayGrid, DayGridSkeleton } from '../components/agenda/DayGrid';
+import { DayList, DayRows } from '../components/agenda/DayList';
+import { DaySheet } from '../components/agenda/DaySheet';
+import {
+  dayMonth, eventsByDay, parseDay, periodLabel, samePeriod, shiftPeriod, tabStop, weekOf, weeksOfMonth, type View,
+} from '../components/agenda/days';
+import { Legend } from '../components/agenda/marks';
+import { IconChevronLeft, IconChevronRight } from '../components/icons';
 import { AdminLayout } from '../layout/AdminLayout';
-import { Drawer } from '../components/Drawer';
-import { formatDateLongNL, formatEuro, toDateOnly } from '../../shared/lib/format';
-import { normalizeStatus } from '../../shared/lib/workflow';
-import { IconBlock, IconCalendar } from '../components/icons';
-import { EmptyState } from '../components/EmptyState';
-import { SkeletonBlock } from '../components/Skeleton';
-import { SEGMENT_GROUP, segmentClass } from '../components/segmented';
-import type { BlockedDate, QuoteStatus } from '../../shared/types/db';
+import { unwrap, useLoad } from '../lib/useLoad';
+import { Button } from '../ui/Button';
+import { Disclosure } from '../ui/Disclosure';
+import { EmptyState } from '../ui/EmptyState';
+import { ErrorState } from '../ui/ErrorState';
+import { IconButton } from '../ui/IconButton';
+import { Segmented } from '../ui/Segmented';
+import { useToast } from '../ui/Toast';
 
-// Only the columns the agenda needs; PII stays out of wider fetches.
-interface AgendaRequest {
-  id: string;
-  full_name: string;
-  email: string;
-  phone: string;
-  event_type: string;
-  guest_count: number;
-  cocktail_count: number;
-  package_id: string;
-  event_date: string;
-  event_time: string | null;
-  event_city: string;
-  estimated_total: number;
-  special_requests: string | null;
-  status: QuoteStatus;
+const VIEWS = [{ value: 'maand', label: 'Maand' }, { value: 'week', label: 'Week' }] as const;
+
+/** Postgres: another row already has this value. */
+const DUPLICATE = '23505';
+function isDuplicate(error: unknown) {
+  const e = error as { code?: string; cause?: { code?: string } } | null;
+  return (e?.code ?? e?.cause?.code) === DUPLICATE;
 }
-
-/** The four appearances from the design doc. */
-type ItemKind = 'geboekt' | 'offerte' | 'aanvraag';
-
-function kindOf(status: QuoteStatus): ItemKind | null {
-  const s = normalizeStatus(status);
-  if (['booked', 'completed', 'invoiced', 'paid'].includes(s)) return 'geboekt';
-  if (s === 'quoted') return 'offerte';
-  if (s === 'new' || s === 'reviewed') return 'aanvraag';
-  return null;
-}
-
-const KIND_META: Record<ItemKind, { label: string; chip: string; dot: string }> = {
-  // Filled gold: the day is yours. Outline: promised, not yet booked. Dot: a lead.
-  geboekt: { label: 'Geboekt', chip: 'border-gold bg-gold/20 text-gold-light', dot: 'bg-gold' },
-  offerte: { label: 'Offerte open', chip: 'border-gold/40 border-dashed bg-transparent text-gold-light/90', dot: 'bg-transparent border border-gold/70' },
-  aanvraag: { label: 'Aanvraag', chip: 'border-info/50 bg-info/20 text-info', dot: 'bg-info' },
-};
-
-const WEEKDAY_SHORT = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'];
-const MONTHS = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
-
-function startOfWeekMonday(date: Date): Date {
-  const offset = (date.getDay() + 6) % 7;
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate() - offset);
-}
-function addDays(date: Date, days: number): Date {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
-}
-
-type View = 'month' | 'week';
 
 export function Agenda() {
-  const [requests, setRequests] = useState<AgendaRequest[]>([]);
-  const [blocked, setBlocked] = useState<BlockedDate[]>([]);
-  const [packageNames, setPackageNames] = useState<Record<string, string>>({});
-  const [loading, setLoading] = useState(true);
-  const [view, setView] = useState<View>('month');
-  const [anchor, setAnchor] = useState<Date>(() => new Date());
-  const [selectedDate, setSelectedDate] = useState<string | null>(null);
-  const [blockReason, setBlockReason] = useState('');
+  const { data, error, loading, setData, reload } = useLoad(loadAgenda, []);
+  const toast = useToast();
 
-  useEffect(() => {
-    async function load() {
-      const [reqRes, blockRes, pkgRes] = await Promise.all([
-        supabase
-          .from('quote_requests')
-          .select('id, full_name, email, phone, event_type, guest_count, cocktail_count, package_id, event_date, event_time, event_city, estimated_total, special_requests, status'),
-        supabase.from('blocked_dates').select('*'),
-        supabase.from('service_packages').select('id, package_name'),
-      ]);
-      if (reqRes.error) { console.error('Failed to load agenda', reqRes.error); setLoading(false); return; }
-      setRequests((reqRes.data as AgendaRequest[]) ?? []);
-      setBlocked(blockRes.data ?? []);
-      setPackageNames(Object.fromEntries((pkgRes.data ?? []).map((p) => [p.id, p.package_name])));
-      setLoading(false);
+  const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const today = toDateOnly(new Date());
+  const view: View = params.get('weergave') === 'week' ? 'week' : 'maand';
+  const anchor = parseDay(params.get('datum')) ?? today;
+  const openDate = parseDay(params.get('dag'));
+
+  // The day the arrow keys are on. Not in the address: a held key would write
+  // to the history dozens of times a second.
+  const [cursor, setCursor] = useState<string | null>(null);
+  const tabDay = tabStop(view, anchor, cursor, today);
+
+  const weeks = useMemo(() => (view === 'week' ? [weekOf(anchor)] : weeksOfMonth(anchor)), [view, anchor]);
+  const month = anchor.slice(0, 7);
+  const label = periodLabel(view, anchor);
+
+  const dayOf = useMemo(() => {
+    const events = eventsByDay(data?.requests ?? []);
+    const blocks = new Map((data?.blocked ?? []).map((b) => [b.blocked_date, b]));
+    return (date: string): AgendaDay => ({
+      date,
+      events: events.get(date) ?? [],
+      block: blocks.get(date) ?? null,
+      closed: data?.closedWeekdays.has(parseDateOnly(date).getDay()) ?? false,
+    });
+  }, [data]);
+
+  function show(next: { view?: View; date?: string }, options?: { replace: boolean }) {
+    const query = new URLSearchParams();
+    const [v, date] = [next.view ?? view, next.date ?? anchor];
+    if (v === 'week') query.set('weergave', v);
+    if (date !== today) query.set('datum', date);
+    setParams(query, options);
+  }
+
+  function openDay(date: string) {
+    setCursor(date);
+    const query = new URLSearchParams(params);
+    query.set('dag', date);
+    setParams(query, { state: { openedHere: true } });
+  }
+
+  function closeDay() {
+    if (!openDate) return;
+    // Going back keeps the history as it was before the day opened. After a
+    // reload or a shared link there may be nothing to go back to.
+    if ((location.state as { openedHere?: boolean } | null)?.openedHere) { void navigate(-1); return; }
+    const query = new URLSearchParams(params);
+    query.delete('dag');
+    setParams(query, { replace: true });
+  }
+
+  function moveTo(date: string) {
+    setCursor(date);
+    if (!samePeriod(view, date, anchor)) show({ date }, { replace: true });
+  }
+
+  async function blockDay(date: string, reason: string): Promise<boolean> {
+    try {
+      const row = unwrap(await supabase.from('blocked_dates')
+        .insert({ blocked_date: date, reason: reason.trim() || null }).select().single());
+      setData((d) => ({ ...d, blocked: [...d.blocked.filter((b) => b.blocked_date !== date), row] }));
+      toast.success(`${dayMonth(date)} is geblokkeerd`);
+      return true;
+    } catch (err) {
+      if (isDuplicate(err)) {
+        toast.error(`${dayMonth(date)} was al geblokkeerd`);
+      } else {
+        console.error('Failed to block date', err);
+        toast.error(`${dayMonth(date)} blokkeren lukt niet. Probeer het opnieuw.`);
+      }
+      await reload();
+      return false;
     }
-    load();
-  }, []);
+  }
 
-  const byDate = useMemo(() => {
-    const map = new Map<string, AgendaRequest[]>();
-    for (const r of requests) {
-      if (!kindOf(r.status)) continue;
-      const list = map.get(r.event_date) ?? [];
-      list.push(r);
-      map.set(r.event_date, list);
+  async function unblockDay({ date, block }: AgendaDay): Promise<boolean> {
+    if (!block) return true;
+    try {
+      unwrap(await supabase.from('blocked_dates').delete().eq('id', block.id));
+      setData((d) => ({ ...d, blocked: d.blocked.filter((b) => b.id !== block.id) }));
+      toast.undo('Blokkade opgeheven', async () => {
+        try {
+          // The whole row, so the reason and the id are what they were.
+          unwrap(await supabase.from('blocked_dates').insert(block));
+          setData((d) => ({ ...d, blocked: [...d.blocked.filter((b) => b.blocked_date !== date), block] }));
+          toast.success(`${dayMonth(date)} is weer geblokkeerd`);
+        } catch (err) {
+          console.error('Failed to restore blocked date', err);
+          toast.error(`${dayMonth(date)} weer blokkeren lukt niet. Blokkeer de dag opnieuw.`);
+          await reload();
+        }
+      });
+      return true;
+    } catch (err) {
+      console.error('Failed to unblock date', err);
+      toast.error(`De blokkade van ${dayMonth(date)} opheffen lukt niet. Probeer het opnieuw.`);
+      await reload();
+      return false;
     }
-    // Booked first within a day.
-    const rank: Record<ItemKind, number> = { geboekt: 0, offerte: 1, aanvraag: 2 };
-    for (const list of map.values()) list.sort((a, b) => rank[kindOf(a.status)!] - rank[kindOf(b.status)!]);
-    return map;
-  }, [requests]);
-
-  const blockedByDate = useMemo(() => new Map(blocked.map((b) => [b.blocked_date, b])), [blocked]);
-
-  const todayStr = toDateOnly(new Date());
-
-  function shift(delta: number) {
-    setAnchor((a) => (view === 'week' ? addDays(a, delta * 7) : new Date(a.getFullYear(), a.getMonth() + delta, 1)));
   }
 
-  async function blockDay(dateStr: string) {
-    const { data, error } = await supabase.from('blocked_dates')
-      .insert({ blocked_date: dateStr, reason: blockReason.trim() || null })
-      .select().single();
-    if (error) { console.error('Failed to block date', error); return; }
-    setBlocked((prev) => [...prev, data]);
-    setBlockReason('');
-  }
-
-  async function unblockDay(entry: BlockedDate) {
-    setBlocked((prev) => prev.filter((b) => b.id !== entry.id));
-    const { error } = await supabase.from('blocked_dates').delete().eq('id', entry.id);
-    if (error) { console.error('Failed to unblock date', error); setBlocked((prev) => [...prev, entry]); }
-  }
-
-  const weekStart = startOfWeekMonday(anchor);
-  const rangeLabel = view === 'week'
-    ? `${weekStart.getDate()} ${MONTHS[weekStart.getMonth()].slice(0, 3)} – ${addDays(weekStart, 6).getDate()} ${MONTHS[addDays(weekStart, 6).getMonth()].slice(0, 3)} ${addDays(weekStart, 6).getFullYear()}`
-    : `${MONTHS[anchor.getMonth()]} ${anchor.getFullYear()}`;
-
-  const selectedItems = selectedDate ? byDate.get(selectedDate) ?? [] : [];
-  const selectedBlock = selectedDate ? blockedByDate.get(selectedDate) : undefined;
+  const listed = view === 'week'
+    ? weeks[0].map(dayOf)
+    : weeks.flat().filter((date) => date.startsWith(month)).map(dayOf)
+      .filter((day) => day.events.length > 0 || day.block || day.date === today);
+  // This month starts at today; what has been steps back.
+  const earlier = view === 'maand' && month === today.slice(0, 7) ? listed.filter((day) => day.date < today) : [];
+  const upcoming = listed.slice(earlier.length);
 
   return (
-    <AdminLayout title="Agenda">
-      {/* Toolbar */}
-      <div className="mb-6 flex flex-wrap items-center gap-4">
-        <div className={SEGMENT_GROUP} role="tablist" aria-label="Weergave">
-          {(['month', 'week'] as View[]).map((v) => (
-            <button
-              key={v}
-              role="tab"
-              aria-selected={view === v}
-              onClick={() => setView(v)}
-              className={segmentClass(view === v, 'md')}
-            >
-              {v === 'month' ? 'Maand' : 'Week'}
-            </button>
-          ))}
-        </div>
-        <div className="inline-flex items-center gap-2">
-          <NavBtn label="Vorige" onClick={() => shift(-1)}>‹</NavBtn>
-          <NavBtn label="Volgende" onClick={() => shift(1)}>›</NavBtn>
-          <button
-            onClick={() => setAnchor(new Date())}
-            className="h-10 rounded-lg border border-line-strong px-4 text-[0.9375rem] text-muted transition-colors hover:border-white/25 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2"
-          >
-            Vandaag
-          </button>
-        </div>
-        <span className="ml-auto text-lg font-semibold tracking-[-0.01em] text-white first-letter:uppercase">{rangeLabel}</span>
+    <AdminLayout
+      title="Agenda"
+      actions={(
+        <Segmented
+          label="Weergave" value={view} options={VIEWS}
+          onChange={(v) => show({ view: v, date: tabDay })}
+        />
+      )}
+    >
+      <div className="mb-3 flex min-h-12 items-center">
+        <h2 aria-live="polite" className="min-w-0 flex-1 text-balance text-title">
+          <span className="min-[360px]:hidden">{periodLabel(view, anchor, true)}</span>
+          <span className="hidden min-[360px]:inline">{label}</span>
+        </h2>
+        <IconButton
+          icon={IconChevronLeft} label={view === 'week' ? 'Vorige week' : 'Vorige maand'}
+          onClick={() => show({ date: shiftPeriod(view, anchor, -1) })}
+        />
+        <IconButton
+          icon={IconChevronRight} label={view === 'week' ? 'Volgende week' : 'Volgende maand'}
+          onClick={() => show({ date: shiftPeriod(view, anchor, 1) })}
+        />
+        <Button className="md:ml-2" onClick={() => { setCursor(null); show({ date: today }); }}>Vandaag</Button>
       </div>
 
-      {/* Legend — colour never carries meaning alone */}
-      <div className="mb-4 flex flex-wrap gap-x-5 gap-y-1.5 text-sm text-muted" aria-hidden="true">
-        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-gold" /> Geboekt</span>
-        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full border border-gold/70" /> Offerte open</span>
-        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-info" /> Nieuwe aanvraag</span>
-        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-white/20" /> Geblokkeerd</span>
-      </div>
-
-      {loading ? (
-        <SkeletonBlock className="h-[32rem]" />
-      ) : view === 'week' ? (
-        <WeekView weekStart={weekStart} todayStr={todayStr} byDate={byDate} blockedByDate={blockedByDate} onSelect={setSelectedDate} />
+      {!data ? (
+        error
+          ? <ErrorState title="De agenda laden lukt niet" onRetry={() => void reload()} busy={loading} />
+          : <DayGridSkeleton weeks={weeks.length} />
       ) : (
-        <>
-          {/* Month grid from sm up; phones get a day list */}
-          <div className="hidden sm:block">
-            <MonthGrid anchor={anchor} todayStr={todayStr} byDate={byDate} blockedByDate={blockedByDate} onSelect={setSelectedDate} />
+        <div className="flex flex-col gap-4">
+          <div className={view === 'week' ? 'hidden xl:block' : ''}>
+            <DayGrid
+              label={label} weeks={weeks} month={view === 'maand' ? month : undefined}
+              today={today} tabDay={tabDay} dayOf={dayOf} onOpen={openDay} onMove={moveTo}
+            />
           </div>
-          <div className="sm:hidden">
-            <MonthList anchor={anchor} todayStr={todayStr} byDate={byDate} blockedByDate={blockedByDate} onSelect={setSelectedDate} />
+          <Legend />
+          <div className={`mt-2 ${view === 'week' ? 'order-first mt-0 xl:hidden' : 'md:hidden'}`}>
+            {upcoming.length > 0 ? (
+              <DayList label={label} days={upcoming} today={today} showMonth={view === 'week'} onOpen={openDay} />
+            ) : (
+              <EmptyState title={`Niets gepland in ${label.toLowerCase()}`}>
+                Tik op een dag om die te blokkeren.
+              </EmptyState>
+            )}
+            {earlier.length > 0 && (
+              <div className="mt-4 rounded-card border border-line bg-surface-elevated">
+                <Disclosure summary={<>Eerder deze maand <span className="text-muted">{earlier.length}</span></>}>
+                  <ul className="-m-4"><DayRows days={earlier} today={today} onOpen={openDay} /></ul>
+                </Disclosure>
+              </div>
+            )}
           </div>
-        </>
+        </div>
       )}
 
-      <Drawer open={selectedDate !== null} title={selectedDate ? capitalize(formatDateLongNL(selectedDate)) : ''} onClose={() => setSelectedDate(null)}>
-        {selectedDate && (
-          <div className="flex flex-col gap-5">
-            {selectedBlock && (
-              <div className="rounded-xl border border-line-strong bg-white/[0.04] p-4">
-                <div className="mb-1 flex items-center gap-2 text-sm font-medium uppercase tracking-wide text-muted"><IconBlock size={14} /> Geblokkeerd</div>
-                {selectedBlock.reason && <p className="text-[0.9375rem] text-white/85">{selectedBlock.reason}</p>}
-                <button
-                  onClick={() => unblockDay(selectedBlock)}
-                  className="mt-3 h-10 rounded-lg border border-line-strong px-4 text-sm text-white/85 transition-colors hover:border-white/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2"
-                >
-                  Blokkade opheffen
-                </button>
-              </div>
-            )}
-
-            {selectedItems.map((r) => {
-              const kind = kindOf(r.status)!;
-              return (
-                <div key={r.id} className="rounded-xl border border-line bg-white/[0.02] p-5">
-                  <div className="mb-3 flex items-center justify-between gap-3">
-                    <h3 className="text-lg font-semibold tracking-[-0.01em] text-white">{r.full_name}</h3>
-                    <span className={`rounded-full border px-2.5 py-1 text-xs font-medium uppercase tracking-wide ${KIND_META[kind].chip}`}>{KIND_META[kind].label}</span>
-                  </div>
-                  <dl className="grid grid-cols-2 gap-x-5 gap-y-3 text-[0.9375rem]">
-                    <Detail label="Evenement" value={r.event_type} />
-                    <Detail label="Tijd" value={r.event_time ? `${r.event_time.slice(0, 5)} uur` : '—'} />
-                    <Detail label="Plaats" value={r.event_city} />
-                    <Detail label="Gasten" value={String(r.guest_count)} />
-                    <Detail label="Pakket" value={packageNames[r.package_id] ?? '—'} />
-                    <Detail label="Geschat" value={formatEuro(r.estimated_total)} accent />
-                  </dl>
-                  {r.special_requests && <p className="mt-3 text-sm leading-relaxed text-white/75">{r.special_requests}</p>}
-                  <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-line pt-4">
-                    <a href={`tel:${r.phone}`} className="rounded text-sm text-white/85 transition-colors hover:text-gold-light focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light">{r.phone}</a>
-                    <a href={`mailto:${r.email}`} className="rounded text-sm text-white/85 transition-colors hover:text-gold-light focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light">{r.email}</a>
-                    <Link
-                      to={`/aanvragen/${r.id}`}
-                      className="ml-auto inline-flex h-10 items-center rounded-lg bg-gold px-4 text-sm font-medium text-surface transition-colors duration-200 hover:bg-gold-light focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2"
-                    >
-                      Open aanvraag
-                    </Link>
-                  </div>
-                </div>
-              );
-            })}
-
-            {!selectedBlock && (
-              <div className="rounded-xl border border-line bg-white/[0.02] p-4">
-                <label htmlFor="block-reason" className="mb-1.5 block text-sm text-muted">
-                  {selectedItems.length === 0 ? 'Geen klussen op deze dag. Dag blokkeren?' : 'Dag alsnog blokkeren?'}
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    id="block-reason"
-                    value={blockReason}
-                    onChange={(e) => setBlockReason(e.target.value)}
-                    placeholder="Reden (optioneel)"
-                    className="h-11 min-w-0 flex-1 rounded-lg border border-line-strong bg-surface px-3 text-[0.9375rem] text-white placeholder:text-muted transition-colors focus:border-gold/50 focus:outline-none"
-                  />
-                  <button
-                    onClick={() => blockDay(selectedDate)}
-                    className="h-11 shrink-0 rounded-lg border border-line-strong px-4 text-[0.9375rem] text-white/85 transition-colors hover:border-white/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2"
-                  >
-                    Blokkeer
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-      </Drawer>
+      <DaySheet
+        day={data && openDate ? dayOf(openDate) : null}
+        packageNames={data?.packageNames ?? new Map()}
+        onClose={closeDay} onBlock={blockDay} onUnblock={unblockDay}
+      />
     </AdminLayout>
   );
-}
-
-interface ViewProps {
-  todayStr: string;
-  byDate: Map<string, AgendaRequest[]>;
-  blockedByDate: Map<string, BlockedDate>;
-  onSelect: (date: string) => void;
-}
-
-const HATCH: React.CSSProperties = {
-  backgroundImage: 'repeating-linear-gradient(-45deg, transparent, transparent 6px, rgb(var(--c-ink) / 0.05) 6px, rgb(var(--c-ink) / 0.05) 12px)',
-};
-
-function DayChip({ r }: { r: AgendaRequest }) {
-  const kind = kindOf(r.status)!;
-  return (
-    <span className={`block truncate rounded-md border px-1.5 py-1 text-xs leading-tight ${KIND_META[kind].chip}`}>
-      <span className="font-medium">{r.event_city}</span>
-      <span className="opacity-80"> · {r.guest_count}p</span>
-    </span>
-  );
-}
-
-function MonthGrid({ anchor, todayStr, byDate, blockedByDate, onSelect }: ViewProps & { anchor: Date }) {
-  const year = anchor.getFullYear();
-  const month = anchor.getMonth();
-  const offset = (new Date(year, month, 1).getDay() + 6) % 7;
-  const gridStart = new Date(year, month, 1 - offset);
-  const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const weeks = Math.ceil((offset + daysInMonth) / 7);
-  const cells = Array.from({ length: weeks * 7 }, (_, i) => addDays(gridStart, i));
-
-  return (
-    <div className="overflow-hidden rounded-xl border border-line bg-surface-elevated shadow-panel">
-      <div className="grid grid-cols-7 border-b border-line">
-        {WEEKDAY_SHORT.map((d) => (
-          <div key={d} className="px-3 py-2.5 text-center text-xs uppercase tracking-wide text-muted">{d}</div>
-        ))}
-      </div>
-      <div className="grid grid-cols-7">
-        {cells.map((day, i) => {
-          const dateStr = toDateOnly(day);
-          const inMonth = day.getMonth() === month;
-          const items = byDate.get(dateStr) ?? [];
-          const isBlocked = blockedByDate.has(dateStr);
-          const isToday = dateStr === todayStr;
-          return (
-            <button
-              key={i}
-              onClick={() => onSelect(dateStr)}
-              aria-label={`${formatDateLongNL(dateStr)}${isBlocked ? ', geblokkeerd' : ''}${items.length ? `, ${items.length} items` : ''}`}
-              className={`relative flex min-h-[6.5rem] flex-col gap-1 border-b border-r border-line p-1.5 text-left transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gold-light [&:nth-child(7n)]:border-r-0 ${
-                inMonth ? 'hover:bg-white/[0.03]' : 'bg-surface/60'
-              }`}
-              style={isBlocked ? HATCH : undefined}
-            >
-              <span className={`inline-flex h-6 w-6 items-center justify-center self-start rounded-full text-sm ${
-                isToday ? 'bg-gold font-medium text-surface' : inMonth ? 'text-white' : 'text-muted/50'
-              }`}>
-                {day.getDate()}
-              </span>
-              {isBlocked && items.length === 0 && <span className="px-1 text-xs text-muted">Geblokkeerd</span>}
-              {items.slice(0, 3).map((r) => <DayChip key={r.id} r={r} />)}
-              {items.length > 3 && <span className="px-1 text-xs text-muted">+{items.length - 3} meer</span>}
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-/** Phones: the grid becomes a readable list of the month's days with items. */
-function MonthList({ anchor, todayStr, byDate, blockedByDate, onSelect }: ViewProps & { anchor: Date }) {
-  const year = anchor.getFullYear();
-  const month = anchor.getMonth();
-  const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const days = Array.from({ length: daysInMonth }, (_, i) => new Date(year, month, i + 1));
-  const rows = days
-    .map((d) => {
-      const dateStr = toDateOnly(d);
-      return { dateStr, d, items: byDate.get(dateStr) ?? [], block: blockedByDate.get(dateStr) };
-    })
-    .filter((r) => r.items.length > 0 || r.block || r.dateStr === todayStr);
-
-  if (rows.length === 0) {
-    return <EmptyState icon={IconCalendar}>Niets gepland deze maand.</EmptyState>;
-  }
-
-  return (
-    <ul className="flex flex-col gap-2.5">
-      {rows.map(({ dateStr, d, items, block }) => (
-        <li key={dateStr}>
-          <button
-            onClick={() => onSelect(dateStr)}
-            className={`flex w-full items-start gap-4 rounded-xl border p-4 text-left transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2 ${
-              dateStr === todayStr ? 'border-gold/40 bg-gold/[0.06]' : 'border-line bg-surface-elevated hover:border-line-strong'
-            }`}
-            style={block ? HATCH : undefined}
-          >
-            <span className="w-11 shrink-0 text-center">
-              <span className="block text-xs uppercase text-muted">{WEEKDAY_SHORT[(d.getDay() + 6) % 7]}</span>
-              <span className={`block text-xl font-semibold ${dateStr === todayStr ? 'text-gold-light' : 'text-white'}`}>{d.getDate()}</span>
-            </span>
-            <span className="flex min-w-0 flex-1 flex-col gap-1.5 pt-0.5">
-              {block && <span className="text-sm text-muted">Geblokkeerd{block.reason ? ` — ${block.reason}` : ''}</span>}
-              {items.length === 0 && !block && <span className="text-sm text-muted">Niets gepland vandaag.</span>}
-              {items.map((r) => {
-                const kind = kindOf(r.status)!;
-                return (
-                  <span key={r.id} className="flex items-center gap-2 text-[0.9375rem]">
-                    <span className={`h-2 w-2 shrink-0 rounded-full ${kind === 'offerte' ? 'border border-gold/70' : KIND_META[kind].dot}`} aria-hidden="true" />
-                    <span className="truncate text-white">{r.full_name}</span>
-                    <span className="shrink-0 text-sm text-muted">{r.event_city} · {r.guest_count}p</span>
-                  </span>
-                );
-              })}
-            </span>
-          </button>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function WeekView({ weekStart, todayStr, byDate, blockedByDate, onSelect }: ViewProps & { weekStart: Date }) {
-  const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
-  return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-7 lg:gap-2">
-      {days.map((day, i) => {
-        const dateStr = toDateOnly(day);
-        const items = byDate.get(dateStr) ?? [];
-        const block = blockedByDate.get(dateStr);
-        const isToday = dateStr === todayStr;
-        return (
-          <button
-            key={dateStr}
-            onClick={() => onSelect(dateStr)}
-            className={`flex min-h-[9rem] flex-col rounded-xl border p-3 text-left transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2 ${
-              isToday ? 'border-gold/40 bg-gold/[0.06]' : 'border-line bg-surface-elevated hover:border-line-strong'
-            }`}
-            style={block ? HATCH : undefined}
-          >
-            <div className="mb-2 flex items-baseline justify-between">
-              <span className={`text-sm uppercase tracking-wide ${isToday ? 'text-gold-light' : 'text-muted'}`}>{WEEKDAY_SHORT[i]}</span>
-              <span className={`text-[1.0625rem] font-semibold ${isToday ? 'text-gold-light' : 'text-white'}`}>{day.getDate()}</span>
-            </div>
-            <div className="flex flex-1 flex-col gap-1.5">
-              {block && <span className="text-xs text-muted">Geblokkeerd</span>}
-              {items.length === 0 && !block ? (
-                <span className="mt-auto text-sm text-muted/50">—</span>
-              ) : (
-                items.map((r) => <DayChip key={r.id} r={r} />)
-              )}
-            </div>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-function NavBtn({ children, label, onClick }: { children: ReactNode; label: string; onClick: () => void }) {
-  return (
-    <button
-      onClick={onClick}
-      aria-label={label}
-      className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-line-strong text-xl leading-none text-muted transition-colors hover:border-white/25 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2"
-    >
-      {children}
-    </button>
-  );
-}
-
-function Detail({ label, value, accent }: { label: string; value: string; accent?: boolean }) {
-  return (
-    <div>
-      <dt className="mb-0.5 text-xs uppercase tracking-widest text-muted">{label}</dt>
-      <dd className={accent ? 'text-[1.0625rem] font-semibold text-gold-light' : 'text-[0.9375rem] text-white'}>{value}</dd>
-    </div>
-  );
-}
-
-function capitalize(s: string): string {
-  return s.charAt(0).toUpperCase() + s.slice(1);
 }

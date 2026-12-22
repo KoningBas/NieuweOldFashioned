@@ -5,28 +5,26 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../../shared/lib/supabase';
 import { IconCheck, IconMail, IconPhone } from '../components/icons';
+import { PackingProgress } from '../components/PackingProgress';
 import { AdminLayout } from '../layout/AdminLayout';
 import { generatePackingList } from '../lib/generatePacking';
 import {
-  countItems, dateParts, figures, groupByWhen, upcomingJobs, type Figures, type Progress,
+  countItems, figures, groupByWhen, upcomingJobs, type Figures, type Progress,
 } from '../lib/today';
 import { unwrap, useLoad } from '../lib/useLoad';
 import { Button } from '../ui/Button';
+import { DateBlock } from '../ui/DateBlock';
 import { EmptyState } from '../ui/EmptyState';
 import { ErrorState } from '../ui/ErrorState';
 import { List, ListRow } from '../ui/List';
-import { ProgressBar } from '../ui/ProgressBar';
 import { Skeleton, SkeletonList } from '../ui/Skeleton';
 import { useToast } from '../ui/Toast';
-import { formatEuro } from '../../shared/lib/format';
+import { formatEuro, keepUnits } from '../../shared/lib/format';
 import { attentionSignals, normalizeStatus, type AttentionSignal, type CanonicalStatus } from '../../shared/lib/workflow';
 import type { PackingList, Quote, QuoteRequest } from '../../shared/types/db';
 
 /** Has a date, but could still fall through. */
 const LEADS: CanonicalStatus[] = ['new', 'reviewed', 'quoted'];
-
-/** Keeps "8 dagen" on one line. */
-const keepUnits = (text: string) => text.replace(/(\d) /g, '$1\u00a0');
 
 const HEADING_ID = 'eerst-dit';
 
@@ -209,38 +207,22 @@ function SignalRow({ signal, request, first, onSolved }: {
 }
 
 function JobRow({ job, packing }: { job: QuoteRequest; packing: Progress | null }) {
-  const { weekday, day, month } = dateParts(job.event_date);
   const facts = [job.event_city, `${job.guest_count} gasten`, job.event_time && `${job.event_time.slice(0, 5)} uur`];
   return (
     <ListRow
       to={`/aanvragen/${job.id}`}
-      leading={(
-        <span className="block w-11 text-center text-caption text-prose">
-          {weekday}
-          <span className="block text-title text-ink">{day}</span>
-          {month}
-        </span>
-      )}
+      leading={<DateBlock date={job.event_date} />}
       title={job.full_name}
       meta={(
         <>
           {facts.filter(Boolean).join(' · ')}
           <span className="mt-1 block max-w-xs">
-            {LEADS.includes(normalizeStatus(job.status)) && !packing ? 'Nog niet geboekt, geen paklijst' : <Packing packing={packing} />}
+            {LEADS.includes(normalizeStatus(job.status)) && !packing ? 'Nog niet geboekt, geen paklijst' : <PackingProgress packing={packing} />}
           </span>
         </>
       )}
     />
   );
-}
-
-function Packing({ packing }: { packing: Progress | null }) {
-  if (!packing) return <>Nog geen paklijst</>;
-  if (packing.total === 0) return <>Paklijst is leeg</>;
-  if (packing.checked === packing.total) {
-    return <span className="flex items-center gap-1.5 text-ok"><IconCheck size={16} />Ingepakt</span>;
-  }
-  return <ProgressBar label="Ingepakt" value={packing.checked} max={packing.total} />;
 }
 
 const jobs = (n: number) => `${n} ${n === 1 ? 'klus' : 'klussen'}`;

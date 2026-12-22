@@ -153,7 +153,7 @@ function dayMonth(r: SignalRequest): string {
   return NL_DAY_MONTH.format(parseDateOnly(r.event_date)).replace(/ /g, '\u00a0');
 }
 
-function whenLabel(days: number): string {
+export function whenLabel(days: number): string {
   if (days === 0) return 'vandaag';
   if (days === 1) return 'morgen';
   return `over ${days} dagen`;

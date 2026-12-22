@@ -17,6 +17,8 @@ interface RowProps {
   title: ReactNode;
   meta?: ReactNode;
   leading?: ReactNode;
+  /** Keeps `leading` beside the first line of a tall row. */
+  leadingAt?: 'middle' | 'top';
   /** Status or amount at the end of the row. */
   trailing?: ReactNode;
   actions?: ReactNode;
@@ -29,7 +31,7 @@ interface RowProps {
 const COVER =
   "text-left outline-none after:absolute after:inset-0 after:rounded-field focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-gold-light";
 
-export function ListRow({ title, meta, leading, trailing, actions, to, onClick }: RowProps) {
+export function ListRow({ title, meta, leading, leadingAt = 'middle', trailing, actions, to, onClick }: RowProps) {
   const interactive = Boolean(to || onClick);
   return (
     <li
@@ -37,8 +39,9 @@ export function ListRow({ title, meta, leading, trailing, actions, to, onClick }
         interactive ? 'hover:bg-surface-raised' : ''
       }`}
     >
-      <div className="flex min-w-36 flex-1 items-center gap-4">
-        {leading && <div className="shrink-0">{leading}</div>}
+      {/* Wide enough for the title beside `leading`, or `actions` lands on top of it. */}
+      <div className={`flex flex-1 items-center gap-4 ${leading ? 'min-w-52' : 'min-w-36'}`}>
+        {leading && <div className={`shrink-0 ${leadingAt === 'top' ? 'self-start' : ''}`}>{leading}</div>}
         {/* A long name and a status do not fit side by side on a phone; the
             status then goes below. */}
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1.5">
@@ -54,7 +57,7 @@ export function ListRow({ title, meta, leading, trailing, actions, to, onClick }
         </div>
         {to && !actions && <IconChevronRight size={18} className="shrink-0 text-muted" />}
       </div>
-      {actions && <div className="relative flex shrink-0 items-center gap-2">{actions}</div>}
+      {actions && <div className="relative ml-auto flex shrink-0 items-center gap-2">{actions}</div>}
     </li>
   );
 }

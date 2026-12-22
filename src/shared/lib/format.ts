@@ -32,6 +32,9 @@ export function formatDateLongNL(value: string): string {
   return NL_DATE_LONG.format(parseDateOnly(value));
 }
 
+/** Keeps a number and what it counts on one line: "8 dagen". */
+export const keepUnits = (text: string) => text.replace(/(\d) /g, '$1\u00a0');
+
 /** "€ 1.240" for a whole amount, "€ 8,50" when there are cents. */
 export function formatEuro(value: number): string {
   // Decide on whole cents, so 7.999 prints as "€ 8" and not "€ 8,00".
