@@ -9,10 +9,10 @@ interface Props<T extends string> extends FieldProps, Omit<SelectHTMLAttributes<
 }
 
 export function SelectField<T extends string>({
-  label, hint, error, optional, className, value, onChange, options, ...select
+  label, hint, error, optional, hideLabel, className, value, onChange, options, ...select
 }: Props<T>) {
   return (
-    <Field label={label} hint={hint} error={error} optional={optional} className={className}>
+    <Field label={label} hint={hint} error={error} optional={optional} hideLabel={hideLabel} className={className}>
       {(control) => (
         <span className="relative flex items-center">
           <select

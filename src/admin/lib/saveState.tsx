@@ -12,6 +12,8 @@ import {
   createContext, useCallback, useContext, useEffect, useMemo, useRef, useState,
   type ReactNode,
 } from 'react';
+import { useToast } from '../ui/Toast';
+import { createRowQueue } from './rowQueue';
 
 export type SaveStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
 
@@ -25,17 +27,17 @@ interface Entry {
 
 interface Channel {
   setStatus: (key: string, status: SaveStatus, error: string | null) => void;
-  setFlush: (key: string, flush: (() => Promise<void>) | null) => void;
+  setFlush: (key: string, flush: (() => Promise<boolean>) | null) => void;
   release: (key: string) => void;
   entries: Record<string, Entry>;
-  flushAll: () => Promise<void>;
+  flushAll: () => Promise<boolean>;
 }
 
 const SaveChannel = createContext<Channel | null>(null);
 
 export function SaveStatusProvider({ children }: { children: ReactNode }) {
   const [entries, setEntries] = useState<Record<string, Entry>>({});
-  const flushes = useRef(new Map<string, () => Promise<void>>());
+  const flushes = useRef(new Map<string, () => Promise<boolean>>());
 
   const setStatus = useCallback((key: string, status: SaveStatus, error: string | null) => {
     setEntries((prev) => {
@@ -45,7 +47,7 @@ export function SaveStatusProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const setFlush = useCallback((key: string, flush: (() => Promise<void>) | null) => {
+  const setFlush = useCallback((key: string, flush: (() => Promise<boolean>) | null) => {
     if (flush) flushes.current.set(key, flush);
     else flushes.current.delete(key);
   }, []);
@@ -61,7 +63,8 @@ export function SaveStatusProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const flushAll = useCallback(async () => {
-    await Promise.all([...flushes.current.values()].map((run) => run()));
+    const worked = await Promise.all([...flushes.current.values()].map((run) => run()));
+    return worked.every(Boolean);
   }, []);
 
   const value = useMemo<Channel>(
@@ -89,7 +92,8 @@ export interface PageSaveState {
   error: string | null;
   /** True while there is work the page would lose on navigation. */
   unsaved: boolean;
-  saveNow: () => Promise<void>;
+  /** Writes everything that waits. False when something could not be saved. */
+  saveNow: () => Promise<boolean>;
 }
 
 export function usePageSaveState(): PageSaveState {
@@ -103,15 +107,16 @@ export function usePageSaveState(): PageSaveState {
   const live = channel ? aggregate(channel.entries) : { status: 'idle' as SaveStatus, error: null };
 
   const saveNow = useCallback(async () => {
-    if (!channel) return;
+    if (!channel) return true;
     setForced(true);
     setConfirmed(false);
-    await channel.flushAll();
+    const worked = await channel.flushAll();
     setForced(false);
     // Pressing save with nothing pending should still answer you.
     setConfirmed(true);
     if (confirmTimer.current) clearTimeout(confirmTimer.current);
     confirmTimer.current = window.setTimeout(() => setConfirmed(false), 2500);
+    return worked;
   }, [channel]);
 
   let status = live.status;
@@ -137,7 +142,7 @@ function useChannelReport(key: string) {
     ref.current?.setStatus(key, status, error);
   }, [key]);
 
-  const registerFlush = useCallback((flush: () => Promise<void>) => {
+  const registerFlush = useCallback((flush: () => Promise<boolean>) => {
     ref.current?.setFlush(key, flush);
   }, [key]);
 
@@ -148,6 +153,21 @@ function useChannelReport(key: string) {
 
   return { report, registerFlush };
 }
+
+/** For a write that only fails after its screen is gone: nothing else is left to
+ *  say so. */
+function useLostWork() {
+  const toast = useToast();
+  const latest = useRef(toast);
+  latest.current = toast;
+  return useCallback((message: SaveResult) => {
+    if (message) latest.current.error(`${message} Je laatste wijziging is niet bewaard.`);
+  }, []);
+}
+
+/** After a failed write nobody knows what is stored. No JSON equals this, so any
+ *  value counts as a change, also the one from before the edit. */
+const UNKNOWN = '';
 
 interface AutosaveOptions<T> {
   /** Unique within the page. Two editors sharing a key overwrite each other. */
@@ -165,6 +185,7 @@ interface AutosaveOptions<T> {
  */
 export function useAutosave<T>({ key, value, save, enabled = true, delay = 800 }: AutosaveOptions<T>) {
   const { report, registerFlush } = useChannelReport(key);
+  const reportLost = useLostWork();
   const [status, setStatus] = useState<SaveStatus>('idle');
   const [error, setError] = useState<string | null>(null);
 
@@ -176,34 +197,32 @@ export function useAutosave<T>({ key, value, save, enabled = true, delay = 800 }
   const timer = useRef<number | null>(null);
   const settle = useRef<number | null>(null);
   const inFlight = useRef<Promise<void> | null>(null);
-  /** True from the first edit until it is stored or taken back. */
-  const waiting = useRef(false);
   const mounted = useRef(true);
 
   const announce = useCallback((next: SaveStatus, message: string | null = null) => {
     // The fade of an earlier 'saved' must not wipe out what happened since,
     // a failed write above all.
     if (settle.current) { clearTimeout(settle.current); settle.current = null; }
-    if (mounted.current) {
-      setStatus(next);
-      setError(message);
-    }
+    if (!mounted.current) return;
+    setStatus(next);
+    setError(message);
     report(next, message);
   }, [report]);
 
-  const run = useCallback(async () => {
+  const run = useCallback(async (): Promise<boolean> => {
     if (timer.current) { clearTimeout(timer.current); timer.current = null; }
     if (inFlight.current) await inFlight.current;
 
     const snapshot = JSON.stringify(latest.current.value);
-    if (snapshot === baseline.current) return;
+    if (snapshot === baseline.current) return true;
 
     announce('saving');
+    let worked = false;
     const pending = (async () => {
       const message = await latest.current.save(latest.current.value);
-      if (message) { announce('error', message); return; }
+      if (message) { baseline.current = UNKNOWN; announce('error', message); return; }
+      worked = true;
       baseline.current = snapshot;
-      waiting.current = false;
       announce('saved');
       settle.current = window.setTimeout(() => announce('idle'), 2500);
     })();
@@ -213,19 +232,21 @@ export function useAutosave<T>({ key, value, save, enabled = true, delay = 800 }
     inFlight.current = null;
 
     // Typing carried on during the write; go round again for the remainder.
-    if (JSON.stringify(latest.current.value) !== baseline.current) {
+    if (mounted.current && JSON.stringify(latest.current.value) !== (worked ? baseline.current : snapshot)) {
       timer.current = window.setTimeout(() => { void run(); }, delay);
     }
+    return worked;
   }, [announce, delay]);
 
+  const waiting = useRef(false);
+  waiting.current = status === 'dirty';
   useEffect(() => {
     if (!enabled) return;
     if (serialized === baseline.current) {
-      // Typed back to what is stored: there is nothing left to save.
-      if (waiting.current && !inFlight.current) { waiting.current = false; announce('idle'); }
+      // Typed and taken back before it was written: nothing left to save.
+      if (waiting.current) announce('idle');
       return;
     }
-    waiting.current = true;
     announce('dirty');
     if (timer.current) clearTimeout(timer.current);
     timer.current = window.setTimeout(() => { void run(); }, delay);
@@ -234,15 +255,20 @@ export function useAutosave<T>({ key, value, save, enabled = true, delay = 800 }
 
   useEffect(() => { registerFlush(run); }, [registerFlush, run]);
 
+  useEffect(() => { mounted.current = true; }, []);
   useEffect(() => () => {
     mounted.current = false;
     if (timer.current) clearTimeout(timer.current);
     if (settle.current) clearTimeout(settle.current);
-    // Closing a panel mid-edit should not throw the edit away.
-    if (JSON.stringify(latest.current.value) !== baseline.current) {
-      void latest.current.save(latest.current.value);
-    }
-  }, []);
+    // Closing a panel mid-edit should not throw the edit away. A write that is
+    // still under way goes first, or it could land last.
+    void (async () => {
+      await inFlight.current;
+      if (JSON.stringify(latest.current.value) !== baseline.current) {
+        reportLost(await latest.current.save(latest.current.value));
+      }
+    })();
+  }, [reportLost]);
 
   /** Call after loading fresh data so the new values do not read as edits. */
   const reset = useCallback((next: T) => {
@@ -266,72 +292,66 @@ interface RowSaverOptions {
  */
 export function useRowSaver({ key, save, delay = 800 }: RowSaverOptions) {
   const { report, registerFlush } = useChannelReport(key);
+  const reportLost = useLostWork();
   const [status, setStatus] = useState<SaveStatus>('idle');
   const [error, setError] = useState<string | null>(null);
 
-  const queue = useRef(new Set<string>());
   const timer = useRef<number | null>(null);
   const settle = useRef<number | null>(null);
   const saveRef = useRef(save);
   saveRef.current = save;
   const mounted = useRef(true);
+  const queue = useMemo(() => createRowQueue((id) => saveRef.current(id)), []);
 
   const announce = useCallback((next: SaveStatus, message: string | null = null) => {
     // The fade of an earlier 'saved' must not wipe out what happened since,
     // a failed write above all.
     if (settle.current) { clearTimeout(settle.current); settle.current = null; }
-    if (mounted.current) {
-      setStatus(next);
-      setError(message);
-    }
+    if (!mounted.current) return;
+    setStatus(next);
+    setError(message);
     report(next, message);
   }, [report]);
 
-  const flush = useCallback(async () => {
+  const flush = useCallback(async (): Promise<boolean> => {
     if (timer.current) { clearTimeout(timer.current); timer.current = null; }
-    if (queue.current.size === 0) return;
+    // Nothing waits, but a round may still be under way.
+    if (queue.pending().length === 0) return (await queue.flush()) === null;
 
-    const ids = [...queue.current];
-    queue.current.clear();
     announce('saving');
-
-    const results = await Promise.all(ids.map((id) => saveRef.current(id)));
-    // What failed goes back in the queue, or 'try again' would have nothing to do.
-    ids.forEach((id, i) => { if (results[i]) queue.current.add(id); });
-    const failure = results.find((r): r is string => Boolean(r));
-    if (failure) { announce('error', failure); return; }
+    const failure = await queue.flush();
+    if (failure) { announce('error', failure); return false; }
+    // Typing carried on during the write; its own timer is already running.
+    if (queue.pending().length > 0) { announce('dirty'); return true; }
 
     announce('saved');
     settle.current = window.setTimeout(() => announce('idle'), 2500);
-  }, [announce]);
+    return true;
+  }, [announce, queue]);
 
   const touch = useCallback((id: string) => {
-    queue.current.add(id);
+    queue.touch(id);
     announce('dirty');
     if (timer.current) clearTimeout(timer.current);
     timer.current = window.setTimeout(() => { void flush(); }, delay);
-  }, [announce, delay, flush]);
+  }, [announce, delay, flush, queue]);
 
   /** A row that no longer exists must not be written back after deletion. */
   const forget = useCallback((id: string) => {
-    if (!queue.current.delete(id) || queue.current.size > 0) return;
-    // It was the only thing waiting, so nothing is left to save.
-    if (timer.current) { clearTimeout(timer.current); timer.current = null; }
-    announce('idle');
-  }, [announce]);
+    const waited = queue.pending().length > 0;
+    queue.forget(id);
+    if (waited && queue.pending().length === 0) announce('idle');
+  }, [announce, queue]);
 
   useEffect(() => { registerFlush(flush); }, [registerFlush, flush]);
 
+  useEffect(() => { mounted.current = true; }, []);
   useEffect(() => () => {
     mounted.current = false;
     if (timer.current) clearTimeout(timer.current);
     if (settle.current) clearTimeout(settle.current);
-    if (queue.current.size > 0) {
-      const ids = [...queue.current];
-      queue.current.clear();
-      ids.forEach((id) => { void saveRef.current(id); });
-    }
-  }, []);
+    void queue.flush().then(reportLost);
+  }, [queue, reportLost]);
 
   return { status, error, touch, forget, saveNow: flush };
 }

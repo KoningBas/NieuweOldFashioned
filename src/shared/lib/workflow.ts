@@ -136,7 +136,7 @@ export interface SignalPackingList {
 
 export type SignalQuote = Pick<Quote, 'request_id' | 'status' | 'sent_at'>;
 
-function daysSince(fromIso: string, today: Date): number {
+export function daysSince(fromIso: string, today: Date): number {
   // Timestamps compare as instants; date-only strings as local calendar days.
   const from = fromIso.includes('T') ? new Date(fromIso) : parseDateOnly(fromIso);
   return Math.floor((today.getTime() - from.getTime()) / MS_PER_DAY);

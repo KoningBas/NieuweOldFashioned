@@ -1,217 +1,201 @@
-// Which cocktails get poured at this job, and how many of each. The wizard on
-// the Op Locatie page will fill this in later; until then it is typed here.
-// The shopping preview runs the same aggregation the packing list uses, so the
-// numbers you see before generating are the numbers you get after.
+// Which cocktails get poured at this job, and how many of each. The shopping
+// list uses the same sums as the packing list, so the numbers match.
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useRef } from 'react';
 import { supabase } from '../../../shared/lib/supabase';
-import { SkeletonBlock } from '../../components/Skeleton';
+import { planChanges, spreadEvenly, type Plan } from '../../lib/cocktailPlan';
+import { formatNumber } from '../../lib/numbers';
 import { useAutosave } from '../../lib/saveState';
+import { unwrap, useLoad } from '../../lib/useLoad';
+import { useNumberDrafts } from '../../lib/useNumberDrafts';
+import { useUnsavedForm } from '../../lib/useUnsavedForm';
+import { IconGlass } from '../../components/icons';
+import { Button } from '../../ui/Button';
+import { EmptyState } from '../../ui/EmptyState';
+import { ErrorState } from '../../ui/ErrorState';
+import { List } from '../../ui/List';
+import { NumberField } from '../../ui/NumberField';
+import { SkeletonList } from '../../ui/Skeleton';
+import { StickyBar } from '../../ui/StickyBar';
+import { useToast } from '../../ui/Toast';
 import {
   aggregateIngredients, CATEGORY_LABELS, CATEGORY_ORDER, SHOPPING_CATEGORIES,
 } from '../../../shared/lib/packing';
-import type {
-  CocktailIngredient, CocktailMenuItem, PackingCategory, QuoteRequest,
-} from '../../../shared/types/db';
+import type { CocktailIngredient, CocktailMenuItem, QuoteRequest, RequestCocktail } from '../../../shared/types/db';
 
 interface Props {
   request: QuoteRequest;
-  /** Lifts the new stamp so the Paklijst tab can tell it has fallen behind. */
-  onCocktailsChanged: (stampedAt: string) => void;
+  /** The packing list compares this moment with its own. */
+  onSaved: (at: string) => void;
 }
 
-export function CocktailsTab({ request, onCocktailsChanged }: Props) {
-  const [cocktails, setCocktails] = useState<CocktailMenuItem[]>([]);
-  const [ingredients, setIngredients] = useState<CocktailIngredient[]>([]);
-  const [planned, setPlanned] = useState<Record<string, number>>({});
-  const [loading, setLoading] = useState(true);
-  const [unavailable, setUnavailable] = useState(false);
+interface Loaded {
+  menu: CocktailMenuItem[];
+  ingredients: CocktailIngredient[];
+  plan: Plan;
+}
 
-  // The whole choice is one value: rows are replaced wholesale, so there is no
-  // per-row write to schedule.
+const NO_PLAN: Plan = {};
+
+export function CocktailsTab({ request, onSaved }: Props) {
+  const toast = useToast();
+  const drafts = useNumberDrafts();
+  useUnsavedForm(drafts.any);
+  /** The cocktails that have a row in the database. */
+  const stored = useRef(new Set<string>());
+
+  const { data, error, loading, reload, setData } = useLoad<Loaded>(async () => {
+    const [menuRes, chosenRes] = await Promise.all([
+      supabase.from('cocktail_menu').select('*').eq('is_active', true),
+      supabase.from('request_cocktails').select('*').eq('request_id', request.id),
+    ]);
+    const active: CocktailMenuItem[] = unwrap(menuRes) ?? [];
+    const chosen: RequestCocktail[] = unwrap(chosenRes) ?? [];
+
+    // Chosen for this job and taken off the menu since: still poured here.
+    const missing = chosen.map((c) => c.cocktail_id).filter((id) => !active.some((c) => c.id === id));
+    const retired: CocktailMenuItem[] = missing.length
+      ? unwrap(await supabase.from('cocktail_menu').select('*').in('id', missing)) ?? []
+      : [];
+    const menu = [...active, ...retired].sort((a, b) => a.name.localeCompare(b.name, 'nl'));
+    const ingredients: CocktailIngredient[] = menu.length
+      ? unwrap(await supabase.from('cocktail_ingredients').select('*').in('cocktail_id', menu.map((c) => c.id))) ?? []
+      : [];
+
+    const plan = Object.fromEntries(chosen.map((c) => [c.cocktail_id, c.planned_count]));
+    stored.current = new Set(Object.keys(plan));
+    reset(plan);
+    return { menu, ingredients, plan };
+  }, [request.id]);
+
+  const plan = data?.plan ?? NO_PLAN;
+  const setPlan = (next: Plan) => setData((d) => ({ ...d, plan: next }));
+
   const { reset } = useAutosave({
     key: 'cocktailkeuze',
-    value: planned,
-    enabled: !loading && !unavailable,
+    value: plan,
+    enabled: data !== null,
     save: async (next) => {
-      const rows = Object.entries(next)
-        .filter(([, n]) => n > 0)
-        .map(([cocktail_id, planned_count]) => ({ request_id: request.id, cocktail_id, planned_count }));
-      const stampedAt = new Date().toISOString();
-
-      const { error: delErr } = await supabase.from('request_cocktails').delete().eq('request_id', request.id);
-      if (delErr) return `Opslaan mislukt: ${delErr.message}`;
-      if (rows.length) {
-        const { error: insErr } = await supabase.from('request_cocktails').insert(rows);
-        if (insErr) return `Opslaan mislukt: ${insErr.message}`;
+      const { write, remove } = planChanges(stored.current, next);
+      try {
+        if (write.length > 0) {
+          unwrap(await supabase.from('request_cocktails').upsert(
+            write.map((row) => ({ ...row, request_id: request.id })),
+            { onConflict: 'request_id,cocktail_id' },
+          ));
+          write.forEach((row) => stored.current.add(row.cocktail_id));
+        }
+        if (remove.length > 0) {
+          unwrap(await supabase.from('request_cocktails').delete().eq('request_id', request.id).in('cocktail_id', remove));
+          remove.forEach((id) => stored.current.delete(id));
+        }
+        // Without this the packing list would not know it is behind.
+        const at = new Date().toISOString();
+        unwrap(await supabase.from('quote_requests').update({ cocktails_updated_at: at }).eq('id', request.id));
+        onSaved(at);
+        return null;
+      } catch (cause) {
+        console.error('Failed to save cocktail choice', cause);
+        return 'Cocktails opslaan lukt niet.';
       }
-
-      // The choice itself is saved by now. A failing stamp only costs the
-      // "packing list is behind" warning, so it must not read as a lost edit.
-      const { error: stampErr } = await supabase
-        .from('quote_requests').update({ cocktails_updated_at: stampedAt }).eq('id', request.id);
-      if (stampErr) console.error('Failed to stamp request (run migration 0008)', stampErr);
-      else onCocktailsChanged(stampedAt);
-      return null;
     },
   });
 
-  useEffect(() => {
-    let alive = true;
-    async function load() {
-      const [menuRes, chosenRes] = await Promise.all([
-        supabase.from('cocktail_menu').select('*').eq('is_active', true).order('name'),
-        supabase.from('request_cocktails').select('*').eq('request_id', request.id),
-      ]);
-      if (!alive) return;
-      if (chosenRes.error) { setUnavailable(true); setLoading(false); return; }
+  const chosen = useMemo(() => planChanges([], plan).write, [plan]);
+  const total = chosen.reduce((sum, c) => sum + c.planned_count, 0);
+  const difference = total - request.cocktail_count;
 
-      const menu = menuRes.data ?? [];
-      const chosenCounts = Object.fromEntries((chosenRes.data ?? []).map((rc) => [rc.cocktail_id, rc.planned_count]));
-      setCocktails(menu);
-      reset(chosenCounts);
-      setPlanned(chosenCounts);
-
-      if (menu.length) {
-        const { data: ing } = await supabase
-          .from('cocktail_ingredients').select('*').in('cocktail_id', menu.map((c) => c.id));
-        if (alive) setIngredients(ing ?? []);
-      }
-      setLoading(false);
-    }
-    load();
-    return () => { alive = false; };
-  }, [request.id, reset]);
-
-  const chosen = useMemo(
-    () => Object.entries(planned).filter(([, n]) => n > 0).map(([cocktail_id, planned_count]) => ({ cocktail_id, planned_count })),
-    [planned],
-  );
-  const plannedTotal = chosen.reduce((sum, c) => sum + c.planned_count, 0);
-  const difference = plannedTotal - request.cocktail_count;
-
-  // Only what you leave the house to buy: drank, mixers en vers. Glaswerk and
-  // ijs come out of the crate or the freezer, so they are not shopping.
-  const shopping = useMemo(
-    () => aggregateIngredients(chosen, ingredients).filter((s) => SHOPPING_CATEGORIES.includes(s.category)),
-    [chosen, ingredients],
-  );
-  const shoppingGroups = useMemo(
-    () => CATEGORY_ORDER
+  // Drink, mixers and fresh goods. Glasses and ice come out of the crate.
+  const shopping = useMemo(() => {
+    const rows = aggregateIngredients(chosen, data?.ingredients ?? []);
+    return CATEGORY_ORDER
       .filter((category) => SHOPPING_CATEGORIES.includes(category))
-      .map((category) => ({ category, rows: shopping.filter((s) => s.category === category) }))
-      .filter((g) => g.rows.length > 0),
-    [shopping],
-  );
+      .map((category) => ({ category, rows: rows.filter((r) => r.category === category) }))
+      .filter((group) => group.rows.length > 0);
+  }, [chosen, data]);
 
-  function setCount(id: string, value: number) {
-    setPlanned((prev) => ({ ...prev, [id]: Math.max(0, Math.round(value)) }));
+  if (!data) {
+    return error
+      ? <ErrorState title="Cocktails laden lukt niet" onRetry={() => void reload()} busy={loading} />
+      : <SkeletonList rows={4} />;
   }
 
-  /** Spreads the requested total over everything already given a number, or
-   *  over the whole menu when nothing is chosen yet. */
-  function spreadEvenly() {
-    const targets = chosen.length ? chosen.map((c) => c.cocktail_id) : cocktails.map((c) => c.id);
-    if (!targets.length) return;
-    const each = Math.floor(request.cocktail_count / targets.length);
-    const remainder = request.cocktail_count - each * targets.length;
-    const next = { ...planned };
-    for (const id of targets) next[id] = 0;
-    targets.forEach((id, index) => { next[id] = each + (index < remainder ? 1 : 0); });
-    setPlanned(next);
-  }
-
-  if (loading) return <SkeletonBlock className="h-64" />;
-
-  if (unavailable) {
+  if (data.menu.length === 0) {
     return (
-      <p role="alert" className="rounded-lg border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">
-        Cocktailkeuze niet beschikbaar. Voer migratie <code className="font-mono">0005_packing.sql</code> uit in de Supabase SQL-editor.
-      </p>
+      <EmptyState title="Er staat niets op de kaart" icon={IconGlass} action={<Button to="/cocktails">Naar de cocktailkaart</Button>}>
+        Zet op de cocktailkaart eerst een cocktail aan. Daarna kies je hier wat je op deze klus schenkt.
+      </EmptyState>
+    );
+  }
+
+  function spread() {
+    const before = plan;
+    const ids = chosen.length > 0 ? chosen.map((c) => c.cocktail_id) : data!.menu.filter((c) => c.is_active).map((c) => c.id);
+    if (ids.length === 0) return;
+    drafts.clear();
+    setPlan({ ...plan, ...spreadEvenly(request.cocktail_count, ids) });
+    toast.undo(
+      ids.length === 1 ? 'Alles op één cocktail gezet' : `${request.cocktail_count} cocktails verdeeld over ${ids.length} soorten`,
+      () => { drafts.clear(); setPlan(before); },
     );
   }
 
   return (
-    <div className="flex flex-col gap-5">
-      <section aria-labelledby="cocktail-keuze" className="rounded-xl border border-line bg-surface-elevated shadow-panel p-6">
-        <h2 id="cocktail-keuze" className="mb-5 text-lg font-medium text-white">Welke cocktails schenk je?</h2>
-        <p className="mb-5 max-w-prose text-sm leading-relaxed text-muted">
-          Deze aanvraag gaat over {request.cocktail_count} cocktails voor {request.guest_count} gasten.
-          Verdeel dat aantal over de kaart; de boodschappenlijst hieronder rekent live mee.
-        </p>
-
-        {cocktails.length === 0 ? (
-          <p className="text-muted">Geen actieve cocktails op de kaart. Zet er eerst een aan bij Cocktailkaart.</p>
-        ) : (
-          <ul className="flex flex-col divide-y divide-white/5">
-            {cocktails.map((c) => {
-              const count = planned[c.id] ?? 0;
-              return (
-                <li key={c.id} className="flex min-h-[3.5rem] items-center gap-4 py-2">
-                  <label htmlFor={`plan-${c.id}`} className="min-w-0 flex-1">
-                    <span className={`block truncate text-[0.9375rem] transition-colors duration-150 ${count > 0 ? 'text-white' : 'text-white/70'}`}>
-                      {c.name}
-                    </span>
-                    <span className="block truncate text-sm text-muted">{c.category}</span>
-                  </label>
-                  <input
-                    id={`plan-${c.id}`}
-                    type="number" min="0" step="10" inputMode="numeric"
-                    value={planned[c.id] ?? ''}
-                    placeholder="0"
-                    onChange={(e) => setCount(c.id, e.target.value === '' ? 0 : Number(e.target.value))}
-                    className={`h-11 w-24 rounded-lg border bg-surface px-3 text-right text-[0.9375rem] text-white transition-colors duration-150 focus:border-gold/50 focus:outline-none ${
-                      count > 0 ? 'border-gold/40' : 'border-line-strong'
-                    }`}
-                  />
-                </li>
-              );
-            })}
-          </ul>
-        )}
-
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
-          <span className={`text-sm ${difference === 0 ? 'text-ok' : 'text-muted'}`}>
-            Gepland: {plannedTotal} van {request.cocktail_count} cocktails
-            {difference !== 0 && ` · ${Math.abs(difference)} ${difference > 0 ? 'te veel' : 'te weinig'}`}
-          </span>
-          {cocktails.length > 0 && (
-            <button
-              type="button"
-              onClick={spreadEvenly}
-              className="h-11 rounded-lg border border-line-strong px-4 text-[0.9375rem] text-white/85 transition-colors duration-200 hover:border-white/30 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2"
-            >
-              Verdeel gelijk
-            </button>
-          )}
-        </div>
+    <div className="grid gap-8 xl:grid-cols-2 xl:gap-12">
+      <section aria-labelledby="cocktailkeuze" className="min-w-0">
+        <h2 id="cocktailkeuze" className="sr-only">Cocktails kiezen</h2>
+        <StickyBar className="-mt-3 mb-4 xl:static xl:mx-0 xl:mt-0 xl:border-b-0 xl:px-0 xl:pt-0">
+          <div className="flex items-center justify-between gap-4">
+            <p role="status" className="text-body text-ink">
+              {total} van {request.cocktail_count} verdeeld
+              <span className={`block text-small ${difference === 0 ? 'text-ok' : 'text-muted'}`}>
+                {difference === 0 ? 'Precies goed' : difference > 0 ? `${difference} te veel` : `Nog ${-difference} te gaan`}
+              </span>
+            </p>
+            <Button onClick={spread}>Verdeel gelijk</Button>
+          </div>
+        </StickyBar>
+        <List label="Cocktails">
+          {data.menu.map((c) => (
+            <li key={c.id} className="flex items-start gap-4 border-b border-line px-4 py-2 last:border-b-0">
+              <span className="min-w-0 flex-1 self-center break-words">
+                <span className={`block text-body ${plan[c.id] > 0 ? 'font-medium text-ink' : 'text-prose'}`}>{c.name}</span>
+                <span className="block text-small text-muted">{c.category}{!c.is_active && ' · niet meer op de kaart'}</span>
+              </span>
+              <NumberField
+                label={`Aantal ${c.name}`}
+                hideLabel
+                autosaved
+                className="w-28 shrink-0 [&_input]:text-right"
+                value={drafts.show(c.id, plan[c.id] ?? 0)}
+                onChange={(n) => drafts.take(c.id, n, (count) => setPlan({ ...plan, [c.id]: count }))}
+              />
+            </li>
+          ))}
+        </List>
       </section>
 
-      <section aria-labelledby="cocktail-inkoop" className="rounded-xl border border-line bg-surface-elevated shadow-panel p-6">
-        <h2 id="cocktail-inkoop" className="text-lg font-medium text-white">Wat je hiervoor inkoopt</h2>
-        <p className="mb-5 mt-1 max-w-prose text-sm leading-relaxed text-muted">
-          Alleen wat je inkoopt: drank, mixers en vers, in milliliters. Glazen, ijs en materiaal gaan mee
-          uit de basisuitrusting en staan in de paklijst.
+      <section aria-labelledby="boodschappen" className="min-w-0">
+        <h2 id="boodschappen" className="text-title">Boodschappen</h2>
+        <p className="mb-4 mt-1 text-body text-prose">
+          Drank, mixers en vers voor deze cocktails. Glazen, ijs en materiaal staan op de paklijst.
         </p>
-
         {shopping.length === 0 ? (
-          <p className="text-muted">
-            {plannedTotal === 0
-              ? 'Vul hierboven aantallen in, dan verschijnt hier je boodschappenlijst.'
-              : 'Bij deze cocktails zijn nog geen ingrediënten vastgelegd. Vul ze aan bij Cocktailkaart.'}
-          </p>
+          <EmptyState title={total === 0 ? 'Nog geen cocktails gekozen' : 'Geen ingrediënten bekend'}>
+            {total === 0
+              ? 'Vul in hoeveel je van elke cocktail schenkt, dan staat hier wat je nodig hebt.'
+              : 'Vul de ingrediënten van deze cocktails aan op de cocktailkaart.'}
+          </EmptyState>
         ) : (
-          <div className="grid gap-x-8 gap-y-6 sm:grid-cols-2">
-            {shoppingGroups.map((group) => (
-              <div key={group.category}>
-                <h3 className="mb-2 text-sm font-semibold uppercase tracking-wider text-muted">
-                  {CATEGORY_LABELS[group.category as PackingCategory]}
-                </h3>
-                <ul className="flex flex-col divide-y divide-white/5">
+          <div className="grid gap-x-8 gap-y-6 sm:grid-cols-2 xl:grid-cols-1">
+            {shopping.map((group) => (
+              <div key={group.category} className="min-w-0">
+                <h3 className="mb-1 text-body font-medium text-prose">{CATEGORY_LABELS[group.category]}</h3>
+                <ul>
                   {group.rows.map((row) => (
-                    <li key={`${row.name}-${row.unit}`} className="flex items-baseline justify-between gap-4 py-2">
-                      <span className="min-w-0 flex-1 truncate text-[0.9375rem] text-white/85">{row.name}</span>
-                      <span className="shrink-0 text-[0.9375rem] tabular-nums text-white">{row.quantity} {row.unit}</span>
+                    <li key={`${row.name}-${row.unit}`} className="flex items-baseline justify-between gap-4 border-b border-line py-2.5 text-body text-ink">
+                      <span className="min-w-0 break-words">{row.name}</span>
+                      <span className="shrink-0">{formatNumber(row.quantity)} {row.unit}</span>
                     </li>
                   ))}
                 </ul>

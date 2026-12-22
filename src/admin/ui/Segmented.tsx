@@ -8,21 +8,26 @@ interface Props<T extends string> {
   value: T;
   onChange: (value: T) => void;
   options: readonly { value: T; label: string; count?: number }[];
+  /** For more options than fit side by side on a phone: below 640 the count
+   *  goes under the label, so all of them stay in view. */
+  stacked?: boolean;
   className?: string;
 }
 
-export function Segmented<T extends string>({ label, value, onChange, options, className = '' }: Props<T>) {
+export function Segmented<T extends string>({ label, value, onChange, options, stacked = false, className = '' }: Props<T>) {
   const name = useId();
   return (
     <div
       role="radiogroup"
       aria-label={label}
-      className={`flex max-w-full gap-1 overflow-x-auto rounded-field border border-line bg-surface-elevated p-1 ${className}`}
+      className={`flex max-w-full overflow-x-auto ${stacked ? 'sm:gap-1' : 'gap-1'} rounded-field border border-line bg-surface-elevated p-1 ${className}`}
     >
       {options.map((o) => (
         <label
           key={o.value}
-          className={`relative flex min-h-11 flex-auto cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-control px-3 text-small transition-colors duration-fast has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-gold-light ${
+          className={`relative flex min-h-11 flex-auto cursor-pointer items-center justify-center whitespace-nowrap rounded-control text-small transition-colors duration-fast has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-gold-light ${
+            stacked ? 'px-1 max-sm:flex-col max-sm:py-1 sm:gap-1.5 sm:px-3' : 'gap-1.5 px-3'
+          } ${
             o.value === value ? 'bg-gold/15 font-semibold text-gold-light' : 'font-medium text-prose hover:bg-surface-raised hover:text-ink'
           }`}
         >

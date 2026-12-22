@@ -2,12 +2,5 @@
   "src/admin/components/EmptyState.tsx",
   "src/admin/components/Form.tsx",
   "src/admin/components/MetricCard.tsx",
-  "src/admin/components/StatusStepper.tsx",
-  "src/admin/components/segmented.ts",
-  "src/admin/pages/RequestDetail.tsx",
-  "src/admin/pages/Requests.tsx",
-  "src/admin/pages/tabs/CocktailsTab.tsx",
-  "src/admin/pages/tabs/PackingTab.tsx",
-  "src/admin/pages/tabs/QuoteTab.tsx",
-  "src/admin/pages/tabs/TimelineTab.tsx"
+  "src/admin/components/segmented.ts"
 ]

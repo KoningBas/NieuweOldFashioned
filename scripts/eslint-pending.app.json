@@ -1,5 +1,1 @@
-{
-  "src/admin/pages/tabs/TimelineTab.tsx": [
-    "jsx-a11y/no-autofocus"
-  ]
-}
+{}

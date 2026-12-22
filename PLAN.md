@@ -19,10 +19,10 @@
 | S2 Website: offerteaanvraag | klaar |
 | S3 Website: workshops, privacy, restfouten | klaar |
 | A1 App: basis, navigatie, installatie, Vandaag | klaar |
-| A2 App: aanvragen en detail | bezig |
+| A2 App: aanvragen en detail | klaar |
 | A3 App: agenda en inpakken | klaar |
 | A4 App: beheerschermen, print, inloggen | klaar |
-| T2 Opruimen en documentatie | open |
+| T2 Opruimen en documentatie | bezig |
 | C1 Onafhankelijke controle | open |
 
 ## Fase 1 in het kort
