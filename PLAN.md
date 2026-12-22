@@ -1,0 +1,239 @@
+# The Old Fashioned frontend: plan en voortgang
+
+> **Voor uitvoerende agents:** superpowers:subagent-driven-development. Stappen gebruiken `- [ ]`. Lees alleen jouw taak plus "Vaste regels", "Tokens" en "Designregels".
+
+**Doel:** de website foutloos en consistent maken zonder redesign, en `/admin/` ombouwen tot een installeerbare webapp die prettig werkt op telefoon, tablet en desktop.
+
+**Aanpak:** één tokenset (`src/styles/tokens.css` + `tailwind.preset.js`) voedt twee CSS-builds: `site.css` en `app.css`. De website krijgt gedeelde componenten in `src/shared/`. De app krijgt een kleine componentenset in `src/admin/ui/` en houdt alle bestaande routes, API-aanroepen en regels in `src/shared/lib`.
+
+**Stack:** Vite 8 MPA, React 19, TypeScript 6, Tailwind 3.4 (gebouwd), Supabase-js 2, react-router 7, vitest 4.
+
+**Opdracht (spec):** het verzoek van de eigenaar, samengevat in "Vaste regels". Besluiten staan in `BESLISSINGEN.md`.
+
+## Voortgang
+
+| Taak | Status |
+|---|---|
+| T1 Fundament: tokens, CSS-build, lint | open |
+| S1 Website: gedeelde componenten, homepage | open |
+| S2 Website: offerteaanvraag | open |
+| S3 Website: workshops, privacy, restfouten | open |
+| A1 App: basis, navigatie, installatie, Vandaag | open |
+| A2 App: aanvragen en detail | open |
+| A3 App: agenda en inpakken | open |
+| A4 App: beheerschermen, print, inloggen | open |
+| T2 Opruimen en documentatie | open |
+| C1 Onafhankelijke controle | open |
+
+## Fase 1 in het kort
+
+**Website:** `index.html`, `locatie/`, `workshops/`, `privacy/`, `src/{locatie,workshops,privacy}`, `src/shared/components`.
+**App:** `admin/index.html`, `src/admin`. **Gedeeld:** `src/shared/lib`, `src/shared/types`.
+**API:** Supabase REST en Auth. Bezoekers lezen pakketten, tijden, geblokkeerde dagen, instellingen en bezette datums, en schrijven alleen `quote_requests` met status `new`. Beheer leest en schrijft alles achter `is_admin()`.
+
+**Gebruiker van de app:** de eigenaar/barman. Dagelijks: nieuwe aanvraag bekijken en bellen of mailen, offerte maken en opvolgen, agenda bekijken en dagen blokkeren, cocktails verdelen, en naast de bus de paklijst afvinken met één hand op de telefoon. Af en toe: pakketten, cocktailkaart, openingstijden, instellingen.
+
+**Antwoord op de zeven opgevallen punten**
+1. Headerknop: pil (`rounded-full`), hero-knoppen 7 px. Klopt.
+2. Titels: secties met één kolom zijn gecentreerd, behalve "Vraag direct een offerte aan". Tekst-naast-foto is terecht links.
+3. Footerlinks: `#8A7A6A` op `#0D0D0D` = 4,69:1, contactlinks goud 7,03:1. Leesbaar volgens de norm, wel zwak en inconsistent.
+4. Stapnamen staan alleen vanaf 768 px. Het workshopformulier heeft helemaal geen stappen.
+5. Pakketten verschijnen wél als de database antwoordt. Bij een trage verbinding staat er even "laden". **Bij een fout of lege lijst blijft "laden" voor altijd staan**, zonder uitleg of herkansing.
+6. Console: Tailwind-CDN-waarschuwing op elke pagina en `Unrecognized feature: 'interest-cohort'` uit `vercel.json`.
+7. `Info@` staat in `contact.ts` en `index.html` (en in de database, zie open punten).
+
+## Foutenlijst website
+
+Prioriteit: 1 = blokkeert of misleidt een bezoeker, 2 = toegankelijkheid of duidelijke inconsistentie, 3 = afwerking.
+
+| # | Pagina | Probleem | Oplossing | P | Taak |
+|---|---|---|---|---|---|
+| W1 | locatie | Mislukt of leeg laden van pakketten blijft "laden" | Vier statussen: laden, fout met "Opnieuw proberen", leeg, gevuld | 1 | S2 |
+| W2 | locatie | Mislukt laden van beschikbaarheid: kalender dood, knop uit, geen uitleg | Foutmelding met herkansing en mail/telefoon | 1 | S2 |
+| W3 | alle | Tailwind-CDN: consolewaarschuwing, trage eerste weergave, valt weg als CDN weg is | CSS bouwen | 1 | T1 |
+| W4 | alle | `interest-cohort`-waarschuwing | Uit `vercel.json` halen | 2 | T1 |
+| W5 | home | supabase-js via esm.sh met vaste sleutel in de pagina | Zelfde client als de andere pagina's | 2 | S1 |
+| W6 | alle | Headerknop pil, andere knoppen 7 px; "Terug" heeft een derde stijl | Eén `Button` (primair/ghost), radius `control` | 2 | S1–S3 |
+| W7 | alle | Boek Workshop / Boek een workshop / Reserveer een workshop | Actie heet overal "Reserveer een workshop" (header kort: "Reserveer"), "Vraag een offerte aan" (kort: "Offerte") | 2 | S1 |
+| W8 | locatie | Titel offertesectie links | Centreren zoals de andere éénkolomssecties | 3 | S2 |
+| W9 | alle | Footerlinks zwakker en anders dan contactlinks; footertekst twee groottes; homefooter wijkt af | Eén `Footer`: alle links `prose`, hover `gold-light` | 2 | S1 |
+| W10 | locatie | Stapnamen ontbreken op mobiel | `StepIndicator` met naam op elke breedte en "Stap 2 van 4" voor schermlezers | 2 | S2 |
+| W11 | workshops | Geen stappen zichtbaar | Zelfde `StepIndicator` | 2 | S3 |
+| W12 | alle | `Info@…` | `info@…`, ook in mailto | 3 | T1 |
+| W13 | alle, 768 px | Tweekolomssecties te smal: koppen breken per woord | Twee kolommen pas vanaf 1024 px | 2 | S1, S3 |
+| W14 | alle, 768 px | Merknaam in header over twee regels | `whitespace-nowrap`, menuknop tot 1024 px als het niet past | 2 | S1 |
+| W15 | home, 768 px | Eén knop over de volle breedte | Natuurlijke breedte zoals de andere | 3 | S1 |
+| W16 | formulieren | Knop uit zonder uitleg; foutieve invoer niet benoemd | Knop blijft aan; bij klik foutmelding per veld en focus op het eerste foute veld | 1 | S2, S3 |
+| W17 | formulieren | Nieuwe stap krijgt geen focus | Focus op de staptitel | 2 | S2, S3 |
+| W18 | formulieren | Kalender begint op zondag; dagen 40 px | Maandag eerst, 44 px | 2 | S2 |
+| W19 | formulieren | Veldrand 1,49:1 | Token `field` (≥ 3:1) | 2 | T1, S2, S3 |
+| W20 | alle | `muted` haalt 4,41:1 op panelen en 3,52:1 op het bruine vlak | `muted` wordt `#A89985` | 2 | T1 |
+| W21 | alle | Focusring op home `gold`, elders `gold-light`, één `ring-offset-background` dat niet bestaat | Overal `gold-light`, 2 px, offset 2 px | 2 | S1–S3 |
+| W22 | home | Inhoud wacht op `.visible` | Zichtbaar zonder JS; reveal is extra | 2 | S1 |
+| W23 | alle React-pagina's | Zonder JS een zwarte pagina | Publieke pagina's voorgerenderd bij de build | 2 | S1 |
+| W24 | alle | Hero, About, Sfeer, Faq, Footer bestaan dubbel met kleine verschillen | Naar `src/shared/components` | 2 | S1, S3 |
+| W25 | privacy | Eigen kleuren en knopstijl; tekst noemt een CDN die verdwijnt | Tokens en `Button`; zinsdeel "net als de CDN die de opmaak laadt" weg | 2 | S3 |
+| W26 | locatie | Maximum aantal gasten uit de instellingen wordt niet gecontroleerd | Melding met maximum en contactoptie | 2 | S2 |
+| W27 | home | Jaartal vast op 2026 | Huidig jaar | 3 | S1 |
+| W28 | locatie | `#offerte` verdwijnt deels onder de header | `scroll-mt-24` zoals `#reserveren` | 3 | S2 |
+| W29 | teksten | Streepjes als zinsverbinder, spel- en leesfouten | Alleen fouten herstellen, toon blijft | 3 | S1–S3 |
+
+Elk zichtbaar verschil met de nulmeting hoort bij een nummer hierboven.
+
+## Tokens
+
+Eén set voor website en app. Kleuren zijn CSS-variabelen (RGB-triplets) zodat `bg-gold/15` blijft werken. De website is altijd donker; de app kent donker (standaard), licht en automatisch.
+
+| Token | Donker | Licht (app) | Rol | Contrast donker op surface / elevated |
+|---|---|---|---|---|
+| `surface` | `#0D0D0D` | `#F3EEE5` | achtergrond | n.v.t. |
+| `surface-elevated` | `#1A1410` | `#FFFEFC` | kaart, paneel | n.v.t. |
+| `surface-raised` | `#241C15` | `#ECE5DA` | hover, menu, actieve rij | n.v.t. |
+| `surface-warm` | `#3A2410` | – | bruine homesectie | n.v.t. |
+| `ink` | `#F4EFE7` (app), `#FFFFFF` (site) | `#201A12` | koppen, belangrijkste tekst | 17,0 / 15,9 |
+| `prose` | `#C4B7A6` | `#4A4032` | lopende tekst, links in footer | 9,9 / 9,3 |
+| `muted` | `#A89985` (was `#8A7A6A`) | `#6B5F4F` | bijzaak | 7,0 / 6,6 |
+| `gold` | `#C8922A` | `#8A6114` | hoofdactie, huidige keuze | 7,0 / 6,6 |
+| `gold-light` | `#E8B86D` | `#7A5514` | tekstaccent, focusring | 10,7 / 10,0 |
+| `gold-dark` | `#A57520` | `#6B4A0F` | ingedrukt; nooit tekst | 4,8 / 4,5 |
+| `gold-shine` | `#F0C060` | – | glans in de knopgradient van de site | n.v.t. |
+| `on-gold` | `#0D0D0D` | `#FFFEFC` | tekst op goud | 7,0 op goud |
+| `line` | `#2A231C` | `#E1D7C7` | scheidingslijn, puur visueel | n.v.t. |
+| `field` | `#7D6B57` | `#857660` | rand van veld of bedienbaar element | 3,8 / 3,5 |
+| `ok` | `#6FC795` | `#176E45` | gelukt, geboekt | ≥ 8 |
+| `danger` | `#E8877A` | `#B03A3A` | fout, verwijderen | 7,6 / 7,1 |
+| `info` | `#7DB2EB` | `#2A659A` | nieuwe aanvraag | ≥ 8 |
+
+`white` blijft op de site wit; in de app wordt `white` vervangen door `ink`.
+
+- **Typografie site:** Bodoni Moda koppen, Cormorant Garamond tekst, `html` 120%, bestaande Tailwind-schaal. Niets onder `text-sm`.
+- **Typografie app:** Inter (zelf gehost), alleen de merknaam in Bodoni. `html` 100%. Schaal: `caption` 12/16, `small` 14/20, `body` 16/24, `title` 18/24 600, `heading` 22/28 600, `display` 28/34 600. Invoervelden 16 px, zodat iOS niet inzoomt.
+- **Ruimte:** Tailwind-stappen van 4 px. App: schermrand 16 px (telefoon), 24 (tablet), 32 (desktop); tussen groepen 24, binnen een groep 12.
+- **Radius:** `control` 0.375rem (knoppen), `field` 0.5rem (velden, app-knoppen), `card` 1rem (kaart, formulier, foto), `full` (stip, teller, schakelaar).
+- **Schaduw:** `glow` (gouden siteknop), `photo`, `panel`, `pop` (menu, sheet). Geen losse schaduwen.
+- **Beweging:** `fast` 150 ms (hover, druk), `base` 200 ms (keuze, sheet dicht), `slow` 300 ms (sheet open, reveal); curve `out` = `cubic-bezier(0.22,1,0.36,1)`. Site houdt daarnaast de bestaande knopglans van 700 ms. `prefers-reduced-motion` zet alles op 0.
+
+## Designregels die we hier toepassen
+
+| Regel | Waar | Bron |
+|---|---|---|
+| Tekst 4,5:1, groot of vet 3:1 | alles | WCAG 2.2 SC 1.4.3 |
+| Randen van velden en statusaanduiding 3:1 | velden, schakelaars | SC 1.4.11 |
+| Geen scrollen in twee richtingen bij 320 px | offerteregels, recepten, print | SC 1.4.10 |
+| Focus zichtbaar en niet achter een balk | kop, tabbalk, opslagmelding | SC 2.4.7, 2.4.11 |
+| Doel minimaal 24 px; wij houden 44 px aan (eis van de eigenaar, Apple-standaard) | alles | SC 2.5.8, HIG Accessibility |
+| Fout in woorden, bij het veld, met oplossing | formulieren | SC 3.3.1, 3.3.3, HIG Writing |
+| Statusmelding hoorbaar zonder focus te verplaatsen | opslaan, toast, laden | SC 4.1.3 |
+| Wachtwoord mag geplakt en ingevuld worden | inloggen | SC 3.3.8 |
+| Tabbalk is navigatie, geen acties; geen "Meer"-restbak | appnavigatie | HIG Tab bars |
+| Zijbalk hooguit twee niveaus, geen kritieke actie onderaan | tablet, desktop | HIG Sidebars |
+| Belangrijkste bovenaan | Vandaag, detail | HIG Layout |
+| Direct iets tonen tijdens laden | skeletons | HIG Loading |
+| Status bij het onderdeel, geen melding voor iets dat je kunt terugdraaien | opslaan, regel verwijderen | HIG Feedback, Alerts, Undo and redo |
+| Eén sheet tegelijk, duidelijke uitgang | dag in agenda, statuskeuze, bewerken | HIG Sheets |
+| Leeg scherm noemt de volgende stap | alle lijsten | HIG Writing |
+| Blur alleen op zwevende lagen | tabbalk; verder nergens | HIG Materials |
+| Merk wijkt voor inhoud | app: merknaam alleen in zijbalk, inloggen, print | HIG Branding |
+| Geen beweging op handelingen die je vaak doet | afvinken | HIG Motion |
+| `name`, icoon 192 en 512, `start_url`, `display` | manifest | MDN, Making PWAs installable |
+
+Bronnen: github.com/w3c/wcag (guidelines/sc), developer.apple.com/design/human-interface-guidelines, github.com/mdn/content.
+
+## App: indeling
+
+**Navigatie (5 plekken, op elke breedte dezelfde namen en volgorde):** Vandaag · Aanvragen · Agenda · Inpakken · Beheer.
+Telefoon (< 768): tabbalk onderin met safe-area. Tablet (768–1023): smalle zijbalk, icoon met label eronder. Desktop (≥ 1024): zijbalk met onder Beheer direct Pakketten, Cocktailkaart, Basisuitrusting, Openingstijden, Instellingen.
+
+| Scherm | Route | Belangrijkste taak | Wat verandert |
+|---|---|---|---|
+| Vandaag | `/` | Zien wat nu moet en het meteen doen | "Eerst dit" bovenaan met de actie op de rij, dan komende klussen, dan cijfers als rustige regel in plaats van vier kaarten |
+| Aanvragen | `/aanvragen` | De juiste klant vinden | Eén filterrij op fase (Open, Offerte, Geboekt, Archief, Alles), zoeken bovenaan, periode en exacte status in één filterknop |
+| Aanvraag | `/aanvragen/:id` | Volgende stap zetten | Kop met naam, datum, status, Bellen, Mailen en één knop voor de volgende stap. Tabs: Overzicht (gegevens, notitie, tijdlijn), Offerte, Cocktails, Paklijst. Andere statussen in een menu |
+| Agenda | `/agenda` | Zien of een dag vrij is, dag blokkeren | Telefoon: maandraster met stippen plus daglijst eronder. Tablet/desktop: maand of week. Dag opent in sheet |
+| Inpakken | `/paklijsten` | Afvinken naast de bus | Klussen op datum met voortgang; lijst met rijen van minimaal 56 px |
+| Beheer | `/beheer` (nieuw) | Zelden gebruikte onderdelen vinden | Vervangt "Meer". Lijst met de vijf onderdelen, weergave, app installeren, uitloggen |
+| Pakketten, Cocktailkaart, Basisuitrusting, Openingstijden, Instellingen | bestaande routes | Aanpassen | Bewerken in sheet, recepten als kaartrijen op telefoon |
+| Offerte afdrukken | `/print/offerte/:id` | PDF maken | Past op telefoon |
+| Inloggen | – | Inloggen | Werking ongewijzigd |
+
+Samengevoegd: klantgegevens + notitie + tijdlijn; "Meer" + losse beheerlinks; twee filterrijen tot één. Alle oude routes en `?tab=`-waarden blijven werken.
+
+## Vaste regels (gelden voor elke taak)
+
+- Niet: deployen, mergen, database (`supabase/`), werking van inloggen, uitloggen, vergrendeling, idle-logout. Geen gegevens naar echte diensten; `.env.local` wijst naar `127.0.0.1:54321`.
+- Website: indeling, foto's, lettertypes, sfeer en teksten blijven. App: alle bestaande functies en gegevens blijven, bestaande API's.
+- Geen losse hex, `rgba()`, willekeurige maten (`text-[…]`, `shadow-[…]`), standaard Tailwind-kleuren of `transition-all` buiten `src/styles` en `tailwind.*`. `npm run lint` controleert dit.
+- Tikvlak minimaal 44 × 44 px. Focus: 2 px `gold-light`, offset 2 px. Alles met toetsenbord en schermlezer.
+- Elk appscherm: laden, leeg, fout met "Opnieuw proberen", gelukt. Een mislukte lading ziet er nooit uit als "leeg". Geen ontwikkelaarstaal ("voer migratie … uit") in meldingen.
+- Geen paarse/blauwe gradients, glaseffect zonder functie, emoji als icoon, drie identieke kaarten op een rij, zwevende decoratie, loze zinnen. Geen nepdata, dode knoppen of "binnenkort".
+- Teksten Nederlands, je-vorm, geen gedachtestreepjes, knop zegt wat er gebeurt. Code en commentaar Engels.
+- Geen nieuwe runtime-afhankelijkheden zonder dat de taak ze noemt.
+- Klaar = `npm run typecheck && npm run lint && npm test && npm run build` slaagt, geen consolefouten, geen horizontale scroll op 375, 768 en 1440, screenshots bekeken. De hoofdagent commit.
+
+## Let op (invoer die de opdracht impliceert)
+
+1. Dubbel tikken op Versturen of Opslaan: precies één aanvraag of rij.
+2. Verbinding valt weg tijdens opslaan: wijziging blijft staan, melding met herkansing.
+3. Lange namen ("Tom Hendriks-van der Woudenberg") en lange opmerkingen: afbreken, niet overlopen.
+4. Bedragen met halve euro's: `€ 8,50`, nooit `€ 8,5`.
+5. Verouderde app-versie na een deploy: nieuwe schil laadt vanzelf, nooit een wit scherm.
+
+---
+
+## Taken
+
+### T1: Fundament
+**Bestanden:** nieuw `tailwind.preset.js`, `tailwind.site.config.js`, `tailwind.app.config.js`, `postcss.config.js`, `src/styles/{tokens,site,app}.css`, `eslint.config.js`, `scripts/check-tokens.mjs`; wijzig de vijf `index.html`, `vite.config.ts`, `package.json`, `tsconfig.json`, `vercel.json`, `src/shared/lib/{contact,format}.ts`, `scripts/copy-static.mjs`.
+**Levert:** de tokennamen uit de tabel als Tailwind-klassen; `.btn-primary`, `.btn-ghost`, `.eyebrow` in `site.css`; scripts `typecheck`, `lint`, `check:tokens`; `formatEuro` toont `€ 1.240` en `€ 8,50`.
+- [ ] Test voor `formatEuro(8.5) === '€ 8,50'`, `formatEuro(1487.5) === '€ 1.487,50'`, `formatEuro(1240) === '€ 1.240'` (vaste spatie), eerst falend.
+- [ ] Tailwind 3.4.17 via PostCSS met `@config` per CSS-bestand. CDN-script en inline config uit alle pagina's. `index.html` wordt een gewone Vite-entry; het module-script importeert `src/shared/lib/supabase`.
+- [ ] ESLint 9 flat config met typescript-eslint, react-hooks, jsx-a11y. `check-tokens.mjs` kent een tijdelijke lijst van nog niet omgebouwde bestanden; elke latere taak haalt zijn bestanden eraf.
+- [ ] Pixelvergelijking met de nulmeting: alleen W12, W19, W20 zichtbaar.
+
+### S1: Gedeelde sitecomponenten en homepage
+**Bestanden:** `src/shared/components/{Button,Nav,Footer,Hero,PhotoText,Carousel,Faq,SectionHeading,Reveal}.tsx`, `src/home/**`, `index.html`, `scripts/prerender.mjs`, `src/{locatie,workshops}/App.tsx` en hun Hero/About/Sfeer/Faq/Footer; verwijder `copy-static.mjs`.
+**Levert:** `<Button variant="primary"|"ghost" size="md"|"sm" href?>`, `<SectionHeading eyebrow title intro align="center"|"left">`, `<Footer page>`; homepage in React met dezelfde inhoud; alle publieke pagina's staan als HTML in `dist`.
+- [ ] Homepage-inhoud één op één overzetten; openingstijden via `src/shared/lib/data`, met dezelfde vaste tijden als terugval.
+- [ ] W5–W7, W9, W13–W15, W21–W24, W27, W29 (eigen bestanden).
+- [ ] Controle met JavaScript uit: alle vier de pagina's tonen hun tekst.
+
+### S2: Offerteaanvraag
+**Bestanden:** `src/locatie/components/QuoteWizard/**`, `src/shared/components/{StepIndicator,Calendar,FormField}.tsx`, tests ernaast.
+**Levert:** `<StepIndicator steps={string[]} current={number}>`, `<FormField label error hint>`, `validateStep(step, state, ctx): Record<string,string>` met tests.
+- [ ] Tests voor `validateStep`: lege velden, 0 gasten, 49 cocktails bij minimum 50, meer dan `max_guests`, datum in verleden of geblokkeerd, ongeldig e-mailadres, geldig geheel geeft `{}`.
+- [ ] W1, W2, W8, W10, W16–W19, W26, W28. Dubbel klikken op versturen geeft één rij.
+- [ ] Bij mislukt versturen blijft alles ingevuld en noemt de melding e-mail en telefoon.
+
+### S3: Workshops, privacy, restfouten
+**Bestanden:** `src/workshops/**`, `src/privacy/**`, `src/shared/components/KaartDialog.tsx`.
+- [ ] W11, W16, W17, W19, W21, W24, W25, W29. Mailto-gedrag en invoer in de database blijven zoals ze zijn.
+- [ ] Lijst van nog niet omgebouwde sitebestanden in `check-tokens.mjs` is leeg.
+
+### A1: Appbasis, navigatie, installatie, Vandaag
+**Bestanden:** `src/admin/ui/**` (nieuw), `src/admin/layout/**`, `src/admin/App.tsx`, `src/admin/theme.tsx`, `src/admin/pages/{Overview→Today,Manage}.tsx`, `admin/index.html`, `public/admin/{manifest.webmanifest,sw.js,icon-192.png,icon-512.png,icon-maskable-512.png}`, `src/admin/lib/{useLoad,install}.ts`, `vercel.json`.
+**Levert:** `Button` (`primary|secondary|quiet|danger`, `busy`), `IconButton`, `TextField`, `SelectField`, `TextArea`, `Switch`, `Segmented`, `Tabs`, `Sheet` (native `<dialog>`: onderin op telefoon, rechts vanaf 768), `ConfirmDialog`, `Menu`, `List`/`ListRow`, `StatusBadge`, `Skeleton`, `EmptyState`, `ErrorState({onRetry})`, `useToast()` (`success|error|undo`), `SaveStatus`, `PageHeader`; `useLoad<T>(fn, deps): {data, error, loading, reload}`.
+- [ ] Tests voor `useLoad`-logica (verouderd antwoord genegeerd, fout, herkansing) en voor de volgorde van "Eerst dit".
+- [ ] Serviceworker met bereik `/admin/`: navigatie eerst via netwerk, daarna de bewaarde schil; `/assets/` en lettertypes uit cache; Supabase-antwoorden nooit bewaren. Offline-balk in de app. Na een nieuwe versie laadt de schil bij de volgende navigatie opnieuw.
+- [ ] Installeren: knop in Beheer als de browser het aanbiedt; op iPhone/iPad uitleg "Deel, Zet op beginscherm".
+- [ ] Weergave: automatisch, licht, donker; bestaande keuze in `admin-theme` blijft gelden.
+
+### A2: Aanvragen en detail
+**Bestanden:** `src/admin/pages/{Requests,RequestDetail}.tsx`, `pages/tabs/**`, `components/StatusStepper.tsx`, `lib/generatePacking.ts`, `lib/saveState.ts`, `components/SaveBar.tsx`.
+- [ ] Tests voor filteren op fase, periode, status en zoekterm.
+- [ ] Alle overgangen uit `allowedTransitions` bereikbaar; elke mutatie toont een fout als hij mislukt en draait de weergave terug.
+- [ ] Offerteregels en totalen passen op 320 px. Paklijst: rijen 56 px, voortgang blijft in beeld, afvinken direct zichtbaar en teruggedraaid bij een fout.
+
+### A3: Agenda en Inpakken
+**Bestanden:** `src/admin/pages/{Agenda,PackingLists}.tsx`, `src/admin/components/agenda/**`.
+- [ ] Maandraster op telefoon met stippen en daglijst; dagen met pijltoetsen te bedienen; legenda ook voor schermlezers.
+- [ ] Blokkeren en opheffen melden gelukt of mislukt, opheffen met "Ongedaan maken".
+
+### A4: Beheerschermen, print, inloggen
+**Bestanden:** `src/admin/pages/{ServicePackages,CocktailMenu,Availability,ServiceSettings,PrintQuote,BaseKit}.tsx`, `components/{IngredientEditor,PackingTemplateEditor}.tsx`, `auth/{Login,IdleWarning}.tsx` (alleen opmaak).
+- [ ] Recepten en sjablonen als kaartrijen onder 1024 px. Schakelaars in tokenkleuren. Print past op 375 px en blijft wit op papier.
+
+### T2: Opruimen en documentatie
+- [ ] Ongebruikte bestanden weg die door deze ombouw overbodig zijn (`BlockedDates.tsx`, `MetricCard.tsx`, oude `components/`), uitzonderingenlijst in `check-tokens.mjs` leeg en verwijderd, `CLAUDE.md` §2, §3, §6, §7 bijgewerkt.
+
+### C1: Onafhankelijke controle
+- [ ] Nieuwe subagent loopt alle eisen uit fase 4 na; bevindingen gaan terug naar bouwers tot de lijst leeg is.
