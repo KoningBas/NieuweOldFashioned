@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { AvailabilityContext } from '../lib/availability';
 import { isDateSelectable } from '../lib/availability';
 import { toDateOnly, parseDateOnly, formatDateLongNL } from '../lib/format';
+import { useHydrated } from '../lib/useHydrated';
 
 interface Props {
   /** Selected date as 'YYYY-MM-DD', or '' when nothing is picked yet. */
@@ -53,7 +54,21 @@ function isStruck(date: Date, ctx: AvailabilityContext | null): boolean {
   return ctx.blockedDates.some((b) => b.blocked_date === toDateOnly(date));
 }
 
-export function Calendar({ value, onChange, ctx, compact = false }: Props) {
+/**
+ * The month on screen depends on today, and the HTML from the build knows only
+ * the day it was made. Until the browser takes over, an empty frame of the same
+ * height (five weeks) holds the place.
+ */
+export function Calendar(props: Props) {
+  if (useHydrated()) return <MonthGrid {...props} />;
+  return (
+    <div
+      className={`rounded-xl bg-surface border border-white/10 ${props.compact ? 'min-h-[21.5rem]' : 'min-h-[25rem]'}`}
+    />
+  );
+}
+
+function MonthGrid({ value, onChange, ctx, compact = false }: Props) {
   const today = useMemo(() => new Date(), []);
   const selected = value ? parseDateOnly(value) : null;
 

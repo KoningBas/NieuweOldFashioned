@@ -47,6 +47,8 @@ function redirectAppRoots() {
 export default defineConfig({
   appType: 'mpa',
   plugins: [react(), redirectAppRoots()],
+  // The footer's year in the prerendered HTML, and in the browser until it knows better.
+  define: { __BUILD_YEAR__: JSON.stringify(new Date().getFullYear()) },
   build: {
     outDir: 'dist',
     rollupOptions: {

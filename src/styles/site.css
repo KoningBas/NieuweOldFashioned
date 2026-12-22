@@ -1,4 +1,5 @@
 @import './tokens.css';
+@import './nav.css';
 @config '../../tailwind.site.config.js';
 
 @tailwind base;
@@ -17,6 +18,17 @@ html {
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+}
+/* One focus ring for every control. Fields draw it on their own edge. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid rgb(var(--c-gold-light));
+    outline-offset: 2px;
+  }
+  /* Target of the skip link; a ring around the whole page says nothing. */
+  main:focus-visible {
+    outline: none;
   }
 }
 body {
@@ -56,10 +68,6 @@ body {
   .btn-primary:active {
     opacity: 0.9;
   }
-  .btn-primary:focus-visible {
-    outline: 2px solid rgb(var(--c-gold-light));
-    outline-offset: 2px;
-  }
   /* Disabled drops the gold entirely. Dimming the gradient left a glowing ghost
      button that still read as the thing to press. */
   .btn-primary:disabled,
@@ -89,10 +97,6 @@ body {
   .btn-ghost:active {
     opacity: 0.85;
   }
-  .btn-ghost:focus-visible {
-    outline: 2px solid rgb(var(--c-ink) / 0.7);
-    outline-offset: 2px;
-  }
 
   /* Section kicker. The negative right margin cancels the trailing letter-space
      so centred kickers sit on the true centre. */
@@ -112,6 +116,84 @@ body {
       margin-right: -0.3em;
     }
   }
+
+  /* Link inside running text. */
+  .text-link {
+    border-radius: 2px;
+    color: rgb(var(--c-gold-light));
+    text-decoration: underline;
+    text-decoration-color: rgb(var(--c-gold) / 0.4);
+    text-underline-offset: 4px;
+    white-space: nowrap;
+    transition: color 200ms ease;
+  }
+  .text-link:hover {
+    color: rgb(var(--c-ink));
+  }
+
+  /* Hero photo: darker towards the bottom and behind the text, with an amber
+     glow along the lower edge. The first layer is on top. */
+  .hero-shade {
+    background-image:
+      radial-gradient(ellipse at 50% 100%, rgb(var(--c-gold) / 0.18) 0%, transparent 60%),
+      radial-gradient(ellipse 90% 70% at 50% 50%, rgb(var(--c-surface) / 0.72) 0%, transparent 100%),
+      linear-gradient(to bottom, rgb(var(--c-surface) / 0.35) 0%, rgb(var(--c-surface) / 0.85) 100%);
+  }
+  .hero-text .eyebrow {
+    text-shadow:
+      0 1px 12px rgb(0 0 0 / 0.95),
+      0 4px 24px rgb(0 0 0 / 0.7);
+  }
+  .hero-text h1 {
+    text-shadow:
+      0 2px 6px rgb(0 0 0 / 0.95),
+      0 8px 48px rgb(0 0 0 / 0.85),
+      0 20px 80px rgb(0 0 0 / 0.6);
+  }
+  .hero-text h1 + p {
+    text-shadow:
+      0 1px 8px rgb(0 0 0 / 0.95),
+      0 4px 24px rgb(0 0 0 / 0.75),
+      0 12px 48px rgb(0 0 0 / 0.5);
+  }
+  /* Text on the left over a photo, from 1024px (home, workshop op locatie). */
+  .side-shade {
+    background-image:
+      radial-gradient(ellipse at 0% 100%, rgb(var(--c-gold) / 0.14) 0%, transparent 50%),
+      linear-gradient(
+        to right,
+        rgb(var(--c-surface) / 0.92) 0%,
+        rgb(var(--c-surface) / 0.5) 60%,
+        rgb(var(--c-surface) / 0.2) 100%
+      );
+  }
+
+  /* Runs from a visible base (src/shared/components/Reveal.tsx): without the
+     class the content is simply there. */
+  .reveal-in {
+    animation: reveal 0.6s ease;
+  }
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
 }
 
 @tailwind utilities;
+
+/* Without JavaScript nothing can open an answer or work a form, so show the
+   first and hide the second. */
+@media (scripting: none) {
+  .js-only {
+    display: none !important;
+  }
+  .faq-panel {
+    grid-template-rows: 1fr;
+  }
+  .faq-panel > * {
+    visibility: visible;
+    opacity: 1;
+  }
+}

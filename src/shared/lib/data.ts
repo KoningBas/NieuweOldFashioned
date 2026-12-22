@@ -1,10 +1,15 @@
-import { supabase } from './supabase';
 import type {
   Availability, BlockedDate, CocktailMenuItem, RequestSource, ServicePackage, ServiceSettings,
 } from '../types/db';
 
+/**
+ * Loaded on first use. The client throws at import when its env vars are
+ * missing, and the public pages are rendered at build time without them.
+ */
+const client = async () => (await import('./supabase')).supabase;
+
 export async function fetchFeaturedPackages(): Promise<ServicePackage[]> {
-  const { data, error } = await supabase
+  const { data, error } = await (await client())
     .from('service_packages')
     .select('*')
     .eq('is_active', true)
@@ -15,7 +20,7 @@ export async function fetchFeaturedPackages(): Promise<ServicePackage[]> {
 }
 
 export async function fetchFeaturedCocktails(): Promise<CocktailMenuItem[]> {
-  const { data, error } = await supabase
+  const { data, error } = await (await client())
     .from('cocktail_menu')
     .select('*')
     .eq('is_active', true)
@@ -26,7 +31,7 @@ export async function fetchFeaturedCocktails(): Promise<CocktailMenuItem[]> {
 }
 
 export async function fetchServiceSettings(): Promise<ServiceSettings> {
-  const { data, error } = await supabase.from('service_settings').select('*').limit(1).single();
+  const { data, error } = await (await client()).from('service_settings').select('*').limit(1).single();
   if (error) throw error;
   return data;
 }
@@ -49,6 +54,7 @@ export async function fetchAvailabilityContext(): Promise<{
   blockedDates: BlockedDate[];
   confirmedRequests: ConfirmedEventDate[];
 }> {
+  const supabase = await client();
   const [availabilityRes, blockedRes, confirmedRes] = await Promise.all([
     supabase.from('availability').select('*'),
     supabase.from('blocked_dates').select('*'),
@@ -65,6 +71,13 @@ export async function fetchAvailabilityContext(): Promise<{
       event_date: r.event_date,
     })),
   };
+}
+
+/** Regular opening hours, one row per weekday. */
+export async function fetchOpeningHours(): Promise<Availability[]> {
+  const { data, error } = await (await client()).from('availability').select('*');
+  if (error) throw error;
+  return data ?? [];
 }
 
 export interface NewQuoteRequest {
@@ -91,7 +104,7 @@ export interface NewQuoteRequest {
 
 /** Every workshop package: the two bar arrangements plus the on-location one. */
 export async function fetchWorkshopPackages(): Promise<ServicePackage[]> {
-  const { data, error } = await supabase
+  const { data, error } = await (await client())
     .from('service_packages')
     .select('*')
     .eq('is_active', true)
@@ -101,6 +114,6 @@ export async function fetchWorkshopPackages(): Promise<ServicePackage[]> {
 }
 
 export async function submitQuoteRequest(payload: NewQuoteRequest): Promise<void> {
-  const { error } = await supabase.from('quote_requests').insert({ ...payload, status: 'new' });
+  const { error } = await (await client()).from('quote_requests').insert({ ...payload, status: 'new' });
   if (error) throw error;
 }

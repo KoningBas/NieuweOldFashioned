@@ -1,21 +1,10 @@
 [
-  "index.html",
-  "src/home/home.css",
-  "src/locatie/components/AboutSection.tsx",
-  "src/locatie/components/FaqSection.tsx",
-  "src/locatie/components/Hero.tsx",
   "src/locatie/components/QuoteWizard/QuoteWizard.tsx",
   "src/locatie/components/QuoteWizard/Step1Package.tsx",
   "src/locatie/components/QuoteWizard/StepIndicator.tsx",
-  "src/locatie/components/SfeerSection.tsx",
   "src/privacy/App.tsx",
   "src/shared/components/Calendar.tsx",
   "src/shared/components/KaartDialog.tsx",
-  "src/shared/components/Nav.tsx",
-  "src/workshops/components/AboutSection.tsx",
   "src/workshops/components/ArrangementenSection.tsx",
-  "src/workshops/components/FaqSection.tsx",
-  "src/workshops/components/Hero.tsx",
-  "src/workshops/components/ReserveringSection.tsx",
-  "src/workshops/components/SfeerSection.tsx"
+  "src/workshops/components/ReserveringSection.tsx"
 ]

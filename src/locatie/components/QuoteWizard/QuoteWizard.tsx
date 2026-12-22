@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { fetchAvailabilityContext, fetchFeaturedPackages, fetchServiceSettings, submitQuoteRequest } from '../../../shared/lib/data';
 import type { Availability, BlockedDate, ServicePackage, ServiceSettings } from '../../../shared/types/db';
 import type { ConfirmedEventDate } from '../../../shared/lib/data';
+import { FormNoScript } from '../../../shared/components/FormNoScript';
 import { computeQuote, QuoteValidationError } from '../../../shared/lib/quote';
 import { StepIndicator } from './StepIndicator';
 import { Step1Package } from './Step1Package';
@@ -134,72 +135,75 @@ export function QuoteWizard() {
         <p className="eyebrow mb-3 md:mb-4">Offerte aanvragen</p>
         <h2 className="font-heading text-3xl md:text-5xl tracking-[-0.02em] text-balance mb-6 md:mb-12">Vraag direct een offerte aan</h2>
 
-        <StepIndicator current={state.step} />
+        <FormNoScript />
+        <div className="js-only">
+          <StepIndicator current={state.step} />
 
-        <div className="rounded-2xl bg-surface border border-white/10 p-5 md:p-10 shadow-[0_25px_60px_-20px_rgba(0,0,0,0.6)]">
-          {state.step === 1 && (
-            <Step1Package
-              packages={packages}
-              selectedPackageId={state.packageId}
-              eventType={state.eventType}
-              onSelectPackage={(id) => setState((s) => ({ ...s, packageId: id }))}
-              onEventTypeChange={(value) => setState((s) => ({ ...s, eventType: value }))}
-              onNext={() => setState((s) => ({ ...s, step: 2 }))}
-            />
-          )}
-          {state.step === 2 && selectedPackage && (
-            <Step2Counts
-              pkg={selectedPackage}
-              guestCount={state.guestCount}
-              cocktailCount={state.cocktailCount}
-              onGuestCountChange={(v) => setState((s) => ({ ...s, guestCount: v }))}
-              onCocktailCountChange={(v) => setState((s) => ({ ...s, cocktailCount: v }))}
-              onNext={() => setState((s) => ({ ...s, step: 3 }))}
-              onBack={() => setState((s) => ({ ...s, step: 1 }))}
-            />
-          )}
-          {state.step === 3 && (
-            <Step3DateLocation
-              eventDate={state.eventDate}
-              eventTime={state.eventTime}
-              eventCity={state.eventCity}
-              eventPostcode={state.eventPostcode}
-              distanceKm={state.distanceKm}
-              availabilityCtx={availabilityCtx}
-              onDateChange={(v) => setState((s) => ({ ...s, eventDate: v }))}
-              onTimeChange={(v) => setState((s) => ({ ...s, eventTime: v }))}
-              onCityChange={(v) => setState((s) => ({ ...s, eventCity: v }))}
-              onPostcodeChange={(v) => setState((s) => ({ ...s, eventPostcode: v }))}
-              onDistanceChange={(v) => setState((s) => ({ ...s, distanceKm: v }))}
-              onNext={() => setState((s) => ({ ...s, step: 4 }))}
-              onBack={() => setState((s) => ({ ...s, step: 2 }))}
-            />
-          )}
-          {state.step === 4 && !submitted && (
-            <Step4Contact
-              fullName={state.fullName}
-              email={state.email}
-              phone={state.phone}
-              specialRequests={state.specialRequests}
-              onFullNameChange={(v) => setState((s) => ({ ...s, fullName: v }))}
-              onEmailChange={(v) => setState((s) => ({ ...s, email: v }))}
-              onPhoneChange={(v) => setState((s) => ({ ...s, phone: v }))}
-              onSpecialRequestsChange={(v) => setState((s) => ({ ...s, specialRequests: v }))}
-              onSubmit={handleSubmit}
-              onBack={() => setState((s) => ({ ...s, step: 3 }))}
-              submitting={submitting}
-              ready={selectedPackage !== null && availabilityCtx !== null}
-              submitError={submitError}
-            />
-          )}
-          {submitted && (
-            <div className="text-center py-10">
-              <h3 className="font-heading text-3xl text-gold-light mb-4">Je aanvraag is binnen</h3>
-              <p className="text-white text-lg max-w-md mx-auto leading-[1.7]">
-                Bedankt, {state.fullName}. We hebben je aanvraag ontvangen en nemen zo snel mogelijk contact met je op.
-              </p>
-            </div>
-          )}
+          <div className="rounded-2xl bg-surface border border-white/10 p-5 md:p-10 shadow-[0_25px_60px_-20px_rgba(0,0,0,0.6)]">
+            {state.step === 1 && (
+              <Step1Package
+                packages={packages}
+                selectedPackageId={state.packageId}
+                eventType={state.eventType}
+                onSelectPackage={(id) => setState((s) => ({ ...s, packageId: id }))}
+                onEventTypeChange={(value) => setState((s) => ({ ...s, eventType: value }))}
+                onNext={() => setState((s) => ({ ...s, step: 2 }))}
+              />
+            )}
+            {state.step === 2 && selectedPackage && (
+              <Step2Counts
+                pkg={selectedPackage}
+                guestCount={state.guestCount}
+                cocktailCount={state.cocktailCount}
+                onGuestCountChange={(v) => setState((s) => ({ ...s, guestCount: v }))}
+                onCocktailCountChange={(v) => setState((s) => ({ ...s, cocktailCount: v }))}
+                onNext={() => setState((s) => ({ ...s, step: 3 }))}
+                onBack={() => setState((s) => ({ ...s, step: 1 }))}
+              />
+            )}
+            {state.step === 3 && (
+              <Step3DateLocation
+                eventDate={state.eventDate}
+                eventTime={state.eventTime}
+                eventCity={state.eventCity}
+                eventPostcode={state.eventPostcode}
+                distanceKm={state.distanceKm}
+                availabilityCtx={availabilityCtx}
+                onDateChange={(v) => setState((s) => ({ ...s, eventDate: v }))}
+                onTimeChange={(v) => setState((s) => ({ ...s, eventTime: v }))}
+                onCityChange={(v) => setState((s) => ({ ...s, eventCity: v }))}
+                onPostcodeChange={(v) => setState((s) => ({ ...s, eventPostcode: v }))}
+                onDistanceChange={(v) => setState((s) => ({ ...s, distanceKm: v }))}
+                onNext={() => setState((s) => ({ ...s, step: 4 }))}
+                onBack={() => setState((s) => ({ ...s, step: 2 }))}
+              />
+            )}
+            {state.step === 4 && !submitted && (
+              <Step4Contact
+                fullName={state.fullName}
+                email={state.email}
+                phone={state.phone}
+                specialRequests={state.specialRequests}
+                onFullNameChange={(v) => setState((s) => ({ ...s, fullName: v }))}
+                onEmailChange={(v) => setState((s) => ({ ...s, email: v }))}
+                onPhoneChange={(v) => setState((s) => ({ ...s, phone: v }))}
+                onSpecialRequestsChange={(v) => setState((s) => ({ ...s, specialRequests: v }))}
+                onSubmit={handleSubmit}
+                onBack={() => setState((s) => ({ ...s, step: 3 }))}
+                submitting={submitting}
+                ready={selectedPackage !== null && availabilityCtx !== null}
+                submitError={submitError}
+              />
+            )}
+            {submitted && (
+              <div className="text-center py-10">
+                <h3 className="font-heading text-3xl text-gold-light mb-4">Je aanvraag is binnen</h3>
+                <p className="text-white text-lg max-w-md mx-auto leading-[1.7]">
+                  Bedankt, {state.fullName}. We hebben je aanvraag ontvangen en nemen zo snel mogelijk contact met je op.
+                </p>
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </section>

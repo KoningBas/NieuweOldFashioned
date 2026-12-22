@@ -5,9 +5,6 @@
  * the Google Business Profile: the same spelling, the same punctuation, on
  * every page. They used to live in eight files and had already drifted — the
  * privacy page carried a different mailbox than the rest of the site.
- *
- * The homepage (index.html) is still a static file and cannot import this. Its
- * footer carries a hand-written copy; change one, change both.
  */
 
 export const BEDRIJFSNAAM = 'The Old Fashioned';

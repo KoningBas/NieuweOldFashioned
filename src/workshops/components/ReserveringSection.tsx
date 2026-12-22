@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Calendar } from '../../shared/components/Calendar';
+import { FormNoScript } from '../../shared/components/FormNoScript';
 import {
   fetchAvailabilityContext, fetchServiceSettings, fetchWorkshopPackages, submitQuoteRequest,
 } from '../../shared/lib/data';
@@ -156,7 +157,8 @@ export function ReserveringSection() {
           </p>
         </div>
 
-        <div className="rounded-2xl bg-surface border border-white/10 p-4 md:p-7 shadow-[0_25px_60px_-20px_rgba(0,0,0,0.6)]">
+        <FormNoScript />
+        <div className="js-only rounded-2xl bg-surface border border-white/10 p-4 md:p-7 shadow-[0_25px_60px_-20px_rgba(0,0,0,0.6)]">
           {verstuurd ? (
             <Bevestiging naam={form.naam.trim()} gekopieerd={gekopieerd} onKopieer={kopieer} onOpnieuw={opnieuw} />
           ) : (
