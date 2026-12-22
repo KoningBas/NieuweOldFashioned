@@ -1,207 +1,197 @@
-import { useEffect, useState } from 'react';
-import { fetchAvailabilityContext, fetchFeaturedPackages, fetchServiceSettings, submitQuoteRequest } from '../../../shared/lib/data';
-import type { Availability, BlockedDate, ServicePackage, ServiceSettings } from '../../../shared/types/db';
-import type { ConfirmedEventDate } from '../../../shared/lib/data';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Button } from '../../../shared/components/Button';
+import { ContactText } from '../../../shared/components/ContactText';
 import { FormNoScript } from '../../../shared/components/FormNoScript';
-import { computeQuote, QuoteValidationError } from '../../../shared/lib/quote';
-import { StepIndicator } from './StepIndicator';
+import { SectionHeading } from '../../../shared/components/SectionHeading';
+import { StepIndicator } from '../../../shared/components/StepIndicator';
+import { EMAIL, TELEFOON } from '../../../shared/lib/contact';
+import {
+  fetchAvailabilityContext, fetchFeaturedPackages, fetchServiceSettings, submitQuoteRequest,
+} from '../../../shared/lib/data';
+import { useResource, withTimeout } from '../../../shared/lib/useResource';
 import { Step1Package } from './Step1Package';
 import { Step2Counts } from './Step2Counts';
 import { Step3DateLocation } from './Step3DateLocation';
 import { Step4Contact } from './Step4Contact';
+import {
+  buildQuoteRequest, EMPTY_REQUEST, firstInvalidStep, STEPS, validateStep, type Planning, type WizardState,
+} from './wizard';
 
-export interface WizardState {
-  step: number;
-  packageId: string | null;
-  eventType: string;
-  guestCount: number;
-  cocktailCount: number;
-  eventDate: string;
-  eventTime: string;
-  eventCity: string;
-  eventPostcode: string;
-  distanceKm: number;
-  fullName: string;
-  email: string;
-  phone: string;
-  specialRequests: string;
+const TITLES = ['Kies je pakket', 'Aantal gasten en cocktails', 'Datum, tijd en locatie', 'Jouw gegevens'];
+const LAST_STEP = STEPS.length;
+const STEP_ID = 'offerte-stap';
+const THANKS_ID = 'offerte-bedankt';
+
+async function loadPlanning(): Promise<Planning> {
+  const [settings, availability] = await Promise.all([fetchServiceSettings(), fetchAvailabilityContext()]);
+  return { ...availability, settings };
 }
 
-const INITIAL_STATE: WizardState = {
-  step: 1,
-  packageId: null,
-  eventType: '',
-  guestCount: 0,
-  cocktailCount: 0,
-  eventDate: '',
-  eventTime: '',
-  eventCity: '',
-  eventPostcode: '',
-  distanceKm: 5,
-  fullName: '',
-  email: '',
-  phone: '',
-  specialRequests: '',
-};
+/** Under the fixed header does not count as in view. */
+const HEADER_HEIGHT = 80;
+function isInView(el: Element): boolean {
+  const { top, bottom } = el.getBoundingClientRect();
+  return top >= HEADER_HEIGHT && bottom <= window.innerHeight;
+}
+
+/** The first field with a mistake, or the button in the group that has one. */
+function focusFirstError(root: HTMLElement) {
+  const found = root.querySelector<HTMLElement>('[aria-invalid="true"], [data-invalid]');
+  const target = found?.matches('[data-invalid]') ? (found.querySelector('button') ?? found) : found;
+  target?.focus({ preventScroll: true });
+  if (target && !isInView(target)) target.scrollIntoView({ block: 'center' });
+}
 
 export function QuoteWizard() {
-  const [packages, setPackages] = useState<ServicePackage[]>([]);
-  const [state, setState] = useState<WizardState>(INITIAL_STATE);
-  const [submitted, setSubmitted] = useState(false);
+  // Both on-location services run through this wizard: bartending and the
+  // workshop. No pre-selection, since neither is the default. The package's
+  // price_unit drives the counts step and the estimate.
+  const packages = useResource(fetchFeaturedPackages);
+  const planning = useResource(loadPlanning);
+
+  const [state, setState] = useState<WizardState>(EMPTY_REQUEST);
+  const [step, setStep] = useState(1);
+  /** Mistakes stay quiet until the visitor asks for the next step. */
+  const [checked, setChecked] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState<string | null>(null);
-  const [availabilityCtx, setAvailabilityCtx] = useState<{
-    availability: Availability[]; blockedDates: BlockedDate[]; settings: ServiceSettings; confirmedRequests: ConfirmedEventDate[];
-  } | null>(null);
+  const [submitFailed, setSubmitFailed] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  /** Where the focus goes once the next screen is drawn. A new object each time, so asking twice works. */
+  const [focus, setFocus] = useState<{ on: 'title' | 'error' } | null>(null);
+
+  const wizard = useRef<HTMLDivElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  // State arrives a render too late for the second click of a double click.
+  const sending = useRef(false);
+  const requestId = useRef<string>(undefined);
+
+  const planningData = planning.resource.status === 'ready' ? planning.resource.data : null;
+  const pkg = packages.resource.status === 'ready'
+    ? (packages.resource.data.find((p) => p.id === state.packageId) ?? null)
+    : null;
+  const errors = checked ? validateStep(step, state, { pkg, planning: planningData }) : {};
 
   useEffect(() => {
-    // Both on-location services run through this wizard: bartending and the
-    // workshop. The guest picks one on step 1 — no pre-selection, since neither
-    // is the default. Each package carries its own price_unit, which drives the
-    // counts step and the quote total downstream.
-    fetchFeaturedPackages().then((pkgs) => {
-      setPackages(pkgs);
-    }).catch((err) => {
-      console.error('Failed to load featured packages', err);
-      setPackages([]);
-    });
-  }, []);
+    if (focus === null || !wizard.current) return;
+    if (focus.on === 'error') {
+      focusFirstError(wizard.current);
+      return;
+    }
+    title.current?.focus({ preventScroll: true });
+    if (title.current && !isInView(title.current)) wizard.current.scrollIntoView();
+  }, [focus]);
 
-  useEffect(() => {
-    Promise.all([fetchServiceSettings(), fetchAvailabilityContext()])
-      .then(([settingsData, ctx]) => {
-        setAvailabilityCtx({ ...ctx, settings: settingsData });
-      })
-      .catch((err) => {
-        console.error('Failed to load service settings / availability', err);
-      });
-  }, []);
+  function update(patch: Partial<WizardState>) {
+    setState((s) => ({ ...s, ...patch }));
+    // Different contents make a different request.
+    requestId.current = undefined;
+  }
 
-  const selectedPackage = packages.find((p) => p.id === state.packageId) ?? null;
+  function show(next: number, on: 'title' | 'error') {
+    setStep(next);
+    setChecked(on === 'error');
+    setSubmitFailed(false);
+    setFocus({ on });
+  }
 
-  // Final step submits directly (no separate summary/overview screen). The price
-  // estimate is no longer shown to the guest, but we still compute it here so the
-  // request stored server-side keeps its estimated_total.
-  async function handleSubmit() {
-    if (submitting || !selectedPackage || !availabilityCtx) return;
-
-    let estimatedTotal: number;
+  async function send() {
+    sending.current = true;
+    setSubmitting(true);
+    setSubmitFailed(false);
     try {
-      const breakdown = computeQuote(selectedPackage, availabilityCtx.settings, {
-        cocktailCount: state.cocktailCount,
-        guestCount: state.guestCount,
-        distanceKm: state.distanceKm,
-      });
-      estimatedTotal = breakdown.total;
-    } catch (err) {
-      if (err instanceof QuoteValidationError) {
-        setSubmitError(err.message);
+      // The date may have been booked or blocked since the page loaded.
+      const latest = await withTimeout(loadPlanning());
+      planning.replace(latest);
+      const invalid = firstInvalidStep(state, { pkg, planning: latest });
+      if (invalid !== null || pkg === null) {
+        show(invalid ?? 1, 'error');
         return;
       }
-      throw err;
-    }
-
-    setSubmitting(true);
-    setSubmitError(null);
-    try {
-      await submitQuoteRequest({
-        full_name: state.fullName,
-        email: state.email,
-        phone: state.phone,
-        event_type: state.eventType,
-        guest_count: state.guestCount,
-        cocktail_count: state.cocktailCount,
-        package_id: selectedPackage.id,
-        event_date: state.eventDate,
-        event_time: state.eventTime || null,
-        event_city: state.eventCity,
-        event_postcode: state.eventPostcode,
-        distance_km: state.distanceKm,
-        estimated_total: estimatedTotal,
-        special_requests: state.specialRequests || null,
-      });
+      // Older browsers lack randomUUID; the database then makes the id.
+      requestId.current ??= crypto.randomUUID?.();
+      await withTimeout(submitQuoteRequest({ id: requestId.current, ...buildQuoteRequest(state, pkg, latest.settings) }));
       setSubmitted(true);
+      setFocus({ on: 'title' });
     } catch (err) {
       console.error('Failed to submit quote request', err);
-      setSubmitError('Er ging iets mis bij het versturen. Probeer het opnieuw.');
+      setSubmitFailed(true);
     } finally {
+      sending.current = false;
       setSubmitting(false);
     }
   }
 
+  function next(e: FormEvent) {
+    e.preventDefault();
+    if (sending.current) return;
+    // Settings can arrive late, so an earlier step may have gone wrong meanwhile.
+    const invalid = firstInvalidStep(state, { pkg, planning: planningData });
+    if (invalid !== null && invalid <= step) show(invalid, 'error');
+    else if (step === LAST_STEP) void send();
+    else show(step + 1, 'title');
+  }
+
+  const stepProps = { state, errors, onChange: update };
+
   return (
-    <section id="offerte" className="py-8 md:py-28 px-5 md:px-10">
-      <div className="max-w-4xl mx-auto">
-        <p className="eyebrow mb-3 md:mb-4">Offerte aanvragen</p>
-        <h2 className="font-heading text-3xl md:text-5xl tracking-[-0.02em] text-balance mb-6 md:mb-12">Vraag direct een offerte aan</h2>
+    <section id="offerte" className="scroll-mt-24 px-5 py-8 md:px-10 md:py-28">
+      <div className="mx-auto max-w-4xl">
+        <div className="mb-6 md:mb-12">
+          <SectionHeading eyebrow="Offerte aanvragen" title="Vraag direct een offerte aan" />
+        </div>
 
         <FormNoScript />
-        <div className="js-only">
-          <StepIndicator current={state.step} />
+        <div ref={wizard} className="js-only scroll-mt-24">
+          <StepIndicator id={STEP_ID} steps={STEPS} current={step} />
 
-          <div className="rounded-2xl bg-surface border border-white/10 p-5 md:p-10 shadow-[0_25px_60px_-20px_rgba(0,0,0,0.6)]">
-            {state.step === 1 && (
-              <Step1Package
-                packages={packages}
-                selectedPackageId={state.packageId}
-                eventType={state.eventType}
-                onSelectPackage={(id) => setState((s) => ({ ...s, packageId: id }))}
-                onEventTypeChange={(value) => setState((s) => ({ ...s, eventType: value }))}
-                onNext={() => setState((s) => ({ ...s, step: 2 }))}
-              />
-            )}
-            {state.step === 2 && selectedPackage && (
-              <Step2Counts
-                pkg={selectedPackage}
-                guestCount={state.guestCount}
-                cocktailCount={state.cocktailCount}
-                onGuestCountChange={(v) => setState((s) => ({ ...s, guestCount: v }))}
-                onCocktailCountChange={(v) => setState((s) => ({ ...s, cocktailCount: v }))}
-                onNext={() => setState((s) => ({ ...s, step: 3 }))}
-                onBack={() => setState((s) => ({ ...s, step: 1 }))}
-              />
-            )}
-            {state.step === 3 && (
-              <Step3DateLocation
-                eventDate={state.eventDate}
-                eventTime={state.eventTime}
-                eventCity={state.eventCity}
-                eventPostcode={state.eventPostcode}
-                distanceKm={state.distanceKm}
-                availabilityCtx={availabilityCtx}
-                onDateChange={(v) => setState((s) => ({ ...s, eventDate: v }))}
-                onTimeChange={(v) => setState((s) => ({ ...s, eventTime: v }))}
-                onCityChange={(v) => setState((s) => ({ ...s, eventCity: v }))}
-                onPostcodeChange={(v) => setState((s) => ({ ...s, eventPostcode: v }))}
-                onDistanceChange={(v) => setState((s) => ({ ...s, distanceKm: v }))}
-                onNext={() => setState((s) => ({ ...s, step: 4 }))}
-                onBack={() => setState((s) => ({ ...s, step: 2 }))}
-              />
-            )}
-            {state.step === 4 && !submitted && (
-              <Step4Contact
-                fullName={state.fullName}
-                email={state.email}
-                phone={state.phone}
-                specialRequests={state.specialRequests}
-                onFullNameChange={(v) => setState((s) => ({ ...s, fullName: v }))}
-                onEmailChange={(v) => setState((s) => ({ ...s, email: v }))}
-                onPhoneChange={(v) => setState((s) => ({ ...s, phone: v }))}
-                onSpecialRequestsChange={(v) => setState((s) => ({ ...s, specialRequests: v }))}
-                onSubmit={handleSubmit}
-                onBack={() => setState((s) => ({ ...s, step: 3 }))}
-                submitting={submitting}
-                ready={selectedPackage !== null && availabilityCtx !== null}
-                submitError={submitError}
-              />
-            )}
-            {submitted && (
-              <div className="text-center py-10">
-                <h3 className="font-heading text-3xl text-gold-light mb-4">Je aanvraag is binnen</h3>
-                <p className="text-white text-lg max-w-md mx-auto leading-[1.7]">
-                  Bedankt, {state.fullName}. We hebben je aanvraag ontvangen en nemen zo snel mogelijk contact met je op.
+          <div className="rounded-card border border-white/10 bg-surface p-5 shadow-panel md:p-10">
+            {submitted ? (
+              <div className="py-10 text-center">
+                <h3 ref={title} tabIndex={-1} aria-describedby={THANKS_ID} className="mb-4 font-heading text-3xl text-gold-light outline-none">
+                  Je aanvraag is binnen
+                </h3>
+                <p id={THANKS_ID} className="mx-auto max-w-md text-balance text-lg leading-[1.7] text-white [overflow-wrap:anywhere]">
+                  Bedankt, {state.fullName.trim()}. We hebben je aanvraag ontvangen en nemen zo snel mogelijk contact met je op.
                 </p>
               </div>
+            ) : (
+              <form noValidate onSubmit={next}>
+                <h3 ref={title} tabIndex={-1} aria-describedby={STEP_ID} className="mb-4 font-heading text-base outline-none md:mb-6 md:text-3xl">
+                  {TITLES[step - 1]}
+                </h3>
+
+                {step === 1 && <Step1Package {...stepProps} packages={packages.resource} onRetry={packages.retry} />}
+                {step === 2 && pkg && <Step2Counts {...stepProps} pkg={pkg} planning={planningData} />}
+                {step === 3 && <Step3DateLocation {...stepProps} planning={planning.resource} onRetry={planning.retry} />}
+                {step === 4 && <Step4Contact {...stepProps} />}
+
+                {submitFailed && (
+                  <p role="alert" className="mt-5 text-base leading-[1.6] text-danger md:mt-6">
+                    <ContactText>
+                      {`Het versturen is niet gelukt. Alles wat je hebt ingevuld, staat er nog. Probeer het opnieuw, mail ${EMAIL} of bel ${TELEFOON}.`}
+                    </ContactText>
+                  </p>
+                )}
+
+                <div className="mt-6 flex gap-4 md:mt-10">
+                  {step > 1 && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      aria-disabled={submitting}
+                      onClick={() => !submitting && show(step - 1, 'title')}
+                      className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+                    >
+                      Terug
+                    </Button>
+                  )}
+                  {/* aria-disabled instead of disabled: the button keeps the focus while it waits. */}
+                  <Button type="submit" size="sm" aria-disabled={submitting} className={step === 1 ? 'w-full md:w-auto' : ''}>
+                    {step < LAST_STEP ? 'Verder' : submitting ? 'Versturen…' : 'Verstuur aanvraag'}
+                  </Button>
+                </div>
+                <p role="status" className="sr-only">{submitting && 'We versturen je aanvraag.'}</p>
+              </form>
             )}
           </div>
         </div>

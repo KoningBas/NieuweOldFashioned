@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { AvailabilityContext } from '../lib/availability';
 import { isDateSelectable } from '../lib/availability';
 import { toDateOnly, parseDateOnly, formatDateLongNL } from '../lib/format';
+import { addMonths, monthWeeks, moveDay, startOfMonth } from '../lib/calendar';
 import { useHydrated } from '../lib/useHydrated';
 
 interface Props {
@@ -13,25 +14,24 @@ interface Props {
   /** Tighter cells and padding, for forms where the calendar sits beside other
    *  fields rather than owning its own wizard step. */
   compact?: boolean;
+  /** Marks the day that takes the focus as invalid. */
+  invalid?: boolean;
+  /** Id of the text that says what is wrong. */
+  describedBy?: string;
 }
 
-const WEEKDAY_LABELS = ['Zo', 'Ma', 'Di', 'Wo', 'Do', 'Vr', 'Za'];
+// Below 640px seven days of 44px only fit without side padding, so there the
+// calendar is a band: give it a wrapper that reaches the edges of its card.
+const FRAME = 'border-y border-line bg-surface sm:rounded-card sm:border-x';
+
+const WEEKDAY_LABELS = ['Ma', 'Di', 'Wo', 'Do', 'Vr', 'Za', 'Zo'];
 const MONTH_YEAR = new Intl.DateTimeFormat('nl-NL', { month: 'long', year: 'numeric' });
 
-function startOfMonth(d: Date): Date {
-  return new Date(d.getFullYear(), d.getMonth(), 1);
-}
 function sameDay(a: Date, b: Date): boolean {
-  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+  return toDateOnly(a) === toDateOnly(b);
 }
 function sameMonth(a: Date, b: Date): boolean {
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth();
-}
-function addDays(d: Date, n: number): Date {
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
-}
-function addMonths(d: Date, n: number): Date {
-  return new Date(d.getFullYear(), d.getMonth() + n, d.getDate());
 }
 function capitalize(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
@@ -63,25 +63,14 @@ export function Calendar(props: Props) {
   if (useHydrated()) return <MonthGrid {...props} />;
   return (
     <div
-      className={`rounded-xl bg-surface border border-white/10 ${props.compact ? 'min-h-[21.5rem]' : 'min-h-[25rem]'}`}
+      className={`${FRAME} ${props.compact ? 'min-h-[22rem]' : 'min-h-[25rem]'}`}
     />
   );
 }
 
-function MonthGrid({ value, onChange, ctx, compact = false }: Props) {
+function MonthGrid({ value, onChange, ctx, compact = false, invalid = false, describedBy }: Props) {
   const today = useMemo(() => new Date(), []);
   const selected = value ? parseDateOnly(value) : null;
-
-  // Every place the calendar reaches for an accent colour, in one spot.
-  const accent = {
-    rand: 'border-white/10',
-    chroom: 'text-muted',
-    knopHover: 'hover:bg-white/5 hover:text-gold-light',
-    gekozen: 'bg-gold text-surface font-semibold shadow-[0_2px_10px_-2px_rgba(200,146,42,0.7)]',
-    beschikbaar: 'text-white hover:bg-gold/15 hover:text-gold-light',
-    vandaag: 'bg-gold-light',
-    focus: 'focus-visible:outline-gold-light',
-  };
 
   // The month currently on screen, and the day that owns keyboard focus.
   const [view, setView] = useState<Date>(() => startOfMonth(selected ?? today));
@@ -124,141 +113,110 @@ function MonthGrid({ value, onChange, ctx, compact = false }: Props) {
     setFocusDate(date);
   }
 
-  function onKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
-    let next: Date | null = null;
-    switch (e.key) {
-      case 'ArrowLeft': next = addDays(focusDate, -1); break;
-      case 'ArrowRight': next = addDays(focusDate, 1); break;
-      case 'ArrowUp': next = addDays(focusDate, -7); break;
-      case 'ArrowDown': next = addDays(focusDate, 7); break;
-      case 'Home': next = addDays(focusDate, -focusDate.getDay()); break;
-      case 'End': next = addDays(focusDate, 6 - focusDate.getDay()); break;
-      case 'PageUp': next = addMonths(focusDate, -1); break;
-      case 'PageDown': next = addMonths(focusDate, 1); break;
-      default: return;
-    }
+  function onKeyDown(e: React.KeyboardEvent) {
+    const next = moveDay(e.key, focusDate);
+    if (next === null) return;
     e.preventDefault();
     moveFocus(next);
   }
 
-  // Build the leading blanks + numbered days for the visible month.
-  const first = startOfMonth(view);
-  const offset = first.getDay(); // 0 = Sunday
-  const daysInMonth = new Date(view.getFullYear(), view.getMonth() + 1, 0).getDate();
-  const cells: (Date | null)[] = [];
-  for (let i = 0; i < offset; i++) cells.push(null);
-  for (let d = 1; d <= daysInMonth; d++) cells.push(new Date(view.getFullYear(), view.getMonth(), d));
-
-  // A role="grid" whose cells are not wrapped in rows is a malformed grid to a
-  // screen reader. The row elements carry display:contents, so the seven-column
-  // layout below is unchanged.
-  const weeks: (Date | null)[][] = [];
-  for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+  const monthName = capitalize(MONTH_YEAR.format(view));
+  const monthButton = `grid h-11 w-11 place-items-center rounded-full text-muted transition-colors duration-base hover:bg-white/5 hover:text-gold-light disabled:cursor-not-allowed disabled:opacity-25 disabled:hover:bg-transparent`;
 
   return (
-    <div className={`rounded-xl bg-surface border ${accent.rand} select-none ${compact ? 'p-3' : 'p-4 md:p-5'}`}>
+    <div className={`${FRAME} select-none py-3 ${compact ? 'sm:px-3' : 'sm:px-4 md:p-5'}`}>
       {/* Month navigation */}
-      <div className={`flex items-center justify-between ${compact ? 'mb-1.5' : 'mb-3'}`}>
+      <div className={`flex items-center justify-between ${compact ? 'mb-1' : 'mb-3'}`}>
         <button
           type="button"
           onClick={() => canGoPrev && showMonth(addMonths(view, -1))}
           disabled={!canGoPrev}
           aria-label="Vorige maand"
-          className={`grid place-items-center rounded-full ${accent.chroom} ${accent.knopHover} transition-colors duration-200 disabled:opacity-25 disabled:cursor-not-allowed disabled:hover:bg-transparent focus-visible:outline focus-visible:outline-2 ${accent.focus} focus-visible:outline-offset-2 ${compact ? 'h-10 w-10' : 'h-11 w-11'}`}
+          className={monthButton}
         >
           <ChevronLeft />
         </button>
         <div aria-live="polite" className={`font-heading text-white tracking-wide ${compact ? 'text-base' : 'text-lg md:text-xl'}`}>
-          {capitalize(MONTH_YEAR.format(view))}
+          {monthName}
         </div>
         <button
           type="button"
           onClick={() => showMonth(addMonths(view, 1))}
           aria-label="Volgende maand"
-          className={`grid place-items-center rounded-full ${accent.chroom} ${accent.knopHover} transition-colors duration-200 focus-visible:outline focus-visible:outline-2 ${accent.focus} focus-visible:outline-offset-2 ${compact ? 'h-10 w-10' : 'h-11 w-11'}`}
+          className={monthButton}
         >
           <ChevronRight />
         </button>
       </div>
 
-      {/* Weekday header */}
       {/* Sighted shorthand only: it sits outside the grid, where a row would be
           invalid, and every day button already announces its full date. */}
-      <div className="grid grid-cols-7 mb-1" aria-hidden="true">
+      <div className="mb-1 grid grid-cols-7" aria-hidden="true">
         {WEEKDAY_LABELS.map((w) => (
-          <div
-            key={w}
-            className={`text-center text-xs font-medium uppercase tracking-wider ${accent.chroom} ${compact ? 'py-0.5' : 'py-1.5'}`}
-          >
+          <div key={w} className={`text-center text-sm font-medium uppercase tracking-wider text-muted ${compact ? 'py-0.5' : 'py-1.5'}`}>
             {w}
           </div>
         ))}
       </div>
 
-      {/* Day grid */}
-      <div
-        ref={gridRef}
-        role="grid"
-        aria-label={`Kies een datum in ${capitalize(MONTH_YEAR.format(view))}`}
-        onKeyDown={onKeyDown}
-        className="grid grid-cols-7 gap-0.5"
-      >
-        {weeks.map((week, wi) => (
-        <div key={`w${wi}`} role="row" className="contents">
-        {week.map((date, i) => {
-          if (!date) return <div key={`b${wi}-${i}`} role="gridcell" aria-hidden="true" />;
+      {/* Day grid. A role="grid" whose cells are not in rows is malformed to a
+          screen reader; the row elements carry display:contents, so the layout
+          stays seven columns. */}
+      <div ref={gridRef} role="grid" aria-label={`Kies een datum in ${monthName}`} className="grid grid-cols-7 gap-y-0.5">
+        {monthWeeks(view).map((week, wi) => (
+          <div key={wi} role="row" className="contents">
+            {week.map((date, i) => {
+              if (!date) return <div key={`leeg-${i}`} role="gridcell" aria-hidden="true" />;
 
-          const selectable = ctx ? isDateSelectable(date, ctx) : false;
-          const isSelected = selected != null && sameDay(date, selected);
-          const struck = !selectable && isStruck(date, ctx);
-          const isToday = sameDay(date, today);
-          const isFocusDay = sameDay(date, focusDate);
+              const iso = toDateOnly(date);
+              const selectable = ctx ? isDateSelectable(date, ctx) : false;
+              const isSelected = selected !== null && sameDay(date, selected);
+              const struck = !selectable && isStruck(date, ctx);
+              const isToday = sameDay(date, today);
+              const ownsFocus = sameDay(date, focusDate);
 
-          let stateClass: string;
-          if (isSelected) {
-            stateClass = accent.gekozen;
-          } else if (selectable) {
-            stateClass = accent.beschikbaar;
-          } else if (struck) {
-            stateClass = 'text-muted line-through decoration-muted/80 cursor-not-allowed';
-          } else {
-            stateClass = 'text-white/45 cursor-not-allowed';
-          }
+              // A shape for every state, not only a shade: filled, circled,
+              // struck through, or a bare dimmed number.
+              let look: string;
+              if (isSelected) look = 'bg-gold font-semibold text-on-gold';
+              else if (selectable) look = 'border border-field font-semibold text-white group-hover:bg-gold/15 group-hover:text-gold-light';
+              else if (struck) look = 'text-muted line-through';
+              else look = 'text-white/45';
 
-          return (
-            <div key={toDateOnly(date)} role="gridcell" className="flex justify-center">
-              <button
-                type="button"
-                data-date={toDateOnly(date)}
-                tabIndex={isFocusDay ? 0 : -1}
-                aria-label={formatDateLongNL(toDateOnly(date))}
-                aria-disabled={!selectable}
-                aria-selected={isSelected}
-                onClick={() => select(date)}
-                className={`relative grid place-items-center rounded-full tabular-nums transition-colors duration-150 focus-visible:outline focus-visible:outline-2 ${accent.focus} focus-visible:outline-offset-1 ${
-                  compact ? 'h-10 w-10 text-sm' : 'h-11 w-11 text-base'
-                } ${stateClass}`}
-              >
-                {date.getDate()}
-                {isToday && !isSelected && (
-                  <span
-                    className={`absolute bottom-1 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full ${accent.vandaag}`}
-                    aria-hidden="true"
-                  />
-                )}
-              </button>
-            </div>
-          );
-        })}
-        </div>
+              return (
+                <button
+                  key={iso}
+                  type="button"
+                  role="gridcell"
+                  data-date={iso}
+                  tabIndex={ownsFocus ? 0 : -1}
+                  aria-label={formatDateLongNL(iso) + (struck ? ', gesloten' : '')}
+                  aria-current={isToday ? 'date' : undefined}
+                  aria-disabled={!selectable}
+                  aria-selected={isSelected}
+                  aria-invalid={(invalid && ownsFocus) || undefined}
+                  aria-describedby={ownsFocus ? describedBy : undefined}
+                  onClick={() => select(date)}
+                  onKeyDown={onKeyDown}
+                  className={`group aspect-square min-h-[44px] w-full justify-self-center rounded-full p-px tabular-nums ${
+                    compact ? 'max-w-10 text-sm' : 'max-w-11 text-base'
+                  } ${selectable ? '' : 'cursor-not-allowed'}`}
+                >
+                  <span className={`relative grid h-full w-full place-items-center rounded-full transition-colors duration-fast ${look}`}>
+                    {date.getDate()}
+                    {isToday && !isSelected && (
+                      <span className="absolute bottom-1 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-gold-light" aria-hidden="true" />
+                    )}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         ))}
       </div>
 
-      {/* Two visual codes carry meaning here and neither explained itself. In a
-          quiet month almost every cell is dead, and the guest was left guessing
-          whether the calendar had loaded at all. */}
-      <p className={`text-muted leading-snug ${compact ? 'mt-2 text-xs' : 'mt-3 text-sm'}`}>
-        Doorgestreept is gesloten. Gedimd is te snel of al bezet.
+      <p className={`text-sm leading-snug text-prose ${compact ? 'mt-2' : 'mt-3 px-5 sm:px-0'}`}>
+        Omcirkeld is vrij. Doorgestreept is gesloten. Gedimd is te snel of al bezet.
       </p>
     </div>
   );

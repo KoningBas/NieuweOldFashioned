@@ -81,6 +81,9 @@ export async function fetchOpeningHours(): Promise<Availability[]> {
 }
 
 export interface NewQuoteRequest {
+  /** Made in the browser: sending the same request again after a lost answer
+   *  then cannot add a second row. Without it the database makes one. */
+  id?: string;
   full_name: string;
   email: string;
   phone: string;
@@ -115,5 +118,7 @@ export async function fetchWorkshopPackages(): Promise<ServicePackage[]> {
 
 export async function submitQuoteRequest(payload: NewQuoteRequest): Promise<void> {
   const { error } = await (await client()).from('quote_requests').insert({ ...payload, status: 'new' });
-  if (error) throw error;
+  // 23505, already there: the first attempt did arrive.
+  const arrivedBefore = payload.id !== undefined && error?.code === '23505';
+  if (error && !arrivedBefore) throw error;
 }
