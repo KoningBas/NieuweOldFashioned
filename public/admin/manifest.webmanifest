@@ -1,8 +1,8 @@
 {
   "id": "/admin/",
-  "name": "The Old Fashioned Beheer",
-  "short_name": "Old Fashioned",
-  "description": "Aanvragen, agenda en paklijsten van The Old Fashioned.",
+  "name": "Old Fashioned voorbeeld",
+  "short_name": "Voorbeeld",
+  "description": "Voorbeeldversie met verzonnen gegevens. Wijzigen staat uit.",
   "lang": "nl",
   "dir": "ltr",
   "start_url": "/admin/",

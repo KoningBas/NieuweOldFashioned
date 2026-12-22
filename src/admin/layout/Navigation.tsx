@@ -21,7 +21,7 @@ export function TabBar() {
   return (
     <nav
       aria-label="Hoofdnavigatie"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface-elevated/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden print:hidden"
+      className="fixed inset-x-0 bottom-[var(--demo-bar)] z-40 border-t border-line bg-surface-elevated/95 backdrop-blur-md md:hidden print:hidden"
     >
       <ul className="grid h-14 grid-cols-5">
         {PLACES.map(({ to, label, icon: Icon }) => {
@@ -52,7 +52,7 @@ export function SideNav() {
   const counts = useNavCounts(pathname);
   const here = currentPlace(pathname);
   return (
-    <aside className="sticky top-0 hidden h-dvh w-24 shrink-0 flex-col overflow-y-auto border-r border-line px-2 pb-4 pt-6 md:flex lg:w-60 lg:px-3 print:hidden">
+    <aside className="sticky top-0 hidden h-[calc(100dvh-var(--demo-bar))] w-24 shrink-0 flex-col overflow-y-auto border-r border-line px-2 pb-4 pt-6 md:flex lg:w-60 lg:px-3 print:hidden">
       <p className="mb-6 text-center font-heading text-title font-semibold lg:px-3 lg:text-left lg:text-xl">
         <span aria-hidden="true" className="lg:hidden">T.O.F</span>
         <span className="sr-only lg:not-sr-only">The Old Fashioned</span>

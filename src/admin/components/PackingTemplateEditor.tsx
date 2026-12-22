@@ -184,7 +184,7 @@ function Rows({ isBase, what, template, rows, setRows }: {
       ) : (
         <>
           {!isBase && (
-            <fieldset className="w-full max-w-sm">
+            <fieldset data-demo-free className="w-full max-w-sm">
               <legend className="mb-2 text-body font-medium text-ink">Rekenvoorbeeld</legend>
               <div className="grid grid-cols-2 gap-4">
                 <NumberField label="Gasten" value={guests} onChange={setGuests} />

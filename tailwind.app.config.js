@@ -8,7 +8,7 @@ export default {
   // `phone:` is for a layout that has to stay as it is on paper: a print of a
   // narrow window must not get the narrow layout.
   plugins: [({ addVariant }) => addVariant('phone', '@media screen and (max-width: 639px)')],
-  content: ['./admin/index.html', './src/{admin,shared}/**/*.{ts,tsx}'],
+  content: ['./admin/index.html', './src/{admin,shared,demo}/**/*.{ts,tsx}'],
   theme: {
     extend: {
       fontFamily: {

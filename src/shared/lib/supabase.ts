@@ -1,11 +1,9 @@
 import { createClient } from '@supabase/supabase-js';
+import { createDemoFetch, demoStorage } from '../../demo/server';
 
-const url = import.meta.env.VITE_SUPABASE_URL;
-const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
-
-if (!url || !anonKey) {
-  throw new Error('Missing VITE_SUPABASE_URL or VITE_SUPABASE_ANON_KEY');
-}
+// The example version: supabase-js as it is, with answers from memory. The
+// address leads nowhere, and the settings of the real project are not read.
+const SESSION_KEY = 'sb-voorbeeld-auth-token';
 
 /** A request can hang without ever failing. Longer than the site's own patience
  *  in useResource, so that one still speaks first. */
@@ -36,6 +34,7 @@ export function withLimit(send: typeof fetch): typeof fetch {
   };
 }
 
-export const supabase = createClient(url, anonKey, {
-  global: { fetch: withLimit((input, init) => fetch(input, init)) },
+export const supabase = createClient('https://voorbeeld.invalid', 'voorbeeld', {
+  global: { fetch: withLimit(createDemoFetch()) },
+  auth: { storageKey: SESSION_KEY, storage: demoStorage(SESSION_KEY), autoRefreshToken: false, detectSessionInUrl: false },
 });

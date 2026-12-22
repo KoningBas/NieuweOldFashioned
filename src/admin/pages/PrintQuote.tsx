@@ -69,7 +69,7 @@ export function PrintQuote() {
   }
 
   return (
-    <div className="min-h-dvh bg-surface pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] text-ink print:bg-paper print:p-0">
+    <div className="min-h-dvh bg-surface pb-[var(--demo-bar)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] text-ink print:bg-paper print:p-0">
       <div className="mx-auto flex max-w-[50rem] flex-wrap items-center justify-between gap-3 px-4 py-4 print:hidden">
         <BackButton to={doc ? `/aanvragen/${doc.request.id}?tab=offerte` : '/aanvragen'} />
         <Button variant="primary" icon={IconPrinter} disabled={!doc} onClick={() => window.print()}>Afdrukken / PDF</Button>

@@ -56,9 +56,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await supabase.auth.signOut();
   }, []);
 
-  // Two hours of nothing signs the session out; the warning appears a minute
-  // before that, so nobody loses half-typed work without a say in it.
-  const { warningMsLeft, keepAlive } = useIdleLogout(status === 'admin', signOut);
+  // The example version has nothing to protect, so it never signs out by itself.
+  const { warningMsLeft, keepAlive } = useIdleLogout(false, signOut);
 
   return (
     <AuthContext.Provider value={{ status, session, signOut }}>

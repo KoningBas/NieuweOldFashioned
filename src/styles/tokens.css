@@ -39,6 +39,9 @@
   --tracking-eyebrow: 0.26em;
   --tracking-eyebrow-lg: 0.3em;
 
+  /* The strip of the example version; two lines on a phone. */
+  --demo-bar: calc(2.25rem + env(safe-area-inset-bottom));
+
   --radius-control: 0.375rem;
   --radius-field: 0.5rem;
   --radius-card: 1rem;
@@ -70,6 +73,10 @@
   --duration-reveal: 600ms;         /* site: a section that fades in */
   --duration-shine: 700ms;          /* site: the gleam on the gold button */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (min-width: 768px) {
+  :root { --demo-bar: calc(1.75rem + env(safe-area-inset-bottom)); }
 }
 
 /* Only the app offers a light theme. */

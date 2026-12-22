@@ -41,6 +41,10 @@ export function Login() {
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     if (locked || submitting) return;
+    if (!email.trim() || !password) {
+      setError('Vul een e-mailadres en een wachtwoord in.');
+      return;
+    }
 
     setSubmitting(true);
     setError(null);
@@ -71,7 +75,7 @@ export function Login() {
         <header className="mb-3">
           {/* Before you are in, the brand says whose app this is. */}
           <h1 className="font-heading text-display">The Old Fashioned</h1>
-          <p className="mt-1 text-body text-prose">Log in om verder te gaan.</p>
+          <p className="mt-1 text-body text-prose">Dit is een voorbeeldversie: elk e-mailadres en wachtwoord werkt.</p>
         </header>
 
         <TextField

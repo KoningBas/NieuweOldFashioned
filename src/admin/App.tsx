@@ -1,6 +1,8 @@
 import { useCallback, useState } from 'react';
 import { BrowserRouter, Navigate, Routes, Route, useSearchParams } from 'react-router-dom';
 import { AuthProvider } from './auth/AuthProvider';
+import { DemoBar } from '../demo/DemoBar';
+import { ReadOnly } from '../demo/ReadOnly';
 import { AppShell } from './layout/AppShell';
 import { ErrorBoundary } from './layout/ErrorBoundary';
 import { Gate } from './layout/Gate';
@@ -40,6 +42,7 @@ export function App() {
           <FloatHost>
             <ToastProvider>
               <LostWork />
+              <ReadOnly />
               <BrowserRouter basename="/admin">
                 <Routes>
                   <Route element={<AppShell />}>
@@ -67,6 +70,7 @@ export function App() {
             </ToastProvider>
           </FloatHost>
         </Gate>
+        <DemoBar />
       </AuthProvider>
     </ErrorBoundary>
   );

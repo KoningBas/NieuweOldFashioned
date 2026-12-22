@@ -204,6 +204,7 @@ export function Requests() {
                 />
               </div>
               <SelectField
+                data-demo-free
                 label="Status"
                 value={filter.status ?? ''}
                 onChange={(value) => setFilter(withStatus(filter, value === '' ? null : (value as CanonicalStatus)))}

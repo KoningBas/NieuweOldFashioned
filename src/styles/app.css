@@ -29,12 +29,12 @@
 
 :root {
   color-scheme: dark;
-  /* Height the phone tab bar takes from the bottom of the window. */
-  --tabbar: calc(3.5rem + env(safe-area-inset-bottom));
+  /* Height the phone tab bar and the strip under it take from the bottom of the window. */
+  --tabbar: calc(3.5rem + var(--demo-bar));
 }
 [data-theme='light'] { color-scheme: light; }
 @media (min-width: 768px) {
-  :root { --tabbar: 0px; }
+  :root { --tabbar: var(--demo-bar); }
 }
 
 html {
@@ -56,6 +56,8 @@ body {
     outline: 2px solid rgb(var(--c-gold-light));
     outline-offset: 2px;
   }
+  /* Example version: a list that cannot be opened (src/demo/ReadOnly.tsx). */
+  select[aria-readonly='true'] { pointer-events: none; }
 }
 
 /* ::backdrop cannot be reached from a Tailwind class. Browsers from before 2024
@@ -120,7 +122,7 @@ dialog::backdrop { background: rgb(var(--c-black, 0 0 0) / 0.6); }
   .float-host > * { pointer-events: auto; }
   .modal > .float-host { top: calc(env(safe-area-inset-top) + 0.5rem); bottom: auto; }
   @media (min-width: 768px) {
-    .float-host { left: auto; right: 2rem; bottom: 1.5rem; align-items: flex-end; }
+    .float-host { left: auto; right: 2rem; bottom: calc(var(--tabbar) + 1.5rem); align-items: flex-end; }
     .modal > .float-host { top: auto; bottom: 1.5rem; left: 2rem; right: auto; align-items: flex-start; }
   }
   @media print {

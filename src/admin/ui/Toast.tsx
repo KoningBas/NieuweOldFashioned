@@ -9,6 +9,8 @@ import { Floating } from './FloatHost';
 import { IconButton } from './IconButton';
 
 interface ToastApi {
+  /** Says how it is; nothing happened. Lets a tap through to what is under it. */
+  info: (text: string) => void;
   success: (text: string) => void;
   /** Stays until closed: an error is worth reading. */
   error: (text: string) => void;
@@ -17,12 +19,12 @@ interface ToastApi {
 
 interface Message {
   id: number;
-  kind: 'success' | 'error' | 'undo';
+  kind: 'info' | 'success' | 'error' | 'undo';
   text: string;
   onUndo?: () => void | Promise<void>;
 }
 
-const LIFETIME_MS: Record<Message['kind'], number> = { success: 4000, undo: 8000, error: Infinity };
+const LIFETIME_MS: Record<Message['kind'], number> = { info: 4000, success: 4000, undo: 8000, error: Infinity };
 
 const ToastContext = createContext<ToastApi | null>(null);
 
@@ -41,6 +43,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     setMessage({ id: nextId.current, kind, text, onUndo });
   }, []);
   const api = useMemo<ToastApi>(() => ({
+    info: (text) => show('info', text),
     success: (text) => show('success', text),
     error: (text) => show('error', text),
     undo: (text, onUndo) => show('undo', text, onUndo),
@@ -52,7 +55,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       <Floating>
         {/* Both regions exist before there is a message, or it is not read out. */}
-        <div role="status" className="order-1">
+        <div role="status" className={`order-1 ${message?.kind === 'info' ? 'pointer-events-none' : ''}`}>
           {message && message.kind !== 'error' && <ToastCard key={message.id} message={message} onDismiss={dismiss} />}
         </div>
         <div role="alert" className="order-1">
@@ -104,7 +107,9 @@ function ToastCard({ message, onDismiss }: { message: Message; onDismiss: () => 
           Ongedaan maken
         </button>
       )}
-      <IconButton label="Melding sluiten" icon={IconX} onClick={finish} className="hover:bg-line" />
+      {message.kind === 'info' ? <span className="w-3" /> : (
+        <IconButton label="Melding sluiten" icon={IconX} onClick={finish} className="hover:bg-line" />
+      )}
     </div>
   );
 }

@@ -8,7 +8,7 @@ export default {
   content: [
     './index.html',
     './{locatie,workshops,privacy}/index.html',
-    './src/{home,locatie,workshops,privacy,shared}/**/*.{ts,tsx}',
+    './src/{home,locatie,workshops,privacy,shared,demo}/**/*.{ts,tsx}',
   ],
   theme: {
     extend: {

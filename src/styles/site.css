@@ -13,6 +13,7 @@
 
 html {
   scroll-behavior: smooth;
+  scroll-padding-bottom: var(--demo-bar);
   font-size: 120%;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -36,6 +37,7 @@ body {
   background: rgb(var(--c-surface));
   color: rgb(var(--c-ink));
   margin: 0;
+  padding-bottom: var(--demo-bar);
   overflow-x: hidden;
 }
 

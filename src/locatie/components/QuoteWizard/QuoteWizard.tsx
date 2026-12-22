@@ -1,27 +1,25 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
+import { NothingSent, SEND_LABEL } from '../../../demo/NothingSent';
 import { Button } from '../../../shared/components/Button';
-import { ContactText } from '../../../shared/components/ContactText';
 import { FormNoScript } from '../../../shared/components/FormNoScript';
 import { SectionHeading } from '../../../shared/components/SectionHeading';
 import { StepIndicator } from '../../../shared/components/StepIndicator';
-import { EMAIL, TELEFOON } from '../../../shared/lib/contact';
 import {
-  fetchAvailabilityContext, fetchFeaturedPackages, fetchServiceSettings, submitQuoteRequest,
+  fetchAvailabilityContext, fetchFeaturedPackages, fetchServiceSettings,
 } from '../../../shared/lib/data';
 import { useFormFocus } from '../../../shared/lib/useFormFocus';
-import { useResource, withTimeout } from '../../../shared/lib/useResource';
+import { useResource } from '../../../shared/lib/useResource';
 import { Step1Package } from './Step1Package';
 import { Step2Counts } from './Step2Counts';
 import { Step3DateLocation } from './Step3DateLocation';
 import { Step4Contact } from './Step4Contact';
 import {
-  buildQuoteRequest, EMPTY_REQUEST, firstInvalidStep, STEPS, validateStep, type Planning, type WizardState,
+  EMPTY_REQUEST, firstInvalidStep, STEPS, validateStep, type Planning, type WizardState,
 } from './wizard';
 
 const TITLES = ['Kies je pakket', 'Aantal gasten en cocktails', 'Datum, tijd en locatie', 'Jouw gegevens'];
 const LAST_STEP = STEPS.length;
 const STEP_ID = 'offerte-stap';
-const THANKS_ID = 'offerte-bedankt';
 
 async function loadPlanning(): Promise<Planning> {
   const [settings, availability] = await Promise.all([fetchServiceSettings(), fetchAvailabilityContext()]);
@@ -39,14 +37,8 @@ export function QuoteWizard() {
   const [step, setStep] = useState(1);
   /** Mistakes stay quiet until the visitor asks for the next step. */
   const [checked, setChecked] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [submitFailed, setSubmitFailed] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
+  const [pressed, setPressed] = useState(false);
   const { formRef, titleRef, moveFocus } = useFormFocus();
-
-  // State arrives a render too late for the second click of a double click.
-  const sending = useRef(false);
-  const requestId = useRef<string>(undefined);
 
   const planningData = planning.resource.status === 'ready' ? planning.resource.data : null;
   const pkg = packages.resource.status === 'ready'
@@ -56,51 +48,22 @@ export function QuoteWizard() {
 
   function update(patch: Partial<WizardState>) {
     setState((s) => ({ ...s, ...patch }));
-    // Different contents make a different request.
-    requestId.current = undefined;
+    setPressed(false);
   }
 
   function show(next: number, on: 'title' | 'error') {
     setStep(next);
     setChecked(on === 'error');
-    setSubmitFailed(false);
+    setPressed(false);
     moveFocus(on);
-  }
-
-  async function send() {
-    sending.current = true;
-    setSubmitting(true);
-    setSubmitFailed(false);
-    try {
-      // The date may have been booked or blocked since the page loaded.
-      const latest = await withTimeout(loadPlanning());
-      planning.replace(latest);
-      const invalid = firstInvalidStep(state, { pkg, planning: latest });
-      if (invalid !== null || pkg === null) {
-        show(invalid ?? 1, 'error');
-        return;
-      }
-      // Older browsers lack randomUUID; the database then makes the id.
-      requestId.current ??= crypto.randomUUID?.();
-      await withTimeout(submitQuoteRequest({ id: requestId.current, ...buildQuoteRequest(state, pkg, latest.settings) }));
-      setSubmitted(true);
-      moveFocus('title');
-    } catch (err) {
-      console.error('Failed to submit quote request', err);
-      setSubmitFailed(true);
-    } finally {
-      sending.current = false;
-      setSubmitting(false);
-    }
   }
 
   function next(e: FormEvent) {
     e.preventDefault();
-    if (sending.current) return;
     // Settings can arrive late, so an earlier step may have gone wrong meanwhile.
     const invalid = firstInvalidStep(state, { pkg, planning: planningData });
     if (invalid !== null && invalid <= step) show(invalid, 'error');
-    else if (step === LAST_STEP) void send();
+    else if (step === LAST_STEP) setPressed(true);
     else show(step + 1, 'title');
   }
 
@@ -118,54 +81,32 @@ export function QuoteWizard() {
           <StepIndicator id={STEP_ID} steps={STEPS} current={step} />
 
           <div className="rounded-card border border-white/10 bg-surface p-5 shadow-panel md:p-10">
-            {submitted ? (
-              <div className="py-10 text-center">
-                <h3 ref={titleRef} tabIndex={-1} aria-describedby={THANKS_ID} className="mb-4 font-heading text-3xl text-gold-light outline-none">
-                  Je aanvraag is binnen
-                </h3>
-                <p id={THANKS_ID} className="mx-auto max-w-md text-balance text-lg leading-copy-lg text-white [overflow-wrap:anywhere]">
-                  Bedankt, {state.fullName.trim()}. We hebben je aanvraag ontvangen en nemen zo snel mogelijk contact met je op.
-                </p>
-              </div>
-            ) : (
-              <form noValidate onSubmit={next}>
-                <h3 ref={titleRef} tabIndex={-1} aria-describedby={STEP_ID} className="mb-4 font-heading text-base outline-none md:mb-6 md:text-3xl">
-                  {TITLES[step - 1]}
-                </h3>
+            <form noValidate onSubmit={next}>
+              <h3 ref={titleRef} tabIndex={-1} aria-describedby={STEP_ID} className="mb-4 font-heading text-base outline-none md:mb-6 md:text-3xl">
+                {TITLES[step - 1]}
+              </h3>
 
-                {step === 1 && <Step1Package {...stepProps} packages={packages.resource} onRetry={packages.retry} />}
-                {step === 2 && pkg && <Step2Counts {...stepProps} pkg={pkg} planning={planningData} />}
-                {step === 3 && <Step3DateLocation {...stepProps} planning={planning.resource} onRetry={planning.retry} />}
-                {step === 4 && <Step4Contact {...stepProps} />}
+              {step === 1 && <Step1Package {...stepProps} packages={packages.resource} onRetry={packages.retry} />}
+              {step === 2 && pkg && <Step2Counts {...stepProps} pkg={pkg} planning={planningData} />}
+              {step === 3 && <Step3DateLocation {...stepProps} planning={planning.resource} onRetry={planning.retry} />}
+              {step === 4 && <Step4Contact {...stepProps} />}
 
-                {submitFailed && (
-                  <p role="alert" className="mt-5 text-base leading-copy text-danger md:mt-6">
-                    <ContactText>
-                      {`Het versturen is niet gelukt. Alles wat je hebt ingevuld, staat er nog. Probeer het opnieuw, mail ${EMAIL} of bel ${TELEFOON}.`}
-                    </ContactText>
-                  </p>
-                )}
-
-                <div className="mt-6 flex gap-4 md:mt-10">
-                  {step > 1 && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      aria-disabled={submitting}
-                      onClick={() => !submitting && show(step - 1, 'title')}
-                      className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
-                    >
-                      Terug
-                    </Button>
-                  )}
-                  {/* aria-disabled instead of disabled: the button keeps the focus while it waits. */}
-                  <Button type="submit" size="sm" aria-disabled={submitting} className={step === 1 ? 'w-full md:w-auto' : ''}>
-                    {step < LAST_STEP ? 'Verder' : submitting ? 'Versturen…' : 'Verstuur aanvraag'}
+              <div className="mt-6 flex gap-4 md:mt-10">
+                {step > 1 && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => show(step - 1, 'title')}
+                  >
+                    Terug
                   </Button>
-                </div>
-                <p role="status" className="sr-only">{submitting && 'We versturen je aanvraag.'}</p>
-              </form>
-            )}
+                )}
+                <Button type="submit" size="sm" className={step === 1 ? 'w-full md:w-auto' : ''}>
+                  {step < LAST_STEP ? 'Verder' : SEND_LABEL}
+                </Button>
+              </div>
+              {step === LAST_STEP && <NothingSent pressed={pressed} />}
+            </form>
           </div>
         </div>
       </div>
