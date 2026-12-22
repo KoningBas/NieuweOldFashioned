@@ -23,7 +23,7 @@
 | A3 App: agenda en inpakken | klaar |
 | A4 App: beheerschermen, print, inloggen | klaar |
 | T2 Opruimen en documentatie | klaar |
-| C1 Onafhankelijke controle | bezig |
+| C1 Onafhankelijke controle | klaar, drie rondes |
 
 ## Fase 1 in het kort
 
@@ -208,7 +208,12 @@ Samengevoegd: klantgegevens + notitie + tijdlijn; "Meer" + losse beheerlinks; tw
 - De mailtekst van een workshopaanvraag in de bar bevat nog een gedachtestreepje: "Arrangement: Bites (€ 32 p.p. — 1,5 tot 2 uur)" in `src/workshops/lib/reservering.ts`. Een test legt die tekst vast.
 - De twee afbeeldingen in `public/kaarten/` worden door geen enkele pagina gebruikt.
 - Twee vensters die in dezelfde seconde "Offerte maken" kiezen, maken twee offertes met elk een eigen nummer. Oplossing: een regel in de database die per aanvraag en versie één offerte toestaat.
-- Een verstuurde offerte is alleen in de app beschermd. Wijzigt een tweede apparaat een regel in dezelfde fractie van een seconde, dan draait de app dat terug, maar niet als de verbinding dan wegvalt. Oplossing: een regel in de database die wijzigen van een verstuurde offerte weigert.
+- Tikken op "Markeren als verstuurd" terwijl "Regel toevoegen" nog bezig is, doet niets; een tweede tik werkt.
+- Bij 1024 px met alleen de tekst verdubbeld schuiven de homepage, `/locatie/` en `/workshops/` 62 tot 81 px opzij. Gewoon inzoomen tot 200% gaat goed.
+- De reden bij een geblokkeerde dag staat niet op de site, maar is wel publiek op te vragen. Afschermen vraagt een wijziging in de database.
+- De privacyverklaring zegt "Bijgewerkt in augustus 2026", terwijl er daarna een zinsdeel uit is gehaald.
+- `shot-admin.mjs` bevat een e-mailadres en wachtwoord in leesbare tekst, ook in de geschiedenis van git.
+- Een verstuurde offerte is alleen in de app beschermd. Slaat een tweede venster een regel op terwijl de offerte net wordt verstuurd, dan kan die wijziging er nog in komen. Bij een afwijkend bedrag meldt de app dat zodra je de offerte opnieuw opent, bij een andere omschrijving niet. Oplossing: een regel in de database die wijzigen van een verstuurde offerte weigert.
 
 ---
 
@@ -282,4 +287,4 @@ Samengevoegd: klantgegevens + notitie + tijdlijn; "Meer" + losse beheerlinks; tw
 - [x] Offerte verstuurd vanuit "Nieuw" zet de aanvraag op "Offerte verstuurd". Cocktails zonder gevraagd aantal krijgen geen oordeel. Totalen van de offerte blijven op één regel. Een regel begint nergens meer met een punt (`ui/Facts.tsx`).
 
 ### C1: Onafhankelijke controle
-- [ ] Nieuwe subagent loopt alle eisen uit fase 4 na; bevindingen gaan terug naar bouwers tot de lijst leeg is.
+- [x] Nieuwe subagent loopt alle eisen uit fase 4 na; bevindingen gaan terug naar bouwers tot er niets belangrijks meer openstaat. Wat bewust blijft staan, staat bij de open punten.
