@@ -16,9 +16,9 @@
     border-radius: var(--radius-field);
     background: rgb(var(--c-surface));
     color: rgb(var(--c-ink));
-    font-size: 1rem;
+    font-size: theme('fontSize.base');
     text-decoration: none;
-    transition: top 160ms ease-out;
+    transition: top var(--duration-fast) ease-out;
   }
   .skip-link:focus {
     top: 12px;
@@ -43,11 +43,9 @@
   .nav-inner {
     grid-template-columns: auto minmax(0, 1fr) auto;
     border: 1px solid transparent;
-    transition:
-      background 300ms ease-out,
-      backdrop-filter 300ms ease-out,
-      border-radius 300ms ease-out,
-      border-color 300ms ease-out;
+    transition-property: background, backdrop-filter, border-radius, border-color;
+    transition-duration: var(--duration-slow);
+    transition-timing-function: ease-out;
   }
   /* Equal side columns keep the links on the true centre of the viewport, also
      on the homepage, where the right column is empty. */
@@ -60,7 +58,7 @@
   .site-header.menu-open .nav-inner {
     background: rgb(var(--c-surface) / 0.88);
     backdrop-filter: blur(12px);
-    border-radius: 0.625rem;
+    border-radius: var(--radius-bar);
     border-color: rgb(var(--c-line));
   }
 
@@ -80,7 +78,7 @@
       z-index: -1;
       background: linear-gradient(to bottom, rgb(var(--c-surface) / 0.5), rgb(var(--c-surface) / 0.4) 50%, transparent);
       pointer-events: none;
-      transition: opacity 300ms ease-out;
+      transition: opacity var(--duration-slow) ease-out;
     }
     .site-header.scrolled::before {
       opacity: 0;
@@ -91,7 +89,7 @@
     position: relative;
     overflow: hidden;
     isolation: isolate;
-    transition: color 0.2s ease;
+    transition: color var(--duration-base) ease;
   }
   .nav-btn::before {
     content: '';
@@ -100,7 +98,7 @@
     background: rgb(var(--c-ink) / 0.1);
     transform: scaleX(0);
     transform-origin: left;
-    transition: transform 0.2s ease;
+    transition: transform var(--duration-base) ease;
     z-index: -1;
   }
   .nav-btn:active {
@@ -123,8 +121,8 @@
     );
     transform: scaleX(0);
     transition:
-      transform 340ms var(--ease-out),
-      opacity 200ms ease;
+      transform var(--duration-menu) var(--ease-out),
+      opacity var(--duration-base) ease;
   }
   .nav-link.is-active::after {
     transform: scaleX(1);
@@ -148,8 +146,8 @@
     background: rgb(var(--c-ink));
     border-radius: 1px;
     transition:
-      transform 300ms var(--ease-out),
-      opacity 200ms ease;
+      transform var(--duration-slow) var(--ease-out),
+      opacity var(--duration-base) ease;
   }
   .menu-open .hb-bar:nth-child(1) {
     transform: translateY(7px) rotate(45deg);
@@ -165,7 +163,7 @@
   .mobile-backdrop {
     opacity: 0;
     pointer-events: none;
-    transition: opacity 260ms ease;
+    transition: opacity var(--duration-slow) ease;
   }
   .mobile-backdrop.open {
     opacity: 1;
@@ -182,7 +180,7 @@
     overflow-y: auto;
     padding: 12px 18px 18px;
     border: 1px solid rgb(var(--c-line));
-    border-radius: 0.75rem;
+    border-radius: var(--radius-menu);
     background: rgb(var(--c-surface) / 0.94);
     backdrop-filter: blur(16px) saturate(115%);
     box-shadow: var(--shadow-pop);
@@ -190,17 +188,17 @@
     visibility: hidden;
     transform: translateY(-10px);
     transition:
-      opacity 200ms ease,
-      transform 300ms var(--ease-out),
-      visibility 0s linear 300ms;
+      opacity var(--duration-base) ease,
+      transform var(--duration-slow) var(--ease-out),
+      visibility 0s linear var(--duration-slow);
   }
   .mobile-menu.open {
     opacity: 1;
     visibility: visible;
     transform: none;
     transition:
-      opacity 200ms ease,
-      transform 340ms var(--ease-out),
+      opacity var(--duration-base) ease,
+      transform var(--duration-menu) var(--ease-out),
       visibility 0s;
   }
   /* The rows settle in behind the panel itself. */
@@ -212,21 +210,21 @@
     opacity: 1;
     transform: none;
     transition:
-      opacity 260ms ease,
-      transform 380ms var(--ease-out);
+      opacity var(--duration-slow) ease,
+      transform var(--duration-menu) var(--ease-out);
     transition-delay: calc(60ms + var(--i, 0) * 45ms);
   }
 
   .menu-link {
     display: block;
     padding: 15px 2px;
-    border-radius: 4px;
-    font-size: 1.25rem;
-    line-height: 1.3;
-    letter-spacing: -0.01em;
+    border-radius: theme('borderRadius.DEFAULT');
+    font-size: theme('fontSize.xl');
+    line-height: var(--leading-label);
+    letter-spacing: var(--tracking-snug);
     color: rgb(var(--c-ink));
     text-decoration: none;
-    transition: color 180ms ease;
+    transition: color var(--duration-base) ease;
   }
   .menu-row + .menu-row > .menu-link {
     border-top: 1px solid rgb(var(--c-line));
@@ -251,10 +249,10 @@
     align-items: center;
     gap: 8px;
     min-height: 44px;
-    font-size: 0.9rem;
+    font-size: var(--text-note);
     color: rgb(var(--c-prose));
     text-decoration: none;
-    transition: color 180ms ease;
+    transition: color var(--duration-base) ease;
   }
   .menu-foot:hover {
     color: rgb(var(--c-ink));

@@ -38,8 +38,8 @@ export function PhotoText({ id, eyebrow, title, photo, photoSide = 'left', eleva
 
         <div>
           <p className="eyebrow mb-3 md:mb-4">{eyebrow}</p>
-          <h2 className="font-heading text-3xl md:text-5xl tracking-[-0.02em] text-balance lg:[text-wrap:normal]">{title}</h2>
-          <div className="mt-4 flex flex-col gap-4 text-prose text-base leading-[1.6] text-pretty md:mt-6 md:gap-5 md:text-xl md:leading-[1.7]">
+          <h2 className="font-heading text-3xl md:text-5xl tracking-title text-balance lg:[text-wrap:normal]">{title}</h2>
+          <div className="mt-4 flex flex-col gap-4 text-prose text-base leading-copy text-pretty md:mt-6 md:gap-5 md:text-xl md:leading-copy-lg">
             {children}
           </div>
           {after && <div className="mt-7 md:mt-9">{after}</div>}

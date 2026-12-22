@@ -8,7 +8,7 @@
 :root {
   --c-ink: 255 255 255;
   /* The site's panels are form cards on near-black, deeper than the app's. */
-  --shadow-panel: 0 25px 60px -20px rgb(0 0 0 / 0.6);
+  --shadow-panel: 0 25px 60px -20px rgb(var(--c-black) / 0.6);
 }
 
 html {
@@ -59,7 +59,7 @@ body {
     color: rgb(var(--c-on-gold));
     font-weight: 600;
     box-shadow: var(--shadow-glow);
-    transition: background-position 0.7s ease;
+    transition: background-position var(--duration-shine) ease;
     cursor: pointer;
   }
   .btn-primary:hover {
@@ -84,15 +84,15 @@ body {
     overflow: hidden;
     isolation: isolate;
     transition:
-      background 0.2s ease,
-      color 0.2s ease;
+      background var(--duration-base) ease,
+      color var(--duration-base) ease;
     border: 2px solid rgb(var(--c-ink) / 0.7);
     color: rgb(var(--c-ink));
     background: transparent;
   }
   .btn-ghost:hover {
     background: rgb(var(--c-ink));
-    color: rgb(0 0 0);
+    color: rgb(var(--c-black));
   }
   .btn-ghost:active {
     opacity: 0.85;
@@ -104,16 +104,16 @@ body {
     font-family: 'Cormorant Garamond', Georgia, serif;
     text-transform: uppercase;
     color: rgb(var(--c-gold-light));
-    font-size: 0.85rem;
-    letter-spacing: 0.26em;
-    line-height: 1.4;
-    margin-right: -0.26em;
+    font-size: var(--text-label);
+    letter-spacing: var(--tracking-eyebrow);
+    line-height: var(--leading-eyebrow);
+    margin-right: calc(-1 * var(--tracking-eyebrow));
   }
   @media (min-width: 768px) {
     .eyebrow {
-      font-size: 0.95rem;
-      letter-spacing: 0.3em;
-      margin-right: -0.3em;
+      font-size: var(--text-label-lg);
+      letter-spacing: var(--tracking-eyebrow-lg);
+      margin-right: calc(-1 * var(--tracking-eyebrow-lg));
     }
   }
 
@@ -125,7 +125,7 @@ body {
     text-decoration-color: rgb(var(--c-gold) / 0.4);
     text-underline-offset: 4px;
     white-space: nowrap;
-    transition: color 200ms ease;
+    transition: color var(--duration-base) ease;
   }
   .text-link:hover {
     color: rgb(var(--c-ink));
@@ -141,20 +141,29 @@ body {
   }
   .hero-text .eyebrow {
     text-shadow:
-      0 1px 12px rgb(0 0 0 / 0.95),
-      0 4px 24px rgb(0 0 0 / 0.7);
+      0 1px 12px rgb(var(--c-black) / 0.95),
+      0 4px 24px rgb(var(--c-black) / 0.7);
+  }
+  /* On the narrowest phones the line lands on a light patch of the photo. */
+  @media (max-width: 374px) {
+    .hero-text .eyebrow {
+      text-shadow:
+        0 0 4px rgb(var(--c-black) / 0.8),
+        0 1px 12px rgb(var(--c-black) / 0.95),
+        0 4px 24px rgb(var(--c-black) / 0.7);
+    }
   }
   .hero-text h1 {
     text-shadow:
-      0 2px 6px rgb(0 0 0 / 0.95),
-      0 8px 48px rgb(0 0 0 / 0.85),
-      0 20px 80px rgb(0 0 0 / 0.6);
+      0 2px 6px rgb(var(--c-black) / 0.95),
+      0 8px 48px rgb(var(--c-black) / 0.85),
+      0 20px 80px rgb(var(--c-black) / 0.6);
   }
   .hero-text h1 + p {
     text-shadow:
-      0 1px 8px rgb(0 0 0 / 0.95),
-      0 4px 24px rgb(0 0 0 / 0.75),
-      0 12px 48px rgb(0 0 0 / 0.5);
+      0 1px 8px rgb(var(--c-black) / 0.95),
+      0 4px 24px rgb(var(--c-black) / 0.75),
+      0 12px 48px rgb(var(--c-black) / 0.5);
   }
   /* Text on the left over a photo, from 1024px (home, workshop op locatie). */
   .side-shade {
@@ -171,7 +180,7 @@ body {
   /* Runs from a visible base (src/shared/components/Reveal.tsx): without the
      class the content is simply there. */
   .reveal-in {
-    animation: reveal 0.6s ease;
+    animation: reveal var(--duration-reveal) ease;
   }
 }
 @keyframes reveal {

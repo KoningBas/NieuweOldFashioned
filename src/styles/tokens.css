@@ -20,10 +20,30 @@
   --c-danger: 232 135 122;          /* #E8877A */
   --c-info: 125 178 235;            /* #7DB2EB */
   --c-paper: 255 255 255;           /* #FFFFFF a printed quote, in both themes */
+  --c-white: 255 255 255;           /* #FFFFFF site only: type, and hairlines at low opacity */
+  --c-black: 0 0 0;                 /* #000000 shadows and shades over a photo */
+
+  /* The site's own type, next to Tailwind's scale. */
+  --text-label: 0.85rem;            /* eyebrow, label on a photo */
+  --text-label-lg: 0.95rem;
+  --text-brand: 0.95rem;            /* the name in the header of a phone */
+  --text-note: 0.9rem;              /* last lines of the menu */
+  --leading-label: 1.3;
+  --leading-eyebrow: 1.4;
+  --leading-copy: 1.6;              /* running text, and from 768px the next one */
+  --leading-copy-lg: 1.7;
+  --tracking-title: -0.02em;
+  --tracking-snug: -0.01em;
+  --tracking-label: 0.13em;
+  --tracking-label-lg: 0.16em;
+  --tracking-eyebrow: 0.26em;
+  --tracking-eyebrow-lg: 0.3em;
 
   --radius-control: 0.375rem;
   --radius-field: 0.5rem;
   --radius-card: 1rem;
+  --radius-bar: 0.625rem;           /* the site header once it floats */
+  --radius-menu: 0.75rem;           /* the menu under it */
 
   --shadow-glow:
     0 0 20px rgb(200 146 42 / 0.5),
@@ -31,6 +51,7 @@
     inset 4px 4px 8px rgb(255 220 130 / 0.5),
     inset -4px -4px 8px rgb(160 100 10 / 0.35);
   --shadow-photo: 0 30px 60px -20px rgb(0 0 0 / 0.7);
+  --shadow-tile: 0 18px 40px -28px rgb(0 0 0 / 0.9);
   /* Depth on near-black needs a dark shadow plus a hairline of light on the top
      edge; without the highlight the card just gets muddier. */
   --shadow-panel:
@@ -45,6 +66,9 @@
   --duration-fast: 150ms;
   --duration-base: 200ms;
   --duration-slow: 300ms;
+  --duration-menu: 340ms;           /* site: the menu and the line under a link */
+  --duration-reveal: 600ms;         /* site: a section that fades in */
+  --duration-shine: 700ms;          /* site: the gleam on the gold button */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 

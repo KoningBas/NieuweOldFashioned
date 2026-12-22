@@ -16,15 +16,15 @@ function BackLink() {
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="mt-12 md:mt-16">
-      <h2 className="mb-4 font-heading text-xl font-medium leading-tight text-white text-balance md:text-2xl">{title}</h2>
+    <section className="mt-10 lg:mt-16">
+      <h2 className="mb-4 font-heading text-xl font-medium leading-tight text-white text-balance md:text-2xl md:leading-tight">{title}</h2>
       {children}
     </section>
   );
 }
 
 function P({ children }: { children: ReactNode }) {
-  return <p className="mb-4 text-lg leading-[1.75] text-pretty last:mb-0">{children}</p>;
+  return <p className="mb-4 text-lg leading-copy-lg text-pretty last:mb-0">{children}</p>;
 }
 
 function Terms({ children }: { children: ReactNode }) {
@@ -35,25 +35,25 @@ function Term({ name, children }: { name: string; children: ReactNode }) {
   return (
     <div>
       <dt className="text-lg leading-normal text-white">{name}</dt>
-      <dd className="mt-0.5 text-base leading-[1.7]">{children}</dd>
+      <dd className="mt-0.5 text-base leading-copy-lg">{children}</dd>
     </div>
   );
 }
 
 export function App() {
   return (
-    <main className="px-5 pb-24 pt-8 text-prose md:pb-32 md:pt-12">
+    <main className="px-5 pb-16 pt-6 text-prose md:pt-8 lg:pb-28 lg:pt-12">
       <div className="mx-auto max-w-[66ch]">
         <BackLink />
 
-        <article className="reveal-in mt-10 md:mt-16">
+        <article className="reveal-in mt-10 lg:mt-16">
           {/* The soft hyphen lets the narrowest phones break the word. */}
-          <h1 className="font-heading text-3xl font-medium leading-[1.1] tracking-[-0.02em] text-white min-[414px]:text-4xl md:text-5xl">
+          <h1 className="font-heading text-3xl font-medium tracking-title text-white min-[414px]:text-4xl md:text-5xl">
             {'Privacy\u00ADverklaring'}
           </h1>
-          <hr className="mt-7 h-0.5 w-16 border-0 bg-gold" />
+          <hr className="mt-6 h-0.5 w-16 border-0 bg-gold" />
           <p className="mt-6 text-base text-muted">Bijgewerkt in augustus 2026</p>
-          <p className="mb-16 mt-6 text-lg leading-[1.75] text-pretty md:mb-24">
+          <p className="mb-14 mt-6 text-lg leading-copy-lg text-pretty lg:mb-20">
             Wij bewaren alleen wat we nodig hebben om je aanvraag te beantwoorden en je avond te
             regelen. Hieronder staat wat dat is, wie het ziet en hoe je het laat verwijderen.
           </p>
@@ -157,11 +157,11 @@ export function App() {
             </P>
           </Section>
 
-          <hr className="mt-12 border-line md:mt-16" />
+          <hr className="mt-10 border-line lg:mt-14" />
           <p className="mt-6 text-base text-muted">{NIX18}</p>
         </article>
 
-        <div className="mt-12 md:mt-16">
+        <div className="mt-10 lg:mt-14">
           <BackLink />
         </div>
       </div>

@@ -45,7 +45,7 @@ export function StapContact({ form, fouten, onWijzig }: StapProps) {
 
       {/* AVG art. 13: say what happens to the data where it is handed over,
           not only in a link at the bottom of the page. */}
-      <p className="mt-4 text-sm leading-[1.6] text-prose md:text-base">
+      <p className="mt-4 text-sm leading-copy text-prose md:text-base">
         We gebruiken je gegevens alleen om deze reservering te regelen. Wat we bewaren en hoe lang, staat in de{' '}
         <a href="/privacy/" className="text-link">privacyverklaring</a>.
       </p>
@@ -65,7 +65,7 @@ function Samenvatting({ form }: { form: ReserveringForm }) {
   ].filter(Boolean);
 
   return (
-    <p className="mt-5 rounded-field border border-line px-4 py-3 text-sm leading-[1.6] text-prose md:mt-6 md:px-5 md:text-base">
+    <p className="mt-5 rounded-field border border-line px-4 py-3 text-sm leading-copy text-prose md:mt-6 md:px-5 md:text-base">
       {delen.join(' · ')}
     </p>
   );

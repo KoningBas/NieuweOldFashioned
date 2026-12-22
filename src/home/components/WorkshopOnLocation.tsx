@@ -11,7 +11,7 @@ export function WorkshopOnLocation() {
 
       <div className="relative flex flex-col gap-4 px-6 py-10 sm:items-start lg:mx-auto lg:w-full lg:max-w-5xl lg:justify-center lg:px-12 lg:py-8">
         <p className="eyebrow">Cocktail Experience</p>
-        <h2 className="font-heading text-3xl sm:text-4xl lg:text-5xl leading-tight tracking-[-0.02em]">
+        <h2 className="font-heading text-3xl sm:text-4xl lg:text-5xl leading-tight tracking-title">
           Workshop<br />Op Locatie
         </h2>
         <p className="max-w-md lg:max-w-sm xl:max-w-md font-body text-base sm:text-lg leading-relaxed text-pretty text-prose">

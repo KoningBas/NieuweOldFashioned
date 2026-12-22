@@ -54,7 +54,7 @@ export function Step1Package({ state, errors, onChange, packages, onRetry }: Pro
           />
         )}
         {packages.status === 'ready' && offered.length === 0 && (
-          <p role="status" className="rounded-card border border-line p-4 text-base leading-[1.6] text-prose md:p-6">
+          <p role="status" className="rounded-card border border-line p-4 text-base leading-copy text-prose md:p-6">
             <ContactText>
               {`Er staan op dit moment geen pakketten online. Mail ${EMAIL} of bel ${TELEFOON}, dan maken we een offerte voor je.`}
             </ContactText>
@@ -102,7 +102,7 @@ function PackageCard({ pkg, selected, onSelect }: { pkg: ServicePackage; selecte
       <span className={`font-heading text-lg leading-tight md:text-2xl ${selected ? 'text-gold-light' : 'text-white'}`}>
         {pkg.package_name}
       </span>
-      <span className="mt-2 text-sm leading-[1.6] text-white md:mt-3 md:text-base">{pkg.description}</span>
+      <span className="mt-2 text-sm leading-copy text-white md:mt-3 md:text-base">{pkg.description}</span>
       <span className="mt-3 text-base text-gold-light md:mt-4 md:text-lg">
         {formatEuro(pkg.price)} {pkg.price_unit === 'per_cocktail' ? 'per cocktail' : 'per persoon'}
       </span>

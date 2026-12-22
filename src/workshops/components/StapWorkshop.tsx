@@ -67,7 +67,7 @@ export function StapWorkshop({ form, fouten, onWijzig, planning, pakketten, onHe
             </div>
           )}
           {pakketten === 'leeg' && (
-            <p role="status" className="mt-3 text-sm leading-[1.6] text-prose md:text-base">
+            <p role="status" className="mt-3 text-sm leading-copy text-prose md:text-base">
               <ContactText>
                 {`Je aanvraag komt nu alleen via je mailtje bij ons. Liever direct contact? Mail ${EMAIL} of bel ${TELEFOON}.`}
               </ContactText>
@@ -205,7 +205,7 @@ function KeuzeKaart({ naam, gekozen, onKies }: { naam: Arrangement; gekozen: boo
         gekozen ? 'border-gold shadow-selected' : 'border-field hover:border-muted'
       }`}
     >
-      <span className={`block font-heading text-sm leading-tight md:text-xl ${gekozen ? 'text-gold-light' : 'text-white'}`}>
+      <span className={`block font-heading text-sm leading-tight md:text-lg ${gekozen ? 'text-gold-light' : 'text-white'}`}>
         {naam}
       </span>
       <span className={`mt-1 block text-sm md:text-base ${gekozen ? 'text-gold-light' : 'text-prose'}`}>{prijs}</span>

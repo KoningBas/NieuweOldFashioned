@@ -58,8 +58,9 @@ body {
   }
 }
 
-/* ::backdrop cannot be reached from a Tailwind class. */
-dialog::backdrop { background: rgb(0 0 0 / 0.6); }
+/* ::backdrop cannot be reached from a Tailwind class. Browsers from before 2024
+   do not pass it any variables, hence the fallback. */
+dialog::backdrop { background: rgb(var(--c-black, 0 0 0) / 0.6); }
 
 @layer components {
   /* A modal fills the window and stays transparent; its panel is a child. That

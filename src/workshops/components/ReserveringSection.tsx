@@ -159,7 +159,7 @@ export function ReserveringSection() {
                 <h3 ref={titleRef} tabIndex={-1} aria-describedby={BEDANKT_ID} className="mb-4 font-heading text-2xl text-gold-light outline-none md:text-3xl">
                   Je mailprogramma is geopend
                 </h3>
-                <div id={BEDANKT_ID} className="mx-auto max-w-md text-balance leading-[1.7] text-prose [overflow-wrap:anywhere]">
+                <div id={BEDANKT_ID} className="mx-auto max-w-md text-balance leading-copy-lg text-prose [overflow-wrap:anywhere]">
                   <p className="text-base md:text-lg">
                     Bedankt {form.naam.trim()}, je aanvraag staat klaar in een mailtje. Druk daar nog op{' '}
                     <span className="font-semibold">verzenden</span>, dan is hij bij ons.
@@ -197,7 +197,7 @@ export function ReserveringSection() {
 
                 {mislukt && (
                   <div className="mt-5 md:mt-6">
-                    <p role="alert" className="mb-4 text-base leading-[1.6] text-danger">
+                    <p role="alert" className="mb-4 text-base leading-copy text-danger">
                       <ContactText>
                         {`Je aanvraag opslaan is niet gelukt. Verzend het mailtje dat klaarstaat, dan is hij toch bij ons. Zie je geen mailtje? Probeer het opnieuw, mail ${EMAIL} of bel ${TELEFOON}. Alles wat je hebt ingevuld, staat er nog.`}
                       </ContactText>
@@ -224,7 +224,7 @@ export function ReserveringSection() {
                   </Button>
                 </div>
                 {stap === 2 && (
-                  <p className="mt-3 text-sm leading-[1.6] text-prose md:text-base">
+                  <p className="mt-3 text-sm leading-copy text-prose md:text-base">
                     Je mailprogramma opent met de aanvraag erin. Daar druk je nog op verzenden.
                   </p>
                 )}
@@ -234,7 +234,7 @@ export function ReserveringSection() {
           </div>
         </div>
 
-        <p className="mt-4 text-center text-base leading-[1.6] text-prose md:mt-5">
+        <p className="mt-4 text-center text-base leading-copy text-prose md:mt-5">
           Op locatie, vanaf 15 personen?{' '}
           <a href="/locatie/#offerte" className="text-link">Vraag een offerte aan &rarr;</a>
         </p>

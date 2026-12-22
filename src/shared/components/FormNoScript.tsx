@@ -4,7 +4,7 @@ import { EMAIL, TELEFOON, TELEFOON_HREF } from '../lib/contact';
 export function FormNoScript() {
   return (
     <noscript>
-      <p className="text-balance text-center text-base md:text-xl leading-[1.7] text-prose">
+      <p className="text-balance text-center text-base md:text-xl leading-copy-lg text-prose">
         Dit formulier werkt alleen met JavaScript. Bel{' '}
         <a href={TELEFOON_HREF} className="text-link">{TELEFOON}</a> of mail{' '}
         <a href={`mailto:${EMAIL}`} className="text-link">{EMAIL}</a>, dan regelen we het zo.

@@ -123,7 +123,7 @@ export function QuoteWizard() {
                 <h3 ref={titleRef} tabIndex={-1} aria-describedby={THANKS_ID} className="mb-4 font-heading text-3xl text-gold-light outline-none">
                   Je aanvraag is binnen
                 </h3>
-                <p id={THANKS_ID} className="mx-auto max-w-md text-balance text-lg leading-[1.7] text-white [overflow-wrap:anywhere]">
+                <p id={THANKS_ID} className="mx-auto max-w-md text-balance text-lg leading-copy-lg text-white [overflow-wrap:anywhere]">
                   Bedankt, {state.fullName.trim()}. We hebben je aanvraag ontvangen en nemen zo snel mogelijk contact met je op.
                 </p>
               </div>
@@ -139,7 +139,7 @@ export function QuoteWizard() {
                 {step === 4 && <Step4Contact {...stepProps} />}
 
                 {submitFailed && (
-                  <p role="alert" className="mt-5 text-base leading-[1.6] text-danger md:mt-6">
+                  <p role="alert" className="mt-5 text-base leading-copy text-danger md:mt-6">
                     <ContactText>
                       {`Het versturen is niet gelukt. Alles wat je hebt ingevuld, staat er nog. Probeer het opnieuw, mail ${EMAIL} of bel ${TELEFOON}.`}
                     </ContactText>

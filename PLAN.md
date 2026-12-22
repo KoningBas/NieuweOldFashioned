@@ -83,8 +83,19 @@ Prioriteit: 1 = blokkeert of misleidt een bezoeker, 2 = toegankelijkheid of duid
 | W34 | home, locatie, workshops | Headerlinks over de herofoto halen op lichte plekken 2,2:1 | Lichte schaduw achter de header zolang die op de foto ligt | 2 | S3 |
 | W35 | home, 1024–1279 px | Tekst loopt over het lichte overhemd op de foto (2,8:1) | Tekstkolom smaller op die breedte | 2 | S3 |
 | W29 | teksten | Streepjes als zinsverbinder, spel- en leesfouten | Alleen fouten herstellen, toon blijft | 3 | S1–S3 |
+| W36 | home | Kop en intro van "Cocktails met vakmanschap" hebben eigen maten: kop 36,5 / 41,5 / 59,5 px en intro 19,2 / 21,6 / 21,6 px op 375 / 768 / 1440 | Zelfde `SectionHeading` als de andere secties: kop 36 / 57,6 / 57,6 px, intro 19,2 / 24 / 24 px, kolom 691 in plaats van 806 px | 3 | C1 |
+| W37 | workshops | Labels en invoer vanaf 768 px 19,2 px, in de offerteaanvraag 21,6 px; prijs en duur op de keuzekaart 14,4 px (telefoon) en 16,8 px, onder de kleinste maat of anders dan de pakketkaart | Zelfde `FormField`: 21,6 px; prijs en duur 16,8 en 19,2 px. De naam op de keuzekaart blijft 21,6 px | 3 | C1 |
+| W38 | workshops | Knop heet "Volgende", in de offerteaanvraag "Verder" | Overal "Verder" | 3 | C1 |
+| W39 | formulieren | Vrije dagen in de kalender verschillen alleen in kleur en de legenda noemt ze niet | Vrije dag krijgt een cirkel, legenda begint met "Omcirkeld is vrij." | 2 | C1 |
+| W40 | workshops, telefoon | Los datumveld van de browser: gesloten dagen zijn te kiezen en geven pas daarna een fout | Zelfde kalender als op de andere breedtes | 2 | C1 |
+| W41 | home, locatie, workshops | Alt-teksten kloppen niet met de foto (geen etagère, geen hoog glas) of zijn fout gespeld ("geshaked", "vuur-garnering") | Beschrijven wat er staat | 2 | C1 |
+| W42 | privacy | Titel van 42,2 px loopt op 320 en 375 px uit de kolom (347 px breed in 272 en 327 px) en valt op 320 px deels buiten beeld; eigen maten net naast de schaal | Titel 36 px onder 414 px, daarna 43,2 en 57,6 px; tekst 21,6 px, tussenkoppen 24 en 28,8 px. Lengte blijft bij de oude: 5299 / 4000 / 4411 px werd 5399 / 4063 / 4438 px op 375 / 768 / 1440 | 3 | C1 |
+| W43 | locatie, workshops, tot 1024 px | Menu blijft open over het formulier na een tik op de gouden knop in de header | Die knop sluit het menu; de volgende Tab komt in het formulier | 1 | C1 |
+| W44 | locatie, workshops | Stippen onder de fotostrook 2,19:1 | `field`: 3,75:1 | 2 | C1 |
+| W45 | workshops, 320 px | Regel boven de titel in de hero haalt op de lichtste plek 4,30:1 | Onder 375 px een extra strakke schaduw: 4,72:1 | 2 | C1 |
+| W46 | home, locatie, workshops, onder 375 px | Naam in de header 15 px, onder de kleinste maat | `text-sm`: 16,8 px. Van 375 tot 640 px blijft hij 18,2 px | 3 | C1 |
 
-Elk zichtbaar verschil met de nulmeting hoort bij een nummer hierboven.
+Elk zichtbaar verschil met de nulmeting hoort bij een nummer hierboven. Komma's en punten in plaats van streepjes vallen onder W29, gelijke knopnamen onder W7, de naam van 24 naar 21,6 px op 768 px onder W14. De fototegels op home hebben hun schaduw en labelmaat (16,3 en 18,2 px) van de oude site.
 
 ## Tokens
 
@@ -110,14 +121,14 @@ Eén set voor website en app. Kleuren zijn CSS-variabelen (RGB-triplets) zodat `
 | `danger` | `#E8877A` | `#B03A3A` | fout, verwijderen | 7,6 / 7,1 |
 | `info` | `#7DB2EB` | `#2A659A` | nieuwe aanvraag | ≥ 8 |
 
-Goud als tekst op `surface-raised` gebruikt altijd `gold-light` (licht: `gold` haalt daar 4,42:1). `white` blijft op de site wit; in de app wordt `white` vervangen door `ink`.
+Goud als tekst op `surface-raised` gebruikt altijd `gold-light` (licht: `gold` haalt daar 4,42:1). `white` blijft op de site wit; in de app wordt `white` vervangen door `ink`. Voor de site zijn `white` en `black` tokens (`--c-white`, `--c-black`): wit voor tekst en, doorzichtig, voor dunne randen; zwart voor schaduw en de verdonkering van foto's. In de app keurt `check-tokens` ze af.
 
-- **Typografie site:** Bodoni Moda koppen, Cormorant Garamond tekst, `html` 120%, bestaande Tailwind-schaal. Niets onder `text-sm`.
+- **Typografie site:** Bodoni Moda koppen, Cormorant Garamond tekst, `html` 120%, bestaande Tailwind-schaal. Niets onder `text-sm`, behalve `label` (0,85rem, vanaf 768 of 1024 px `label-lg` 0,95rem) voor de regel boven een titel en het label op een foto. `brand` is de naam in de header op een telefoon. Regelhoogte lopende tekst `copy` (1,6), vanaf 768 px `copy-lg` (1,7). Letterafstand koppen `title` (-0,02em), kleine koppen en de naam `snug` (-0,01em).
 - **Typografie app:** Inter (zelf gehost), alleen de merknaam in Bodoni. `html` 100%. Schaal: `caption` 12/16, `small` 14/20, `body` 16/24, `title` 18/24 600, `heading` 22/28 600, `display` 28/34 600. Invoervelden 16 px, zodat iOS niet inzoomt.
 - **Ruimte:** Tailwind-stappen van 4 px. App: schermrand 16 px (telefoon), 24 (tablet), 32 (desktop); tussen groepen 24, binnen een groep 12.
-- **Radius:** `control` 0.375rem (knoppen), `field` 0.5rem (velden, app-knoppen), `card` 1rem (kaart, formulier, foto), `full` (stip, teller, schakelaar).
-- **Schaduw:** `glow` (gouden siteknop), `photo`, `panel`, `pop` (menu, sheet). Geen losse schaduwen.
-- **Beweging:** `fast` 150 ms (hover, druk), `base` 200 ms (keuze, sheet dicht), `slow` 300 ms (sheet open, reveal); curve `out` = `cubic-bezier(0.22,1,0.36,1)`. Site houdt daarnaast de bestaande knopglans van 700 ms. `prefers-reduced-motion` zet alles op 0.
+- **Radius:** `control` 0.375rem (knoppen), `field` 0.5rem (velden, app-knoppen), `card` 1rem (kaart, formulier, foto), `full` (stip, teller, schakelaar). Alleen in de siteheader: `bar` en `menu`.
+- **Schaduw:** `glow` (gouden siteknop), `photo`, `tile` (fototegel op home), `panel`, `pop` (menu, sheet). Geen losse schaduwen.
+- **Beweging:** `fast` 150 ms (hover, druk), `base` 200 ms (keuze, sheet dicht), `slow` 300 ms (sheet open, reveal); curve `out` = `cubic-bezier(0.22,1,0.36,1)`. Site houdt daarnaast de knopglans van 700 ms (`shine`), het invloeien van secties in 600 ms (`reveal`) en het menu van 340 ms (`menu`). `prefers-reduced-motion` zet alles op 0.
 
 ## Designregels die we hier toepassen
 
@@ -168,7 +179,7 @@ Samengevoegd: klantgegevens + notitie + tijdlijn; "Meer" + losse beheerlinks; tw
 
 - Niet: deployen, mergen, database (`supabase/`), werking van inloggen, uitloggen, vergrendeling, idle-logout. Geen gegevens naar echte diensten; `.env.local` wijst naar `127.0.0.1:54321`.
 - Website: indeling, foto's, lettertypes, sfeer en teksten blijven. App: alle bestaande functies en gegevens blijven, bestaande API's.
-- Geen losse hex, `rgba()`, willekeurige maten (`text-[…]`, `shadow-[…]`), standaard Tailwind-kleuren of `transition-all` buiten `src/styles` en `tailwind.*`. `npm run lint` controleert dit.
+- Geen losse hex, `rgba()`, willekeurige maten (`text-[…]`, `shadow-[…]`), standaard Tailwind-kleuren of `transition-all` buiten `src/styles/tokens.css` en `tailwind.*`. `npm run lint` controleert dit, ook op losse regelhoogte en letterafstand (`leading-[…]`, `tracking-[…]`) en in de andere bestanden van `src/styles` op losse kleuren, lettermaten, hoekrondingen en tijden.
 - Tikvlak minimaal 44 × 44 px. Focus: 2 px `gold-light`, offset 2 px. Alles met toetsenbord en schermlezer.
 - Elk appscherm: laden, leeg, fout met "Opnieuw proberen", gelukt. Een mislukte lading ziet er nooit uit als "leeg". Geen ontwikkelaarstaal ("voer migratie … uit") in meldingen.
 - Geen paarse/blauwe gradients, glaseffect zonder functie, emoji als icoon, drie identieke kaarten op een rij, zwevende decoratie, loze zinnen. Geen nepdata, dode knoppen of "binnenkort".

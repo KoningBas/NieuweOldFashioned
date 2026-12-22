@@ -42,7 +42,7 @@ export function Footer({ page, hours }: Props) {
     <footer className="w-full border-t border-line bg-surface font-body text-base text-prose">
       <div className="mx-auto grid max-w-[1200px] grid-cols-1 gap-10 px-4 py-12 lg:grid-cols-3 lg:px-8">
         <div className="flex flex-col gap-5">
-          <span className="font-heading text-2xl text-white tracking-[-0.01em]">The Old Fashioned</span>
+          <span className="font-heading text-2xl text-white tracking-snug">The Old Fashioned</span>
           <p className="leading-relaxed">
             Premium cocktailbar in het centrum van Rijssen.<br />{ADRES}.
           </p>

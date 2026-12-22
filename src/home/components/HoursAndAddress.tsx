@@ -9,7 +9,7 @@ export function HoursAndAddress({ hours }: { hours: DayHours[] }) {
         <div className="flex w-full flex-col gap-6 lg:w-1/2">
           <div>
             <p className="eyebrow mb-3">Kom langs</p>
-            <h2 className="font-heading text-3xl sm:text-4xl tracking-[-0.02em]">Openingstijden</h2>
+            <h2 className="font-heading text-3xl sm:text-4xl tracking-title">Openingstijden</h2>
           </div>
 
           <dl className="font-body text-base">

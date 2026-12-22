@@ -48,7 +48,7 @@ export function FormField({
       })}
       {error && <FieldError id={`${id}-error`}>{error}</FieldError>}
       {hint && (
-        <p id={`${id}-hint`} className={hintHidden ? 'sr-only' : 'mt-2 text-sm leading-[1.6] text-prose md:text-base'}>{hint}</p>
+        <p id={`${id}-hint`} className={hintHidden ? 'sr-only' : 'mt-2 text-sm leading-copy text-prose md:text-base'}>{hint}</p>
       )}
     </div>
   );
@@ -57,7 +57,7 @@ export function FormField({
 /** Also for a choice that is not a field of its own, such as the calendar. */
 export function FieldError({ id, children }: { id: string; children: string }) {
   return (
-    <p id={id} className="mt-2 flex gap-2 text-sm leading-[1.5] text-danger md:text-base">
+    <p id={id} className="mt-2 flex gap-2 text-sm leading-normal text-danger md:text-base">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" className="mt-1 h-[1.1em] w-[1.1em] shrink-0">
         <circle cx="12" cy="12" r="10" />
         <path d="M12 7v6M12 16.5v.5" />

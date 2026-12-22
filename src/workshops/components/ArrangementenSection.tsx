@@ -42,13 +42,13 @@ export function ArrangementenSection() {
               </div>
 
               <div className="flex items-baseline justify-between gap-4 mt-5 md:mt-7">
-                <h3 className="font-heading text-2xl md:text-3xl text-white tracking-[-0.01em]">{a.naam}</h3>
+                <h3 className="font-heading text-2xl md:text-3xl text-white tracking-snug">{a.naam}</h3>
                 <p className="font-heading text-xl md:text-2xl text-gold-light whitespace-nowrap">{ARRANGEMENTEN[a.naam].prijs}</p>
               </div>
 
               <p className="font-body text-base text-prose mt-1">{ARRANGEMENTEN[a.naam].duur}</p>
 
-              <p className="text-prose text-base md:text-lg leading-[1.7] mt-3 md:mt-4 max-w-[52ch] text-pretty">
+              <p className="text-prose text-base md:text-lg leading-copy-lg mt-3 md:mt-4 max-w-[52ch] text-pretty">
                 {a.omschrijving}
               </p>
             </div>

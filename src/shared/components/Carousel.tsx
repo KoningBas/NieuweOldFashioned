@@ -17,7 +17,7 @@ interface Props {
 }
 
 const dot = (active: boolean) =>
-  `block h-1.5 rounded-full transition-[width,background-color] duration-slow ${active ? 'w-5 bg-gold-light' : 'w-1.5 bg-white/25'}`;
+  `block h-1.5 rounded-full transition-[width,background-color] duration-slow ${active ? 'w-5 bg-gold-light' : 'w-1.5 bg-field'}`;
 
 /** Swipeable photo strip: one photo at a time on a phone, several plus arrows from 768px. */
 export function Carousel({ id, eyebrow, title, intro, photos }: Props) {

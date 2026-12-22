@@ -87,7 +87,7 @@ export function Nav({ active, cta }: { active: NavPage; cta?: Cta }) {
                 <span className="hb-bar" />
                 <span className="hb-bar" />
               </button>
-              <a href="/" className="hidden h-11 items-center whitespace-nowrap rounded font-heading text-xl tracking-[-0.01em] text-white no-underline lg:flex">
+              <a href="/" className="hidden h-11 items-center whitespace-nowrap rounded font-heading text-xl tracking-snug text-white no-underline lg:flex">
                 The Old Fashioned
               </a>
             </div>
@@ -95,7 +95,7 @@ export function Nav({ active, cta }: { active: NavPage; cta?: Cta }) {
             <nav aria-label="Hoofdnavigatie" className="flex items-center justify-center">
               <a
                 href="/"
-                className={`flex h-11 items-center whitespace-nowrap rounded font-heading text-sm tracking-[-0.01em] text-white no-underline min-[375px]:text-base sm:text-lg lg:hidden ${cta ? CENTRED_FROM_SM : CENTRED}`}
+                className={`flex h-11 items-center whitespace-nowrap rounded font-heading text-sm tracking-snug text-white no-underline min-[375px]:text-brand sm:text-lg lg:hidden ${cta ? CENTRED_FROM_SM : CENTRED}`}
               >
                 The Old Fashioned
               </a>
@@ -117,7 +117,7 @@ export function Nav({ active, cta }: { active: NavPage; cta?: Cta }) {
             {/* The homepage has no CTA: the whole page is the pitch. */}
             <div className="flex items-center justify-end">
               {cta && (
-                <Button size="sm" href={cta.href} className="whitespace-nowrap max-[374px]:px-3">
+                <Button size="sm" href={cta.href} onClick={close} className="whitespace-nowrap max-[374px]:px-3">
                   <span className="md:hidden">{cta.short}</span>
                   <span className="hidden md:inline">{cta.label}</span>
                 </Button>

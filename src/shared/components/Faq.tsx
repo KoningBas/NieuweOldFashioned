@@ -56,7 +56,7 @@ export function Faq({ intro, items }: { intro: string; items: FaqItem[] }) {
                 >
                   <div className={`overflow-hidden transition-[opacity,visibility] duration-slow ease-out ${isOpen ? 'visible opacity-100' : 'invisible opacity-0'}`}>
                     <div className="px-5 pb-5 md:px-6 md:pb-6">
-                      <p className="max-w-[68ch] text-prose text-base md:text-lg leading-[1.7] text-pretty">{item.answer}</p>
+                      <p className="max-w-[68ch] text-prose text-base md:text-lg leading-copy-lg text-pretty">{item.answer}</p>
                       {item.cta && (
                         <Button variant="ghost" size="sm" href={item.cta.href} className="mt-4">
                           {item.cta.label}
@@ -71,7 +71,7 @@ export function Faq({ intro, items }: { intro: string; items: FaqItem[] }) {
           })}
         </ul>
 
-        <p className="mt-8 text-center text-prose text-base leading-[1.7] md:mt-10 md:text-lg">
+        <p className="mt-8 text-center text-prose text-base leading-copy-lg md:mt-10 md:text-lg">
           Staat je vraag er niet bij? Mail{' '}
           <a href={`mailto:${EMAIL}`} className="text-link">{EMAIL}</a>. We reageren doorgaans binnen 24 uur.
         </p>

@@ -36,7 +36,7 @@ export function App() {
           after={
             // The same workshop, but we come to the guest. Booked on the Op Locatie page.
             <div className="flex flex-col items-start gap-4 border-t border-line pt-6 md:gap-6 md:pt-8">
-              <p className="text-prose text-base md:text-xl leading-[1.6] md:leading-[1.7]">
+              <p className="text-prose text-base md:text-xl leading-copy md:leading-copy-lg">
                 <span className="text-white">Liever ergens anders?</span> Vanaf 15 personen komen we naar je toe: thuis,
                 op kantoor of in een zaal. Tools, glaswerk en de bartender gaan mee.
               </p>

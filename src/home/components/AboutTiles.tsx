@@ -18,12 +18,12 @@ export function AboutTiles() {
 
         <div className="mt-10 grid grid-cols-1 gap-4 sm:mt-12 sm:grid-cols-3 sm:gap-5">
           {TILES.map((tile) => (
-            <div key={tile.src} className="relative aspect-square overflow-hidden rounded-sm">
+            <div key={tile.src} className="relative aspect-square overflow-hidden rounded-sm shadow-tile">
               <img src={tile.src} alt={tile.alt} className="absolute inset-0 h-full w-full object-cover" loading="lazy" />
               {/* Warms the photo towards the brand, then darkens the edge under the label. */}
               <div className="absolute inset-0 bg-surface-warm opacity-[0.42] mix-blend-multiply" />
               <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/45 via-30% to-transparent to-70%" />
-              <p className="absolute inset-x-0 bottom-0 p-4 font-body text-sm uppercase leading-[1.3] tracking-[0.13em] text-gold-light lg:text-base lg:tracking-[0.16em]">
+              <p className="absolute inset-x-0 bottom-0 p-4 font-body text-label uppercase text-gold-light lg:text-label-lg">
                 {tile.label}
               </p>
             </div>
