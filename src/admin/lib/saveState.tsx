@@ -176,6 +176,8 @@ export function useAutosave<T>({ key, value, save, enabled = true, delay = 800 }
   const timer = useRef<number | null>(null);
   const settle = useRef<number | null>(null);
   const inFlight = useRef<Promise<void> | null>(null);
+  /** True from the first edit until it is stored or taken back. */
+  const waiting = useRef(false);
   const mounted = useRef(true);
 
   const announce = useCallback((next: SaveStatus, message: string | null = null) => {
@@ -201,6 +203,7 @@ export function useAutosave<T>({ key, value, save, enabled = true, delay = 800 }
       const message = await latest.current.save(latest.current.value);
       if (message) { announce('error', message); return; }
       baseline.current = snapshot;
+      waiting.current = false;
       announce('saved');
       settle.current = window.setTimeout(() => announce('idle'), 2500);
     })();
@@ -216,7 +219,13 @@ export function useAutosave<T>({ key, value, save, enabled = true, delay = 800 }
   }, [announce, delay]);
 
   useEffect(() => {
-    if (!enabled || serialized === baseline.current) return;
+    if (!enabled) return;
+    if (serialized === baseline.current) {
+      // Typed back to what is stored: there is nothing left to save.
+      if (waiting.current && !inFlight.current) { waiting.current = false; announce('idle'); }
+      return;
+    }
+    waiting.current = true;
     announce('dirty');
     if (timer.current) clearTimeout(timer.current);
     timer.current = window.setTimeout(() => { void run(); }, delay);
@@ -305,8 +314,11 @@ export function useRowSaver({ key, save, delay = 800 }: RowSaverOptions) {
 
   /** A row that no longer exists must not be written back after deletion. */
   const forget = useCallback((id: string) => {
-    queue.current.delete(id);
-  }, []);
+    if (!queue.current.delete(id) || queue.current.size > 0) return;
+    // It was the only thing waiting, so nothing is left to save.
+    if (timer.current) { clearTimeout(timer.current); timer.current = null; }
+    announce('idle');
+  }, [announce]);
 
   useEffect(() => { registerFlush(flush); }, [registerFlush, flush]);
 

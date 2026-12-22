@@ -1,245 +1,207 @@
-import { useEffect, useId, useState, type FormEvent } from 'react';
+import { useCallback, useState } from 'react';
 import { supabase } from '../../shared/lib/supabase';
-import { AdminLayout } from '../layout/AdminLayout';
-import { Drawer } from '../components/Drawer';
-import { Disclosure } from '../components/Disclosure';
+import { AutosaveSheet } from '../components/AutosaveSheet';
 import { IngredientEditor } from '../components/IngredientEditor';
-import { SkeletonRows } from '../components/Skeleton';
-import { Field, INPUT_CLS } from '../components/Form';
-import { ConfirmDialog } from '../components/ConfirmDialog';
-import { SaveBar } from '../components/SaveBar';
+import { FieldGroup, ItemSheet } from '../components/ItemSheet';
+import { RemoveDialog } from '../components/RemoveDialog';
+import { IconPlus, IconTrash } from '../components/icons';
+import { AdminLayout } from '../layout/AdminLayout';
 import { SaveStatusProvider } from '../lib/saveState';
-import { deleteCocktail, setActive, usageSentence } from '../lib/deletion';
-import { IconGlass, IconPlus, IconTrash } from '../components/icons';
-import { EmptyState } from '../components/EmptyState';
+import { unwrap, useLoad } from '../lib/useLoad';
+import { Badge } from '../ui/Badge';
+import { Button } from '../ui/Button';
+import { EmptyState } from '../ui/EmptyState';
+import { ErrorState } from '../ui/ErrorState';
+import { List, ListRow } from '../ui/List';
+import { SaveIndicator } from '../ui/SaveIndicator';
+import { SkeletonList } from '../ui/Skeleton';
+import { Switch } from '../ui/Switch';
+import { TextArea } from '../ui/TextArea';
+import { TextField } from '../ui/TextField';
+import { useToast } from '../ui/Toast';
 import type { CocktailMenuItem } from '../../shared/types/db';
 
-type FormState = Omit<CocktailMenuItem, 'id' | 'created_at'>;
+type Form = Omit<CocktailMenuItem, 'id' | 'created_at'>;
 
-const EMPTY_FORM: FormState = { name: '', description: '', category: '', is_featured: false, is_active: true };
+interface Item extends CocktailMenuItem {
+  ingredients: number;
+}
 
-interface Removal {
-  item: CocktailMenuItem;
-  blocked: number | null;
+const EMPTY: Form = { name: '', description: '', category: '', is_featured: false, is_active: true };
+
+const formOf = (c: CocktailMenuItem): Form => ({
+  name: c.name, description: c.description, category: c.category, is_featured: c.is_featured, is_active: c.is_active,
+});
+
+const byName = (list: Item[]) => [...list].sort((a, b) => a.name.localeCompare(b.name, 'nl'));
+
+async function load(): Promise<Item[]> {
+  const rows = unwrap(await supabase.from('cocktail_menu').select('*, cocktail_ingredients(id)')) ?? [];
+  return byName(rows.map(({ cocktail_ingredients, ...item }) => ({ ...item, ingredients: cocktail_ingredients.length })));
 }
 
 export function CocktailMenu() {
-  const [cocktails, setCocktails] = useState<CocktailMenuItem[]>([]);
-  const [editing, setEditing] = useState<CocktailMenuItem | null>(null);
-  const [creating, setCreating] = useState(false);
-  const [form, setForm] = useState<FormState>(EMPTY_FORM);
-  const [baseline, setBaseline] = useState<FormState>(EMPTY_FORM);
-  const [discarding, setDiscarding] = useState(false);
-  const [removal, setRemoval] = useState<Removal | null>(null);
-  const [removing, setRemoving] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const nameId = useId();
-  const descId = useId();
-  const catId = useId();
-
-  async function load() {
-    const { data, error: err } = await supabase.from('cocktail_menu').select('*').order('name');
-    if (err) { setError('Cocktailkaart kon niet geladen worden.'); setLoading(false); return; }
-    setCocktails(data ?? []);
-    setLoading(false);
-  }
-
-  useEffect(() => { load(); }, []);
-
-  function openForm(item: CocktailMenuItem | null) {
-    const next: FormState = item
-      ? { name: item.name, description: item.description, category: item.category, is_featured: item.is_featured, is_active: item.is_active }
-      : EMPTY_FORM;
-    setEditing(item);
-    setCreating(item === null);
-    setForm(next);
-    setBaseline(next);
-  }
-
-  const drawerOpen = editing !== null || creating;
-  const drawerDirty = drawerOpen && JSON.stringify(form) !== JSON.stringify(baseline);
-
-  function close() {
-    setEditing(null);
-    setCreating(false);
-    setDiscarding(false);
-  }
-
-  function requestClose() {
-    if (drawerDirty) setDiscarding(true);
-    else close();
-  }
-
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
-    const { error: err } = editing
-      ? await supabase.from('cocktail_menu').update(form).eq('id', editing.id)
-      : await supabase.from('cocktail_menu').insert(form);
-    if (err) { setError(`Opslaan mislukt: ${err.message}`); return; }
-    close();
-    load();
-  }
-
-  async function confirmRemoval() {
-    if (!removal) return;
-    setRemoving(true);
-    setError(null);
-
-    if (removal.blocked !== null) {
-      const message = await setActive('cocktail_menu', removal.item.id, false);
-      setRemoving(false);
-      if (message) { setError(message); return; }
-      setRemoval(null);
-      load();
-      return;
-    }
-
-    const outcome = await deleteCocktail(removal.item.id);
-    setRemoving(false);
-    if (outcome.kind === 'in-use') { setRemoval({ ...removal, blocked: outcome.count }); return; }
-    if (outcome.kind === 'failed') { setError(outcome.message); setRemoval(null); return; }
-    setRemoval(null);
-    load();
-  }
-
   return (
     <SaveStatusProvider>
-      <AdminLayout title="Cocktailkaart">
-        <div className="mb-6 flex flex-wrap items-center gap-3">
-          <p className="mr-auto max-w-prose text-sm text-muted">
-            Klap een cocktail open om het recept vast te leggen. De paklijst rekent daarmee uit hoeveel je moet inkopen.
-          </p>
-          <button
-            onClick={() => openForm(null)}
-            className="inline-flex h-11 items-center gap-2 rounded-lg bg-gold px-5 text-[0.9375rem] font-medium text-surface transition-colors duration-200 hover:bg-gold-light focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2"
-          >
-            <IconPlus size={16} aria-hidden="true" />
-            Nieuwe cocktail
-          </button>
-        </div>
-
-        {error && <p role="alert" className="mb-4 rounded-lg border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">{error}</p>}
-
-        {loading ? (
-          <SkeletonRows rows={5} />
-        ) : cocktails.length === 0 ? (
-          <EmptyState icon={IconGlass}>Nog geen cocktails op de kaart.</EmptyState>
-        ) : (
-          <ul className="overflow-hidden rounded-xl border border-line bg-surface-elevated shadow-panel">
-            {cocktails.map((item) => (
-              <li key={item.id} className="border-b border-line last:border-b-0">
-                <Disclosure
-                  summary={
-                    <>
-                      <span className="flex flex-wrap items-center gap-2">
-                        <span className="font-medium text-white">{item.name}</span>
-                        {!item.is_active && <Tag tone="muted">Inactief</Tag>}
-                        {item.is_featured && <Tag tone="gold">Uitgelicht</Tag>}
-                      </span>
-                      <span className="mt-0.5 block truncate text-sm text-muted">
-                        {item.category}{item.description ? ` · ${item.description}` : ''}
-                      </span>
-                    </>
-                  }
-                  actions={
-                    <>
-                      <button
-                        onClick={() => openForm(item)}
-                        className="h-11 shrink-0 rounded-lg px-3 text-[0.9375rem] text-gold-light transition-colors duration-150 hover:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2"
-                      >
-                        Bewerken
-                      </button>
-                      <button
-                        onClick={() => setRemoval({ item, blocked: null })}
-                        aria-label={`Verwijder cocktail ${item.name}`}
-                        className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted transition-colors duration-150 hover:bg-danger/10 hover:text-danger focus-visible:outline focus-visible:outline-2 focus-visible:outline-danger focus-visible:outline-offset-2"
-                      >
-                        <IconTrash size={16} />
-                      </button>
-                    </>
-                  }
-                >
-                  <IngredientEditor cocktailId={item.id} />
-                </Disclosure>
-              </li>
-            ))}
-          </ul>
-        )}
-
-        <SaveBar />
-
-        <Drawer open={drawerOpen} title={editing ? 'Cocktail bewerken' : 'Nieuwe cocktail'} onClose={requestClose}>
-          <form onSubmit={handleSubmit} className="flex flex-col gap-5">
-            <Field label="Naam" htmlFor={nameId}>
-              <input id={nameId} required value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} className={INPUT_CLS} />
-            </Field>
-            <Field label="Omschrijving" htmlFor={descId}>
-              <textarea id={descId} rows={3} required value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} className={`${INPUT_CLS} h-auto py-2.5`} />
-            </Field>
-            <Field label="Categorie" htmlFor={catId}>
-              <input id={catId} required value={form.category} onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))} className={INPUT_CLS} />
-            </Field>
-            <label className="flex min-h-[2.75rem] items-center gap-3">
-              <input type="checkbox" className="h-4 w-4 accent-gold" checked={form.is_active} onChange={(e) => setForm((f) => ({ ...f, is_active: e.target.checked }))} />
-              <span className="text-[0.9375rem]">Actief op de kaart</span>
-            </label>
-            <label className="flex min-h-[2.75rem] items-center gap-3">
-              <input type="checkbox" className="h-4 w-4 accent-gold" checked={form.is_featured} onChange={(e) => setForm((f) => ({ ...f, is_featured: e.target.checked }))} />
-              <span className="text-[0.9375rem]">Uitgelicht</span>
-            </label>
-
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <button type="submit" className="h-11 rounded-lg bg-gold px-6 text-[0.9375rem] font-medium text-surface transition-colors duration-200 hover:bg-gold-light focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2">
-                Opslaan
-              </button>
-              <button
-                type="button"
-                onClick={requestClose}
-                className="h-11 rounded-lg border border-line-strong px-5 text-[0.9375rem] text-white/85 transition-colors duration-200 hover:border-white/30 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2"
-              >
-                Annuleren
-              </button>
-              {drawerDirty && <span className="text-sm text-muted">Nog niet opgeslagen</span>}
-            </div>
-          </form>
-        </Drawer>
-
-        <ConfirmDialog
-          open={discarding}
-          title="Wijzigingen weggooien?"
-          confirmLabel="Weggooien"
-          onConfirm={close}
-          onCancel={() => setDiscarding(false)}
-        >
-          Je hebt deze cocktail aangepast zonder op te slaan. Sluiten gooit die wijzigingen weg.
-        </ConfirmDialog>
-
-        <ConfirmDialog
-          open={removal !== null}
-          title={removal?.blocked ? 'Deze cocktail kan niet weg' : 'Cocktail verwijderen?'}
-          confirmLabel={removal?.blocked ? 'Op inactief zetten' : 'Verwijderen'}
-          tone={removal?.blocked ? 'neutral' : 'danger'}
-          busy={removing}
-          onConfirm={confirmRemoval}
-          onCancel={() => { if (!removing) setRemoval(null); }}
-        >
-          {removal?.blocked
-            ? usageSentence('cocktail_menu', removal.item.name, removal.blocked)
-            : `“${removal?.item.name}” verdwijnt van de kaart, samen met zijn recept. Dit kan niet ongedaan gemaakt worden.`}
-        </ConfirmDialog>
-      </AdminLayout>
+      <CocktailScreen />
+      <SaveIndicator />
     </SaveStatusProvider>
   );
 }
 
-function Tag({ tone, children }: { tone: 'gold' | 'muted'; children: string }) {
+function CocktailScreen() {
+  const toast = useToast();
+  const { data: cocktails, setData: setCocktails, error, loading, reload } = useLoad(load, []);
+
+  /** Null is a new cocktail; undefined is no form. */
+  const [editing, setEditing] = useState<Item | null | undefined>(undefined);
+  const [form, setForm] = useState<Form>(EMPTY);
+  const [baseline, setBaseline] = useState<Form>(EMPTY);
+  const [tried, setTried] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const [recipe, setRecipe] = useState<Item | null>(null);
+
+  function openForm(item: Item | null) {
+    const next = item ? formOf(item) : EMPTY;
+    setForm(next);
+    setBaseline(next);
+    setTried(false);
+    setEditing(item);
+  }
+  const set = (values: Partial<Form>) => setForm((f) => ({ ...f, ...values }));
+  const missing = (value: string, message: string) => (tried && !value.trim() ? message : null);
+
+  async function save() {
+    setTried(true);
+    if (!form.name.trim() || !form.description.trim() || !form.category.trim()) return 'invalid';
+
+    const { data, error: failed } = editing
+      ? await supabase.from('cocktail_menu').update(form).eq('id', editing.id).select().single()
+      : await supabase.from('cocktail_menu').insert(form).select().single();
+    if (failed || !data) {
+      console.error('Failed to save cocktail', failed);
+      return 'failed';
+    }
+    const saved = data as CocktailMenuItem;
+    setCocktails((all) => byName(editing
+      ? all.map((c) => (c.id === saved.id ? { ...c, ...saved } : c))
+      : [...all, { ...saved, ingredients: 0 }]));
+    setEditing(undefined);
+    toast.success(editing ? `${saved.name} opgeslagen` : `${saved.name} toegevoegd`);
+    return 'saved';
+  }
+
+  function removed(outcome: 'deleted' | 'archived') {
+    if (!editing) return;
+    setCocktails((all) => (outcome === 'deleted'
+      ? all.filter((c) => c.id !== editing.id)
+      : all.map((c) => (c.id === editing.id ? { ...c, is_active: false } : c))));
+    setRemoving(false);
+    setEditing(undefined);
+    toast.success(outcome === 'deleted' ? `${editing.name} verwijderd` : `${editing.name} staat op inactief`);
+    // The row that opened this may be gone.
+    if (outcome === 'deleted') requestAnimationFrame(() => document.querySelector<HTMLElement>('main h1')?.focus());
+  }
+
+  const recipeId = recipe?.id;
+  const countIngredients = useCallback((ingredients: number) => {
+    setCocktails((all) => all.map((c) => (c.id === recipeId ? { ...c, ingredients } : c)));
+  }, [recipeId, setCocktails]);
+  const closeRecipe = useCallback(() => setRecipe(null), []);
+
   return (
-    <span className={`rounded-full border px-2 py-0.5 text-xs ${
-      tone === 'gold' ? 'border-gold/40 text-gold-light' : 'border-line-strong text-muted'
-    }`}>
-      {children}
-    </span>
+    <AdminLayout
+      title="Cocktailkaart"
+      actions={<Button variant="primary" icon={IconPlus} onClick={() => openForm(null)} disabled={!cocktails}>Nieuwe cocktail</Button>}
+    >
+      <div className="flex max-w-4xl flex-col gap-4">
+        <p className="max-w-prose text-body text-prose">
+          Kies een cocktail om de gegevens te wijzigen. Met het recept rekent de paklijst uit wat je inkoopt.
+        </p>
+        {error && !cocktails ? (
+          <ErrorState title="Cocktailkaart laden lukt niet" onRetry={() => void reload()} busy={loading} />
+        ) : !cocktails ? <SkeletonList rows={5} /> : cocktails.length === 0 ? (
+          <EmptyState title="Nog geen cocktails" action={<Button icon={IconPlus} onClick={() => openForm(null)}>Nieuwe cocktail</Button>}>
+            Zet je cocktails hier neer, dan kun je ze bij een klus kiezen.
+          </EmptyState>
+        ) : (
+          <List label="Cocktails">
+            {cocktails.map((item) => (
+              <ListRow
+                key={item.id}
+                title={item.name}
+                onClick={() => openForm(item)}
+                meta={(
+                  <>
+                    {item.description}
+                    <span className="block">
+                      {item.ingredients === 0
+                        ? <span className="text-danger">Nog geen recept</span>
+                        : `${item.ingredients} ${item.ingredients === 1 ? 'ingrediënt' : 'ingrediënten'}`}
+                      {item.category && ` · ${item.category}`}
+                    </span>
+                  </>
+                )}
+                trailing={(item.is_featured || !item.is_active) && (
+                  <span className="flex flex-wrap gap-2">
+                    {!item.is_active && <Badge>Inactief</Badge>}
+                    {item.is_featured && <Badge tone="gold">Uitgelicht</Badge>}
+                  </span>
+                )}
+                actions={<Button onClick={() => setRecipe(item)} aria-label={`Recept van ${item.name}`}>Recept</Button>}
+              />
+            ))}
+          </List>
+        )}
+      </div>
+
+      <ItemSheet
+        open={editing !== undefined}
+        title={editing ? editing.name : 'Nieuwe cocktail'}
+        what="deze cocktail"
+        dirty={JSON.stringify(form) !== JSON.stringify(baseline)}
+        onSave={save}
+        onClose={() => setEditing(undefined)}
+      >
+        <FieldGroup title="Gegevens">
+          <TextField
+            label="Naam" required autoComplete="off" value={form.name} onChange={(name) => set({ name })}
+            error={missing(form.name, 'Geef de cocktail een naam.')}
+          />
+          <TextArea
+            label="Omschrijving" required value={form.description} onChange={(description) => set({ description })}
+            error={missing(form.description, 'Vertel kort wat erin zit.')}
+          />
+          <TextField
+            label="Categorie" required autoComplete="off" autoCapitalize="none" value={form.category} onChange={(category) => set({ category })}
+            error={missing(form.category, 'Vul een categorie in, bijvoorbeeld klassiek.')}
+          />
+        </FieldGroup>
+        <FieldGroup title="Zichtbaarheid">
+          <Switch
+            label="Actief op de kaart" description="Je kunt hem kiezen bij een klus."
+            checked={form.is_active} onChange={(is_active) => set({ is_active })}
+          />
+          <Switch
+            label="Uitgelicht" description="Een markering in deze lijst. De site toont hem niet apart."
+            checked={form.is_featured} onChange={(is_featured) => set({ is_featured })}
+          />
+        </FieldGroup>
+        {editing && (
+          <Button variant="danger" icon={IconTrash} className="self-start" onClick={() => setRemoving(true)}>Cocktail verwijderen</Button>
+        )}
+      </ItemSheet>
+
+      <RemoveDialog
+        table="cocktail_menu"
+        target={removing && editing ? { id: editing.id, name: editing.name, is_active: editing.is_active } : null}
+        onCancel={() => setRemoving(false)}
+        onDone={removed}
+      />
+
+      <AutosaveSheet open={recipe !== null} title={`Recept ${recipe?.name ?? ''}`} onClose={closeRecipe}>
+        {recipe && <IngredientEditor cocktailId={recipe.id} onCount={countIngredients} />}
+      </AutosaveSheet>
+    </AdminLayout>
   );
 }

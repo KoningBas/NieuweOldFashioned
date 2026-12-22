@@ -10,9 +10,10 @@ interface Props {
   /** The question, naming the thing: "Pakket Basis verwijderen?" */
   title: string;
   children: ReactNode;
-  confirmLabel: string;
+  /** Leave it and `onConfirm` out when there is only something to read. */
+  confirmLabel?: string;
   cancelLabel?: string;
-  onConfirm: () => void;
+  onConfirm?: () => void;
   onCancel: () => void;
   busy?: boolean;
   tone?: 'danger' | 'neutral';
@@ -37,7 +38,9 @@ export function ConfirmDialog({
         <div id={`${id}-text`} className="mt-2 text-body text-prose">{children}</div>
         <div className="mt-6 flex flex-wrap justify-end gap-3">
           <Button data-autofocus onClick={onCancel} disabled={busy}>{cancelLabel}</Button>
-          <Button variant={tone === 'danger' ? 'danger' : 'primary'} onClick={onConfirm} busy={busy}>{confirmLabel}</Button>
+          {confirmLabel && (
+            <Button variant={tone === 'danger' ? 'danger' : 'primary'} onClick={onConfirm} busy={busy}>{confirmLabel}</Button>
+          )}
         </div>
       </div>
     </dialog>

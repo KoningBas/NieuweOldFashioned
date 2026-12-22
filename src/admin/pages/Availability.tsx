@@ -1,151 +1,109 @@
-import { useEffect, useRef, useState } from 'react';
+import { useId, useRef } from 'react';
 import { supabase } from '../../shared/lib/supabase';
 import { AdminLayout } from '../layout/AdminLayout';
-import { SaveBar } from '../components/SaveBar';
-import { SkeletonRows } from '../components/Skeleton';
+import { closesAfterMidnight, hoursProblem } from '../lib/openingHours';
 import { SaveStatusProvider, useRowSaver } from '../lib/saveState';
-import type { Availability as AvailabilityRow } from '../../shared/types/db';
+import { unwrap, useLoad, type SetData } from '../lib/useLoad';
+import { ErrorState } from '../ui/ErrorState';
+import { List } from '../ui/List';
+import { SaveIndicator } from '../ui/SaveIndicator';
+import { SkeletonList } from '../ui/Skeleton';
+import { Switch } from '../ui/Switch';
+import { TextField } from '../ui/TextField';
+import type { Availability as Day } from '../../shared/types/db';
 
-const WEEKDAY_LABELS = ['Zondag', 'Maandag', 'Dinsdag', 'Woensdag', 'Donderdag', 'Vrijdag', 'Zaterdag'];
-// Display Monday-first (NL convention); DB stores weekday 0=Sunday..6=Saturday.
-const DISPLAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
+const WEEKDAYS = ['Zondag', 'Maandag', 'Dinsdag', 'Woensdag', 'Donderdag', 'Vrijdag', 'Zaterdag'];
+/** Monday first; the database counts from Sunday. */
+const mondayFirst = (list: Day[]) => [...list].sort((a, b) => ((a.weekday + 6) % 7) - ((b.weekday + 6) % 7));
+
+/** The database adds seconds. */
+const hhmm = (time: string) => time.slice(0, 5);
 
 export function Availability() {
+  const { data, setData, error, loading, reload } = useLoad(async () => {
+    const days: Day[] = unwrap(await supabase.from('availability').select('*')) ?? [];
+    if (days.length === 0) throw new Error('No rows in availability');
+    return mondayFirst(days);
+  }, []);
+
   return (
     <SaveStatusProvider>
-      <AvailabilityScreen />
+      <AdminLayout title="Openingstijden">
+        <div className="flex max-w-2xl flex-col gap-4">
+          <p className="max-w-prose text-body text-prose">
+            Je wijzigingen staan meteen op de site. Op een gesloten dag kunnen klanten geen datum kiezen.
+          </p>
+          {error && !data ? (
+            <ErrorState title="Openingstijden laden lukt niet" onRetry={() => void reload()} busy={loading} />
+          ) : !data ? <SkeletonList rows={7} /> : <Week days={data} setDays={setData} />}
+        </div>
+      </AdminLayout>
+      <SaveIndicator />
     </SaveStatusProvider>
   );
 }
 
-function AvailabilityScreen() {
-  const [rows, setRows] = useState<AvailabilityRow[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const rowsRef = useRef(rows);
-  rowsRef.current = rows;
+function Week({ days, setDays }: { days: Day[]; setDays: SetData<Day[]> }) {
+  const latest = useRef(days);
+  latest.current = days;
 
   const saver = useRowSaver({
     key: 'openingstijden',
     save: async (id) => {
-      const row = rowsRef.current.find((r) => r.id === id);
-      if (!row) return null;
-      const { error: err } = await supabase.from('availability').update({
-        is_available: row.is_available, start_time: row.start_time, end_time: row.end_time,
-      }).eq('id', row.id);
-      return err ? `Opslaan mislukt: ${err.message}` : null;
+      const day = latest.current.find((d) => d.id === id);
+      if (!day) return null;
+      // Times that cannot be right stay on the screen, with the reason beside them.
+      const times = hoursProblem(hhmm(day.start_time), hhmm(day.end_time))
+        ? {} : { start_time: day.start_time, end_time: day.end_time };
+      const { error } = await supabase.from('availability').update({ is_available: day.is_available, ...times }).eq('id', id);
+      if (!error) return null;
+      console.error('Failed to save opening hours', error);
+      return 'Opslaan lukt niet. Je wijziging staat er nog.';
     },
   });
 
-  async function load() {
-    const { data, error: err } = await supabase.from('availability').select('*').order('weekday', { ascending: true });
-    if (err) { setError('Openingstijden konden niet geladen worden.'); setLoading(false); return; }
-    setRows(data ?? []);
-    setLoading(false);
+  function update(day: Day, values: Partial<Day>) {
+    const next = { ...day, ...values };
+    setDays((all) => all.map((d) => (d.id === day.id ? next : d)));
+    if ('is_available' in values || !hoursProblem(hhmm(next.start_time), hhmm(next.end_time))) saver.touch(day.id);
   }
-
-  useEffect(() => { load(); }, []);
-
-  function update(row: AvailabilityRow, patch: Partial<AvailabilityRow>) {
-    setRows((current) => current.map((r) => (r.id === row.id ? { ...r, ...patch } : r)));
-    saver.touch(row.id);
-  }
-
-  const ordered = DISPLAY_ORDER
-    .map((wd) => rows.find((r) => r.weekday === wd))
-    .filter((r): r is AvailabilityRow => Boolean(r));
 
   return (
-    <AdminLayout title="Openingstijden">
-      <p className="mb-6 max-w-2xl text-base text-muted">
-        Zet dagen open of gesloten en stel per open dag de starttijd in. Wijzigingen zijn direct
-        zichtbaar op de website.
-      </p>
+    <List label="Dagen van de week">
+      {days.map((day) => <DayRow key={day.id} day={day} onChange={(values) => update(day, values)} />)}
+    </List>
+  );
+}
 
-      {error && (
-        <p role="alert" className="mb-4 rounded-lg border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">{error}</p>
-      )}
+function DayRow({ day, onChange }: { day: Day; onChange: (values: Partial<Day>) => void }) {
+  const id = useId();
+  const name = WEEKDAYS[day.weekday];
+  const start = hhmm(day.start_time);
+  const end = hhmm(day.end_time);
+  const problem = day.is_available ? hoursProblem(start, end) : null;
 
-      {loading ? (
-        <SkeletonRows rows={7} height="h-[4.5rem]" />
-      ) : (
-        <div className="max-w-3xl overflow-hidden rounded-xl border border-line bg-surface-elevated shadow-panel divide-y divide-line">
-          {ordered.map((row) => {
-            const open = row.is_available;
-            return (
-              <div
-                key={row.id}
-                className={`flex flex-wrap items-center gap-x-6 gap-y-4 px-6 py-5 transition-colors ${open ? '' : 'bg-surface/60'}`}
-              >
-                <span className={`w-28 font-medium ${open ? 'text-white' : 'text-muted'}`}>{WEEKDAY_LABELS[row.weekday]}</span>
-
-                <Toggle
-                  checked={open}
-                  onChange={() => update(row, { is_available: !open })}
-                  label={`${WEEKDAY_LABELS[row.weekday]} ${open ? 'sluiten' : 'openen'}`}
-                />
-
-                {open ? (
-                  <div className="flex flex-wrap items-center gap-4 text-base">
-                    <TimeField
-                      label="Van"
-                      value={row.start_time.slice(0, 5)}
-                      onChange={(v) => update(row, { start_time: v })}
-                    />
-                    <span className="text-muted">–</span>
-                    <TimeField
-                      label="Tot"
-                      value={row.end_time.slice(0, 5)}
-                      onChange={(v) => update(row, { end_time: v })}
-                    />
-                  </div>
-                ) : (
-                  <span className="text-base uppercase tracking-widest text-muted">Gesloten</span>
-                )}
-              </div>
-            );
-          })}
+  return (
+    <li className="flex flex-wrap items-start gap-x-6 gap-y-2 border-b border-line px-4 py-3 last:border-b-0">
+      <div className="flex min-h-11 w-full items-center justify-between gap-4 sm:w-56">
+        <span id={id}>
+          <span className="block text-body font-medium text-ink">{name}</span>
+          <span className="block text-small text-muted">{day.is_available ? 'Open' : 'Gesloten'}</span>
+        </span>
+        <Switch hideLabel label={`${name} open`} checked={day.is_available} onChange={(is_available) => onChange({ is_available })} />
+      </div>
+      {day.is_available && (
+        <div role="group" aria-labelledby={id} className="grid w-full grid-cols-2 gap-4 pb-1 sm:ml-auto sm:w-72">
+          <TextField
+            type="time" label="Van" value={start} onChange={(start_time) => onChange({ start_time })}
+            error={problem?.start && `${problem.start} Nog niet opgeslagen.`}
+          />
+          <TextField
+            type="time" label="Tot" value={end} onChange={(end_time) => onChange({ end_time })}
+            hint={end === '00:00' ? 'Middernacht' : closesAfterMidnight(start, end) && 'Na middernacht'}
+            error={problem?.end && `${problem.end} Nog niet opgeslagen.`}
+          />
         </div>
       )}
-
-      <div className="max-w-3xl">
-        <SaveBar />
-      </div>
-    </AdminLayout>
-  );
-}
-
-function Toggle({ checked, onChange, label }: { checked: boolean; onChange: () => void; label: string }) {
-  return (
-    <button
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      onClick={onChange}
-      className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2 ${
-        checked ? 'bg-emerald-500/30 border-emerald-500/50' : 'bg-white/5 border-line-strong'
-      }`}
-    >
-      <span
-        className={`inline-block h-5 w-5 rounded-full shadow-sm transition-transform duration-200 ${
-          checked ? 'translate-x-6 bg-emerald-300' : 'translate-x-1 bg-muted'
-        }`}
-      />
-    </button>
-  );
-}
-
-function TimeField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
-  return (
-    <label className="flex items-center gap-2 text-muted">
-      {label}
-      <input
-        type="time"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-white transition-colors hover:border-white/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light [color-scheme:dark]"
-      />
-    </label>
+    </li>
   );
 }

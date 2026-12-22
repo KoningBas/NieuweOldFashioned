@@ -10,18 +10,23 @@ interface Props {
   /** Beside the toggle: a button cannot contain a button. */
   actions?: ReactNode;
   defaultOpen?: boolean;
+  /** Pass both to keep track of it yourself, for example to have one row open
+   *  at a time. */
+  open?: boolean;
+  onToggle?: (open: boolean) => void;
   children: ReactNode;
 }
 
-export function Disclosure({ summary, actions, defaultOpen = false, children }: Props) {
-  const [open, setOpen] = useState(defaultOpen);
+export function Disclosure({ summary, actions, defaultOpen = false, open: controlled, onToggle, children }: Props) {
+  const [own, setOwn] = useState(defaultOpen);
+  const open = controlled ?? own;
   const panelId = useId();
   return (
     <>
-      <div className="flex items-center gap-2 pr-2">
+      <div className={`flex items-center gap-2 ${actions ? 'pr-2' : ''}`}>
         <button
           type="button"
-          onClick={() => setOpen((o) => !o)}
+          onClick={() => { setOwn(!open); onToggle?.(!open); }}
           aria-expanded={open}
           aria-controls={open ? panelId : undefined}
           className="flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-field px-4 py-3 text-left transition-colors duration-fast hover:bg-surface-raised focus-visible:-outline-offset-2"

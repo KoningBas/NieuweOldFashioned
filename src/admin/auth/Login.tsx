@@ -1,14 +1,17 @@
-import { useEffect, useId, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { supabase } from '../../shared/lib/supabase';
-import { IconEye, IconEyeOff } from '../components/icons';
+import { IconAlert, IconEye, IconEyeOff } from '../components/icons';
+import { Button } from '../ui/Button';
+import { CONTROL_CLS, controlBorder, Field } from '../ui/Field';
+import { IconButton } from '../ui/IconButton';
+import { TextField } from '../ui/TextField';
 import {
   attemptsLeft, clearLockout, formatCountdown, lockMsLeft, readLockout, registerFailure,
   type LockoutState,
 } from './lockout';
 
 export function Login() {
-  const emailId = useId();
-  const passwordId = useId();
+  const emailRef = useRef<HTMLInputElement>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -21,6 +24,8 @@ export function Login() {
   const left = attemptsLeft(lockout);
   // Only worth saying once the allowance is nearly gone.
   const warnAttempts = !locked && lockout.fails > 0 && left <= 2;
+
+  useEffect(() => { emailRef.current?.focus(); }, []);
 
   // The countdown ticks only while the form is closed; an open form runs no timer.
   useEffect(() => {
@@ -60,104 +65,84 @@ export function Login() {
     }
   }
 
-  const inputCls =
-    'h-12 w-full rounded-lg border border-line-strong bg-surface px-3.5 text-[0.9375rem] text-white transition-colors duration-150 placeholder:text-muted hover:border-white/25 focus:border-gold/50 focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2 disabled:opacity-50';
-
   return (
-    <main className="flex min-h-screen items-center justify-center px-6 py-12">
-      <div className="w-full max-w-[24rem]">
-        <form
-          onSubmit={handleSubmit}
-          noValidate
-          className="rounded-2xl border border-line bg-surface-elevated p-7 shadow-pop sm:p-8"
-        >
-          <header className="mb-8 text-center">
-            {/* The one screen where the display face carries the brand rather
-                than labelling a task, so it keeps Bodoni. */}
-            <h1 className="font-heading text-[1.625rem] leading-tight tracking-[0.01em] text-white">
-              The Old Fashioned
-            </h1>
-            <p className="mt-1 text-body text-muted">Beheer</p>
-          </header>
+    <main className="flex min-h-dvh items-center justify-center px-4 py-12">
+      <form onSubmit={handleSubmit} noValidate className="flex w-full max-w-sm flex-col gap-5">
+        <header className="mb-3">
+          {/* Before you are in, the brand says whose app this is. */}
+          <h1 className="font-heading text-display">The Old Fashioned</h1>
+          <p className="mt-1 text-body text-prose">Log in om verder te gaan.</p>
+        </header>
 
-          <div className="flex flex-col gap-5">
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor={emailId} className="text-sm text-muted">E-mailadres</label>
+        <TextField
+          ref={emailRef}
+          label="E-mailadres"
+          type="email"
+          required
+          autoComplete="username"
+          inputMode="email"
+          autoCapitalize="none"
+          spellCheck={false}
+          disabled={locked}
+          value={email}
+          onChange={setEmail}
+        />
+
+        <Field label="Wachtwoord">
+          {(control) => (
+            <span className="relative flex items-center">
               <input
-                id={emailId}
-                type="email"
+                {...control}
+                type={showPassword ? 'text' : 'password'}
                 required
-                autoFocus
-                autoComplete="username"
-                inputMode="email"
-                spellCheck={false}
+                autoComplete="current-password"
                 disabled={locked}
-                aria-invalid={error ? true : undefined}
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className={inputCls}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className={`h-11 pr-12 ${CONTROL_CLS} ${controlBorder(false)}`}
               />
-            </div>
+              <IconButton
+                label={showPassword ? 'Wachtwoord verbergen' : 'Wachtwoord tonen'}
+                icon={showPassword ? IconEyeOff : IconEye}
+                aria-pressed={showPassword}
+                aria-controls={control.id}
+                disabled={locked}
+                onClick={() => setShowPassword((v) => !v)}
+                className="absolute right-0"
+              />
+            </span>
+          )}
+        </Field>
 
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor={passwordId} className="text-sm text-muted">Wachtwoord</label>
-              <div className="relative">
-                <input
-                  id={passwordId}
-                  type={showPassword ? 'text' : 'password'}
-                  required
-                  autoComplete="current-password"
-                  disabled={locked}
-                  aria-invalid={error ? true : undefined}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className={`${inputCls} pr-12`}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((v) => !v)}
-                  disabled={locked}
-                  aria-pressed={showPassword}
-                  aria-controls={passwordId}
-                  aria-label={showPassword ? 'Wachtwoord verbergen' : 'Wachtwoord tonen'}
-                  title={showPassword ? 'Wachtwoord verbergen' : 'Wachtwoord tonen'}
-                  className="absolute inset-y-0 right-0 inline-flex w-12 items-center justify-center rounded-r-lg text-muted transition-colors duration-150 hover:text-white disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:-outline-offset-2"
-                >
-                  {showPassword ? <IconEyeOff size={19} /> : <IconEye size={19} />}
-                </button>
-              </div>
-            </div>
-          </div>
+        {/* One region for every message the form can produce, so a screen reader
+            hears the lockout the same way it hears a wrong password. */}
+        <div aria-live="polite" className="empty:hidden">
+          {locked ? (
+            <Problem>
+              Te veel mislukte pogingen. Probeer het over{' '}
+              <strong className="font-semibold">{formatCountdown(msLeft)}</strong> opnieuw.
+            </Problem>
+          ) : error ? (
+            <Problem alert>
+              {error}
+              {warnAttempts && <> Nog {left} {left === 1 ? 'poging' : 'pogingen'} voordat het formulier op slot gaat.</>}
+            </Problem>
+          ) : null}
+        </div>
 
-          {/* One region for every message the form can produce, so a screen
-              reader hears the lockout the same way it hears a wrong password. */}
-          <div aria-live="polite" className="empty:hidden">
-            {locked ? (
-              <p className="mt-5 rounded-lg border border-danger/30 bg-danger/10 px-4 py-3 text-sm leading-relaxed text-danger">
-                Te veel mislukte pogingen. Probeer het over{' '}
-                <span className="font-medium tabular-nums">{formatCountdown(msLeft)}</span> opnieuw.
-              </p>
-            ) : error ? (
-              <p role="alert" className="mt-5 rounded-lg border border-danger/30 bg-danger/10 px-4 py-3 text-sm leading-relaxed text-danger">
-                {error}
-                {warnAttempts && (
-                  <span className="mt-1 block text-danger/85">
-                    Nog {left} {left === 1 ? 'poging' : 'pogingen'} voordat het formulier op slot gaat.
-                  </span>
-                )}
-              </p>
-            ) : null}
-          </div>
-
-          <button
-            type="submit"
-            disabled={submitting || locked}
-            className="mt-7 h-12 w-full rounded-lg bg-gold text-[0.9375rem] font-medium text-surface transition-colors duration-200 hover:bg-gold-light disabled:cursor-not-allowed disabled:border disabled:border-line-strong disabled:bg-surface disabled:text-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2"
-          >
-            {submitting ? 'Bezig met inloggen' : 'Inloggen'}
-          </button>
-        </form>
-      </div>
+        <Button type="submit" variant="primary" size="lg" busy={submitting} disabled={locked} className="mt-1 w-full">
+          {submitting ? 'Bezig met inloggen' : 'Inloggen'}
+        </Button>
+      </form>
     </main>
+  );
+}
+
+function Problem({ alert = false, children }: { alert?: boolean; children: ReactNode }) {
+  return (
+    <p role={alert ? 'alert' : undefined} className="flex items-start gap-2 text-body text-danger">
+      <IconAlert size={20} className="mt-0.5 shrink-0" />
+      <span className="min-w-0">{children}</span>
+    </p>
   );
 }

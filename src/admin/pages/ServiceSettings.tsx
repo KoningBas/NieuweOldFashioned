@@ -1,151 +1,146 @@
-import { useEffect, useId, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { supabase } from '../../shared/lib/supabase';
 import { AdminLayout } from '../layout/AdminLayout';
-import { SkeletonRows } from '../components/Skeleton';
-import { Field, Fieldset, INPUT_CLS } from '../components/Form';
-import { SaveBar } from '../components/SaveBar';
+import type { NumberRule } from '../lib/numbers';
 import { SaveStatusProvider, useAutosave } from '../lib/saveState';
+import { unwrap, useLoad } from '../lib/useLoad';
+import { ErrorState } from '../ui/ErrorState';
+import { NumberField } from '../ui/NumberField';
+import { SaveIndicator } from '../ui/SaveIndicator';
+import { Skeleton } from '../ui/Skeleton';
+import { TextField } from '../ui/TextField';
 import type { ServiceSettings as Settings } from '../../shared/types/db';
 
-/** Everything the form may write. `id` and `created_at` stay out of the update
- *  so a stray column never travels back to the database. */
-const EDITABLE = [
-  'business_name', 'business_email', 'business_phone', 'business_address',
-  'kvk_number', 'vat_number', 'iban',
-  'vat_rate', 'quote_valid_days',
-  'cocktail_price', 'min_cocktails', 'workshop_price_per_person',
+/** Everything the form may write, so nothing else travels back to the database. */
+const TEXTS = [
+  'business_name', 'business_email', 'business_phone', 'business_address', 'kvk_number', 'vat_number', 'iban',
+] as const satisfies readonly (keyof Settings)[];
+const NUMBERS = [
+  'vat_rate', 'quote_valid_days', 'cocktail_price', 'min_cocktails', 'workshop_price_per_person',
   'travel_fee_near', 'travel_fee_far', 'travel_near_km_limit',
   'booking_notice_hours', 'max_guests', 'nudge_new_days', 'nudge_quote_days',
 ] as const satisfies readonly (keyof Settings)[];
 
-type EditableKey = (typeof EDITABLE)[number];
+type TextKey = (typeof TEXTS)[number];
+type NumberKey = (typeof NUMBERS)[number];
+type Values = Record<TextKey, string> & Record<NumberKey, number>;
+/** Null while what is typed is not a usable number. */
+type Form = Record<TextKey, string> & Record<NumberKey, number | null>;
 
-type InputKind = 'text' | 'email' | 'tel' | 'number';
+function valuesOf(s: Settings): Values {
+  return Object.fromEntries([...TEXTS.map((k) => [k, s[k] ?? '']), ...NUMBERS.map((k) => [k, s[k]])]) as Values;
+}
 
 export function ServiceSettings() {
+  const { data, error, loading, reload } = useLoad<Settings>(async () =>
+    unwrap(await supabase.from('service_settings').select('*').limit(1).single())!, []);
+
   return (
     <SaveStatusProvider>
-      <SettingsScreen />
+      <AdminLayout title="Instellingen">
+        {error && !data ? (
+          <ErrorState title="Instellingen laden lukt niet" onRetry={() => void reload()} busy={loading} />
+        ) : !data ? <SettingsSkeleton /> : <SettingsForm settings={data} />}
+      </AdminLayout>
+      <SaveIndicator />
     </SaveStatusProvider>
   );
 }
 
-function SettingsScreen() {
-  const [settings, setSettings] = useState<Settings | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+function SettingsForm({ settings }: { settings: Settings }) {
+  const [form, setForm] = useState<Form>(() => valuesOf(settings));
+  const stored = useRef(valuesOf(settings));
 
-  const { reset } = useAutosave({
+  // A field that does not hold a usable number keeps its stored value.
+  const value = Object.fromEntries(
+    Object.entries(form).map(([k, v]) => [k, v ?? stored.current[k as NumberKey]]),
+  ) as Values;
+
+  useAutosave({
     key: 'instellingen',
-    value: settings,
-    enabled: settings !== null,
-    save: async (s) => {
-      if (!s) return null;
-      const patch = Object.fromEntries(EDITABLE.map((k) => [k, s[k]]));
-      const { error: err } = await supabase.from('service_settings').update(patch).eq('id', s.id);
-      if (!err) return null;
-      return err.message.includes('column')
-        ? 'De nieuwe kolommen bestaan nog niet. Voer migratie 0003_workflow_foundation.sql uit.'
-        : `Opslaan mislukt: ${err.message}`;
+    value,
+    save: async (next) => {
+      const { error } = await supabase.from('service_settings').update(next).eq('id', settings.id);
+      if (error) {
+        console.error('Failed to save settings', error);
+        return 'Opslaan lukt niet. Je wijzigingen staan er nog.';
+      }
+      stored.current = next;
+      return null;
     },
   });
 
-  useEffect(() => {
-    supabase.from('service_settings').select('*').limit(1).single().then(({ data, error: err }) => {
-      if (err) { setError('Instellingen konden niet geladen worden.'); setLoading(false); return; }
-      // Arriving data is not an edit; move the baseline with it or the page
-      // opens claiming unsaved changes.
-      reset(data);
-      setSettings(data);
-      setLoading(false);
-    });
-  }, [reset]);
-
-  function set(key: EditableKey, value: string | number) {
-    setSettings((s) => (s ? { ...s, [key]: value } : s));
-  }
-
-  if (loading) {
-    return <AdminLayout title="Instellingen"><SkeletonRows rows={3} height="h-56" /></AdminLayout>;
-  }
-  if (!settings) {
-    return (
-      <AdminLayout title="Instellingen">
-        <p role="alert" className="rounded-lg border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">
-          {error ?? 'Geen instellingen gevonden.'}
-        </p>
-      </AdminLayout>
-    );
-  }
-
-  const s = settings;
+  const text = (key: TextKey) => ({
+    value: form[key], onChange: (v: string) => setForm((f) => ({ ...f, [key]: v })),
+  });
+  const number = (key: NumberKey, rule: NumberRule & { money?: boolean } = {}) => ({
+    ...rule, autosaved: true, value: form[key], onChange: (v: number | null) => setForm((f) => ({ ...f, [key]: v })),
+  });
+  const euros = { decimals: 2, money: true };
 
   return (
-    <AdminLayout title="Instellingen">
-      <div className="flex max-w-4xl flex-col gap-6 pb-4">
-        <Fieldset legend="Bedrijfsgegevens" description="Deze regels staan bovenaan elke offerte.">
-          <Input label="Bedrijfsnaam" value={s.business_name} onChange={(v) => set('business_name', v)} />
-          <Input label="E-mailadres" kind="email" value={s.business_email} onChange={(v) => set('business_email', v)} />
-          <Input label="Telefoonnummer" kind="tel" value={s.business_phone} onChange={(v) => set('business_phone', v)} />
-          <Input label="Adres" value={s.business_address} onChange={(v) => set('business_address', v)} />
-        </Fieldset>
+    <div className="flex max-w-2xl flex-col gap-10">
+      <Group title="Bedrijf" text="Staat bovenaan elke offerte. Lege regels laat de offerte weg.">
+        <TextField label="Bedrijfsnaam" autoComplete="organization" {...text('business_name')} />
+        <TextField label="E-mailadres" type="email" autoComplete="email" {...text('business_email')} />
+        <TextField label="Telefoonnummer" type="tel" autoComplete="tel" {...text('business_phone')} />
+        <TextField label="Adres" autoComplete="street-address" {...text('business_address')} />
+        <TextField label="KVK-nummer" inputMode="numeric" autoComplete="off" {...text('kvk_number')} />
+        <TextField label="Btw-nummer" hint="Bijvoorbeeld NL123456789B01" autoComplete="off" autoCapitalize="characters" {...text('vat_number')} />
+        <TextField label="IBAN" autoComplete="off" autoCapitalize="characters" {...text('iban')} />
+      </Group>
 
-        <Fieldset legend="Offerte en btw" description="Deze gegevens horen op een Nederlandse offerte. Tarief en termijn vullen een nieuwe offerte alvast in.">
-          <Input label="KVK-nummer" value={s.kvk_number ?? ''} onChange={(v) => set('kvk_number', v)} />
-          <Input label="Btw-nummer" value={s.vat_number ?? ''} onChange={(v) => set('vat_number', v)} hint="Formaat NL123456789B01" />
-          <Input label="IBAN" value={s.iban ?? ''} onChange={(v) => set('iban', v)} />
-          <Input label="Btw-tarief (%)" kind="number" step="0.01" value={s.vat_rate} onChange={(v) => set('vat_rate', Number(v))} />
-          <Input label="Offerte geldig (dagen)" kind="number" value={s.quote_valid_days} onChange={(v) => set('quote_valid_days', Number(v))} />
-        </Fieldset>
+      <Group title="Prijzen en offerte" text="De schatting in de offerteaanvraag op de site rekent hiermee. Een nieuwe offerte neemt de prijs van het pakket.">
+        <NumberField label="Prijs per cocktail (€)" {...number('cocktail_price', euros)} />
+        <NumberField label="Workshopprijs per persoon (€)" {...number('workshop_price_per_person', euros)} />
+        <NumberField label="Btw-tarief (%)" hint="Voor de regels van een nieuwe offerte." {...number('vat_rate', { decimals: 2, max: 100 })} />
+        <NumberField label="Offerte geldig (dagen)" hint="Vult Geldig tot in een nieuwe offerte in." {...number('quote_valid_days', { min: 1 })} />
+      </Group>
 
-        <Fieldset legend="Prijzen" description="De offerte-wizard op de site rekent hiermee de indicatie uit.">
-          <Input label="Prijs per cocktail (€)" kind="number" step="0.01" value={s.cocktail_price} onChange={(v) => set('cocktail_price', Number(v))} />
-          <Input label="Minimum aantal cocktails" kind="number" value={s.min_cocktails} onChange={(v) => set('min_cocktails', Number(v))} />
-          <Input label="Workshopprijs per persoon (€)" kind="number" step="0.01" value={s.workshop_price_per_person} onChange={(v) => set('workshop_price_per_person', Number(v))} />
-          <Input label="Voorrijkosten dichtbij (€)" kind="number" step="0.01" value={s.travel_fee_near} onChange={(v) => set('travel_fee_near', Number(v))} />
-          <Input label="Voorrijkosten veraf (€)" kind="number" step="0.01" value={s.travel_fee_far} onChange={(v) => set('travel_fee_far', Number(v))} />
-          <Input label="Grens dichtbij (km)" kind="number" value={s.travel_near_km_limit} onChange={(v) => set('travel_near_km_limit', Number(v))} />
-        </Fieldset>
+      <Group title="Voorrijkosten">
+        <NumberField label="Dichtbij (€)" {...number('travel_fee_near', euros)} />
+        <NumberField label="Verder weg (€)" {...number('travel_fee_far', euros)} />
+        <NumberField label="Dichtbij is tot en met (km)" {...number('travel_near_km_limit', { decimals: 1 })} />
+      </Group>
 
-        <Fieldset legend="Aanvragen en signalen" description="Vanaf hoeveel dagen het overzicht een aanvraag als blijven liggen markeert.">
-          <Input label="Minimale aanvraagtermijn (uur)" kind="number" value={s.booking_notice_hours} onChange={(v) => set('booking_notice_hours', Number(v))} />
-          <Input label="Maximaal aantal gasten" kind="number" value={s.max_guests} onChange={(v) => set('max_guests', Number(v))} />
-          <Input label="Aanvraag onbeantwoord na (dagen)" kind="number" value={s.nudge_new_days} onChange={(v) => set('nudge_new_days', Number(v))} />
-          <Input label="Offerte zonder reactie na (dagen)" kind="number" value={s.nudge_quote_days} onChange={(v) => set('nudge_quote_days', Number(v))} />
-        </Fieldset>
+      <Group title="Grenzen">
+        <NumberField label="Minimum aantal cocktails" hint="Vraagt een pakket meer, dan geldt het pakket." {...number('min_cocktails')} />
+        <NumberField label="Aanvragen kan tot (uur vooraf)" hint="Voor een workshop geldt op de site altijd minstens 72 uur." {...number('booking_notice_hours')} />
+        <NumberField label="Maximaal aantal gasten" hint="Een grotere groep kan via de site geen offerte aanvragen." {...number('max_guests')} />
+      </Group>
 
-        {error && (
-          <p role="alert" className="rounded-lg border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">{error}</p>
-        )}
-
-        <SaveBar />
-      </div>
-    </AdminLayout>
+      <Group title="Opvolging" text="Bepaalt wanneer een klant bij Eerst dit op Vandaag komt te staan.">
+        <NumberField label="Aanvraag zonder antwoord na (dagen)" hint="Telt vanaf de dag dat de aanvraag binnenkwam." {...number('nudge_new_days')} />
+        <NumberField label="Offerte zonder reactie na (dagen)" hint="Telt vanaf het versturen, zolang de datum van de klus nog komt." {...number('nudge_quote_days')} />
+      </Group>
+    </div>
   );
 }
 
-function Input({
-  label, value, onChange, kind = 'text', step, hint,
-}: {
-  label: string;
-  value: string | number;
-  onChange: (value: string) => void;
-  kind?: InputKind;
-  step?: string;
-  hint?: string;
-}) {
-  const id = useId();
+function Group({ title, text, children }: { title: string; text?: string; children: ReactNode }) {
   return (
-    <Field label={label} hint={hint} htmlFor={id}>
-      <input
-        id={id}
-        type={kind}
-        step={step}
-        inputMode={kind === 'number' ? 'decimal' : undefined}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className={INPUT_CLS}
-      />
-    </Field>
+    <fieldset className="min-w-0">
+      <legend className="text-title">{title}</legend>
+      {text && <p className="mt-1 max-w-prose text-body text-prose">{text}</p>}
+      <div className="mt-4 grid items-start gap-x-6 gap-y-5 sm:grid-cols-2">{children}</div>
+    </fieldset>
+  );
+}
+
+function SettingsSkeleton() {
+  return (
+    <div role="status" className="flex max-w-2xl flex-col gap-10">
+      <span className="sr-only">Laden</span>
+      {[7, 3, 3].map((fields, i) => (
+        <div key={i}>
+          <Skeleton className="h-5 w-32" />
+          <div className="mt-6 grid gap-x-6 gap-y-5 sm:grid-cols-2">
+            {Array.from({ length: fields }, (_, f) => (
+              <div key={f} className="flex flex-col gap-2"><Skeleton className="h-4 w-40" /><Skeleton className="h-11 w-full" /></div>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }
