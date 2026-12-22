@@ -22,6 +22,8 @@ interface RowProps {
   actions?: ReactNode;
   /** Opens a screen… */
   to?: string;
+  /** Goes along with `to`: what the next screen should know. */
+  state?: unknown;
   /** …or does something here. */
   onClick?: () => void;
 }
@@ -29,7 +31,7 @@ interface RowProps {
 const COVER =
   "text-left outline-none after:absolute after:inset-0 after:rounded-field focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-gold-light";
 
-export function ListRow({ title, meta, leading, trailing, actions, to, onClick }: RowProps) {
+export function ListRow({ title, meta, leading, trailing, actions, to, state, onClick }: RowProps) {
   const interactive = Boolean(to || onClick);
   return (
     <li
@@ -44,7 +46,7 @@ export function ListRow({ title, meta, leading, trailing, actions, to, onClick }
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1.5">
           <div className="min-w-36 flex-1 break-words">
             <div className="text-body font-medium text-ink">
-              {to ? <Link to={to} className={COVER}>{title}</Link>
+              {to ? <Link to={to} state={state} className={COVER}>{title}</Link>
                 : onClick ? <button type="button" onClick={onClick} className={COVER}>{title}</button>
                 : title}
             </div>

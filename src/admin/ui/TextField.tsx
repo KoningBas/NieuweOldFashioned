@@ -10,9 +10,9 @@ interface Props extends FieldProps, Omit<InputHTMLAttributes<HTMLInputElement>, 
   ref?: Ref<HTMLInputElement>;
 }
 
-export function TextField({ label, hint, error, optional, className, value, onChange, prefix, suffix, ref, ...input }: Props) {
+export function TextField({ label, hint, error, optional, hideLabel, className, value, onChange, prefix, suffix, ref, ...input }: Props) {
   return (
-    <Field label={label} hint={hint} error={error} optional={optional} className={className}>
+    <Field label={label} hint={hint} error={error} optional={optional} hideLabel={hideLabel} className={className}>
       {(control) => (
         <span className="relative flex items-center">
           {prefix && <span aria-hidden="true" className="pointer-events-none absolute left-3 text-body text-muted">{prefix}</span>}

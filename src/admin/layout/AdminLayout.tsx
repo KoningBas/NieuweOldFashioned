@@ -1,16 +1,13 @@
 // Title, actions and content of one screen. AppShell puts the navigation
 // around it.
 
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import { PageHeader } from '../ui/PageHeader';
 import { MANAGE_PLACES, isUnder } from './places';
 
-interface Props {
-  title: string;
+interface Props extends ComponentProps<typeof PageHeader> {
   children: ReactNode;
-  actions?: ReactNode;
-  back?: { to: string; label: string };
 }
 
 export function AdminLayout({ children, back, ...header }: Props) {

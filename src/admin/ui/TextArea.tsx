@@ -6,9 +6,9 @@ interface Props extends FieldProps, Omit<TextareaHTMLAttributes<HTMLTextAreaElem
   onChange: (value: string) => void;
 }
 
-export function TextArea({ label, hint, error, optional, className, value, onChange, rows = 3, ...input }: Props) {
+export function TextArea({ label, hint, error, optional, hideLabel, className, value, onChange, rows = 3, ...input }: Props) {
   return (
-    <Field label={label} hint={hint} error={error} optional={optional} className={className}>
+    <Field label={label} hint={hint} error={error} optional={optional} hideLabel={hideLabel} className={className}>
       {(control) => (
         <textarea
           {...input}

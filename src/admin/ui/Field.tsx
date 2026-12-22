@@ -11,6 +11,8 @@ export interface FieldProps {
   error?: string | null;
   /** Adds "(niet verplicht)" to the label. */
   optional?: boolean;
+  /** For a field in a table whose column already carries the name. */
+  hideLabel?: boolean;
   className?: string;
 }
 
@@ -26,13 +28,13 @@ export const CONTROL_CLS =
 export const controlBorder = (error: unknown) => (error ? 'border-danger' : 'border-field hover:border-muted');
 
 export function Field({
-  label, hint, error, optional, className = '', children,
+  label, hint, error, optional, hideLabel = false, className = '', children,
 }: FieldProps & { children: (control: ControlProps) => ReactNode }) {
   const id = useId();
   const describedBy = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ') || undefined;
   return (
     <div className={`flex min-w-0 flex-col gap-1.5 ${className}`}>
-      <label htmlFor={id} className="text-small font-medium text-prose">
+      <label htmlFor={id} className={hideLabel ? 'sr-only' : 'text-small font-medium text-prose'}>
         {label}{optional && <span className="font-normal text-muted"> (niet verplicht)</span>}
       </label>
       {children({ id, 'aria-describedby': describedBy, 'aria-invalid': error ? true : undefined })}

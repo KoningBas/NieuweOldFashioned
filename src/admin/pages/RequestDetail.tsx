@@ -1,195 +1,183 @@
-import { useEffect, useState } from 'react';
-import { useParams, useSearchParams, Link } from 'react-router-dom';
-import { supabase } from '../../shared/lib/supabase';
-import { AdminLayout } from '../layout/AdminLayout';
-import { StatusStepper } from '../components/StatusStepper';
-import { SkeletonBlock } from '../components/Skeleton';
-import { EmptyState } from '../components/EmptyState';
-import { TimelineTab } from './tabs/TimelineTab';
-import { QuoteTab } from './tabs/QuoteTab';
-import { CocktailsTab } from './tabs/CocktailsTab';
-import { PackingTab } from './tabs/PackingTab';
-import { SaveBar } from '../components/SaveBar';
-import { SaveStatusProvider, useAutosave } from '../lib/saveState';
-import { formatDateLongNL, formatEuro } from '../../shared/lib/format';
-import { IconInbox, IconMail, IconMapPin, IconPhone, IconUsers } from '../components/icons';
-import type { QuoteRequest, QuoteStatus } from '../../shared/types/db';
+// Everything about one request. The header says who, when and how far along,
+// and holds what you need at any moment: call, mail, next step.
 
-type TabId = 'tijdlijn' | 'offerte' | 'cocktails' | 'paklijst';
-const TABS: { id: TabId; label: string }[] = [
-  { id: 'tijdlijn', label: 'Tijdlijn' },
+import { useState } from 'react';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { supabase } from '../../shared/lib/supabase';
+import { IconInbox, IconMail, IconPhone } from '../components/icons';
+import { StatusActions } from '../components/StatusActions';
+import { AdminLayout } from '../layout/AdminLayout';
+import { invalidateNavCounts } from '../layout/navCounts';
+import { logActivity } from '../lib/activity';
+import { SaveStatusProvider } from '../lib/saveState';
+import { unwrap, useLoad } from '../lib/useLoad';
+import { Button } from '../ui/Button';
+import { EmptyState } from '../ui/EmptyState';
+import { ErrorState } from '../ui/ErrorState';
+import { SaveIndicator } from '../ui/SaveIndicator';
+import { Skeleton, SkeletonList } from '../ui/Skeleton';
+import { StatusBadge } from '../ui/StatusBadge';
+import { Tabs } from '../ui/Tabs';
+import { useToast } from '../ui/Toast';
+import { formatDateNL } from '../../shared/lib/format';
+import { isDead, normalizeStatus, STATUS_CHAIN, STATUS_LABELS, type CanonicalStatus } from '../../shared/lib/workflow';
+import { CocktailsTab } from './tabs/CocktailsTab';
+import { OverviewTab } from './tabs/OverviewTab';
+import { PackingTab } from './tabs/PackingTab';
+import { QuoteTab } from './tabs/QuoteTab';
+import type { QuoteRequest } from '../../shared/types/db';
+
+const TABS = [
+  { id: 'overzicht', label: 'Overzicht' },
   { id: 'offerte', label: 'Offerte' },
   { id: 'cocktails', label: 'Cocktails' },
   { id: 'paklijst', label: 'Paklijst' },
-];
+] as const;
+type TabId = (typeof TABS)[number]['id'];
 
-export function RequestDetail() {
-  return (
-    <SaveStatusProvider>
-      <RequestDetailScreen />
-    </SaveStatusProvider>
-  );
+const BACK = { to: '/aanvragen', label: 'Aanvragen' };
+
+/** Postgres refuses an id that is not a uuid; for you that is the same as gone. */
+const NOT_AN_ID = '22P02';
+
+async function load(id: string): Promise<{ request: QuoteRequest | null; packageName: string }> {
+  const res = await supabase.from('quote_requests').select('*').eq('id', id).maybeSingle();
+  if (res.error?.code === NOT_AN_ID) return { request: null, packageName: '' };
+  const request: QuoteRequest | null = unwrap(res);
+  if (!request) return { request: null, packageName: '' };
+  const pkg = unwrap(await supabase.from('service_packages').select('package_name').eq('id', request.package_id).maybeSingle());
+  return { request, packageName: pkg?.package_name ?? '' };
 }
 
-function RequestDetailScreen() {
-  const { id } = useParams<{ id: string }>();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const rawTab = searchParams.get('tab');
-  const tab: TabId = (TABS.some((t) => t.id === rawTab) ? rawTab : 'tijdlijn') as TabId;
+export function RequestDetail() {
+  const { id = '' } = useParams<{ id: string }>();
+  const { data, error, loading, reload, setData } = useLoad(() => load(id), [id]);
 
-  const [request, setRequest] = useState<QuoteRequest | null>(null);
-  const [packageName, setPackageName] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [reloadKey, setReloadKey] = useState(0);
-  const [notes, setNotes] = useState('');
-
-  const { reset: resetNotes } = useAutosave({
-    key: 'notitie',
-    value: notes,
-    enabled: request !== null,
-    save: async (text) => {
-      if (!request) return null;
-      const value = text || null;
-      const { error } = await supabase.from('quote_requests').update({ internal_notes: value }).eq('id', request.id);
-      if (error) return `Notitie opslaan mislukt: ${error.message}`;
-      setRequest((r) => (r ? { ...r, internal_notes: value } : r));
-      return null;
-    },
-  });
-
-  useEffect(() => {
-    if (!id) return;
-    let alive = true;
-    async function load() {
-      const { data, error } = await supabase.from('quote_requests').select('*').eq('id', id).maybeSingle();
-      if (!alive) return;
-      if (error || !data) { setLoading(false); return; }
-      setRequest(data);
-      resetNotes(data.internal_notes ?? '');
-      setNotes(data.internal_notes ?? '');
-      setLoading(false);
-      const { data: pkg } = await supabase.from('service_packages').select('package_name').eq('id', data.package_id).maybeSingle();
-      if (alive && pkg) setPackageName(pkg.package_name);
-    }
-    load();
-    return () => { alive = false; };
-  }, [id, resetNotes]);
-
-  function selectTab(next: TabId) {
-    // replace: switching tabs should not pile up history — back returns to the list.
-    setSearchParams(next === 'tijdlijn' ? {} : { tab: next }, { replace: true });
-  }
-
-  if (loading) {
+  if (data?.request) {
     return (
-      <AdminLayout title="Aanvraag" back={{ to: '/aanvragen', label: 'Aanvragen' }}>
-        <SkeletonBlock className="h-48" />
-      </AdminLayout>
+      <SaveStatusProvider key={id}>
+        <Detail
+          request={data.request}
+          packageName={data.packageName}
+          onPatch={(patch) => setData((d) => ({ ...d, request: d.request && { ...d.request, ...patch } }))}
+        />
+      </SaveStatusProvider>
     );
   }
-
-  if (!request) {
+  if (data) {
     return (
-      <AdminLayout title="Aanvraag niet gevonden" back={{ to: '/aanvragen', label: 'Aanvragen' }}>
-        <EmptyState icon={IconInbox}>
-          Deze aanvraag bestaat niet (meer). <Link to="/aanvragen" className="rounded text-gold-light underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light">Terug naar de lijst</Link>.
+      <AdminLayout title="Aanvraag niet gevonden" back={BACK}>
+        <EmptyState icon={IconInbox} title="Deze aanvraag bestaat niet" action={<Button to={BACK.to}>Naar alle aanvragen</Button>}>
+          De link klopt niet, of de aanvraag is verwijderd.
         </EmptyState>
       </AdminLayout>
     );
   }
+  return (
+    <AdminLayout title="Aanvraag" back={BACK}>
+      {error ? <ErrorState title="Aanvraag laden lukt niet" onRetry={() => void reload()} busy={loading} /> : (
+        <div className="flex flex-col gap-6">
+          <Skeleton className="h-5 w-56 max-w-full" />
+          <Skeleton className="h-11 w-full max-w-md" />
+          <SkeletonList rows={5} />
+        </div>
+      )}
+    </AdminLayout>
+  );
+}
+
+function Detail({ request, packageName, onPatch }: {
+  request: QuoteRequest;
+  packageName: string;
+  onPatch: (patch: Partial<QuoteRequest>) => void;
+}) {
+  const toast = useToast();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [params, setParams] = useSearchParams();
+  const wanted = params.get('tab');
+  // "tijdlijn" is what the first tab used to be called.
+  const tab: TabId = TABS.find((t) => t.id === wanted)?.id ?? 'overzicht';
+
+  // A tab you opened stays, so an edit in it is not cut off by switching.
+  const [opened, setOpened] = useState<TabId[]>([tab]);
+  if (!opened.includes(tab)) setOpened([...opened, tab]);
+  /** Goes up when the app itself wrote a line in the timeline. */
+  const [logged, setLogged] = useState(0);
+  const onLogged = () => setLogged((n) => n + 1);
+
+  function selectTab(next: TabId) {
+    // Replaced, so going back leads to the list and not through the tabs.
+    setParams(next === 'overzicht' ? {} : { tab: next }, { replace: true, state: location.state });
+  }
+
+  async function writeStatus(from: CanonicalStatus, to: CanonicalStatus): Promise<boolean> {
+    const { error } = await supabase.from('quote_requests').update({ status: to }).eq('id', request.id);
+    if (error) {
+      console.error('Failed to update status', error);
+      toast.error(`Status wijzigen lukt niet. De aanvraag staat nog op ${STATUS_LABELS[from].toLowerCase()}.`);
+      return false;
+    }
+    onPatch({ status: to });
+    invalidateNavCounts();
+    if (await logActivity(request.id, 'system', `Status gewijzigd: ${STATUS_LABELS[from]} → ${STATUS_LABELS[to]}`)) onLogged();
+    return true;
+  }
+
+  async function changeStatus(to: CanonicalStatus) {
+    const from = normalizeStatus(request.status);
+    if (!await writeStatus(from, to)) return;
+    const text = `Status is nu ${STATUS_LABELS[to].toLowerCase()}`;
+    const forward = !isDead(from) && !isDead(to) && STATUS_CHAIN.indexOf(to) > STATUS_CHAIN.indexOf(from);
+    if (forward) toast.undo(text, async () => { await writeStatus(to, from); });
+    else toast.success(text);
+  }
+
+  /** The list you came from still has its filters and scroll position. */
+  const cameFromList = Boolean((location.state as { fromList?: boolean } | null)?.fromList);
 
   return (
     <AdminLayout
       title={request.full_name}
-      back={{ to: '/aanvragen', label: 'Aanvragen' }}
+      back={{
+        ...BACK,
+        onClick: (e) => {
+          if (!cameFromList || e.metaKey || e.ctrlKey || e.shiftKey) return;
+          e.preventDefault();
+          void navigate(-1);
+        },
+      }}
+      meta={(
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span>{request.event_type} · {formatDateNL(request.event_date)}</span>
+          <StatusBadge status={request.status} />
+        </span>
+      )}
+      fillActions
+      actions={(
+        <>
+          {request.phone && (
+            <Button compact icon={IconPhone} href={`tel:${request.phone.replace(/[^\d+]/g, '')}`} title={`Bellen: ${request.phone}`}>Bellen</Button>
+          )}
+          {request.email && (
+            <Button compact icon={IconMail} href={`mailto:${request.email}`} title={`Mailen: ${request.email}`}>Mailen</Button>
+          )}
+          {/* The other tabs have a main action of their own. */}
+          <StatusActions request={request} primary={tab === 'overzicht'} onChange={changeStatus} />
+        </>
+      )}
     >
-      {/* Status first: it drives what the rest of this screen is for. */}
-      <StatusStepper
-        request={request}
-        onChanged={(s: QuoteStatus) => setRequest({ ...request, status: s })}
-        onLogged={() => setReloadKey((k) => k + 1)}
-      />
-
-      {/* Core facts — stays put while tabs switch below */}
-      <section aria-label="Kerngegevens" className="mb-6 rounded-xl border border-line bg-surface-elevated shadow-panel p-6">
-        <div className="grid gap-6 md:grid-cols-2">
-          <div className="flex flex-col gap-3">
-            <a href={`tel:${request.phone}`} className="inline-flex w-fit items-center gap-2.5 rounded text-[0.9375rem] text-white transition-colors hover:text-gold-light focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2">
-              <IconPhone size={16} className="text-muted" /> {request.phone || '—'}
-            </a>
-            <a href={`mailto:${request.email}`} className="inline-flex w-fit items-center gap-2.5 rounded text-[0.9375rem] text-white transition-colors hover:text-gold-light focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2">
-              <IconMail size={16} className="text-muted" /> {request.email}
-            </a>
-            <span className="inline-flex items-center gap-2.5 text-[0.9375rem] text-white/85">
-              <IconMapPin size={16} className="text-muted" />
-              {request.event_address ? `${request.event_address}, ` : ''}{request.event_city}, {request.event_postcode} · {request.distance_km} km
-            </span>
-            <span className="inline-flex items-center gap-2.5 text-[0.9375rem] text-white/85">
-              <IconUsers size={16} className="text-muted" />
-              {request.guest_count} gasten · {request.cocktail_count} cocktails
-            </span>
+      <Tabs label="Onderdelen van de aanvraag" items={TABS} value={tab} onChange={selectTab}>
+        {TABS.filter((t) => opened.includes(t.id)).map((t) => (
+          <div key={t.id} hidden={t.id !== tab}>
+            {t.id === 'overzicht' && <OverviewTab request={request} packageName={packageName} logged={logged} onPatch={onPatch} />}
+            {t.id === 'offerte' && <QuoteTab request={request} packageName={packageName} onLogged={onLogged} writeStatus={writeStatus} />}
+            {t.id === 'cocktails' && <CocktailsTab request={request} onSaved={(at) => onPatch({ cocktails_updated_at: at })} />}
+            {t.id === 'paklijst' && <PackingTab request={request} onLogged={onLogged} onOpenCocktails={() => selectTab('cocktails')} />}
           </div>
-          <div className="flex flex-col gap-1.5 md:text-right">
-            <span className="text-lg font-medium text-white">{request.event_type}</span>
-            <span className="text-[0.9375rem] text-white/85">
-              {formatDateLongNL(request.event_date)}{request.event_time ? `, ${request.event_time.slice(0, 5)} uur` : ''}
-            </span>
-            <span className="text-[0.9375rem] text-muted">
-              {packageName || 'Pakket onbekend'}{request.arrangement ? ` · ${request.arrangement}` : ''}
-            </span>
-            <span className="mt-1 text-[1.75rem] font-semibold leading-none text-gold-light">{formatEuro(request.estimated_total)}</span>
-            <span className="text-xs uppercase tracking-wider text-muted">Geschat via wizard</span>
-          </div>
-        </div>
-
-        {request.special_requests && (
-          <p className="mt-5 rounded-lg border border-line bg-white/[0.03] px-4 py-3 text-[0.9375rem] leading-relaxed text-white/85">
-            <span className="text-muted">Bijzondere verzoeken: </span>{request.special_requests}
-          </p>
-        )}
-
-        <div className="mt-5">
-          <label htmlFor="internal-notes" className="mb-1.5 block text-sm text-muted">
-            Interne notitie
-          </label>
-          <textarea
-            id="internal-notes"
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            rows={2}
-            placeholder="Alleen voor jou zichtbaar…"
-            className="w-full rounded-lg border border-line-strong bg-surface px-3 py-2.5 text-[0.9375rem] text-white placeholder:text-muted transition-colors focus:border-gold/50 focus:outline-none"
-          />
-        </div>
-      </section>
-
-      {/* Tabs */}
-      {/* Scroll horizontally on a 375px phone rather than cram the labels. */}
-      <div role="tablist" aria-label="Aanvraagonderdelen" className="mb-6 flex gap-1 overflow-x-auto border-b border-line-strong [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {TABS.map((t) => {
-          const active = tab === t.id;
-          return (
-            <button
-              key={t.id}
-              role="tab"
-              aria-selected={active}
-              onClick={() => selectTab(t.id)}
-              className={`relative -mb-px h-12 shrink-0 px-4 text-[0.9375rem] transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:-outline-offset-2 ${
-                active ? 'border-b-2 border-gold text-gold-light' : 'border-b-2 border-transparent text-muted hover:text-white'
-              }`}
-            >
-              {t.label}
-            </button>
-          );
-        })}
-      </div>
-
-      {tab === 'tijdlijn' && <TimelineTab requestId={request.id} reloadKey={reloadKey} />}
-      {tab === 'offerte' && <QuoteTab request={request} packageName={packageName} onLogged={() => setReloadKey((k) => k + 1)} onStatusChanged={(s) => setRequest({ ...request, status: s })} />}
-      {tab === 'cocktails' && <CocktailsTab request={request} onCocktailsChanged={(stampedAt) => setRequest({ ...request, cocktails_updated_at: stampedAt })} />}
-      {tab === 'paklijst' && <PackingTab request={request} />}
-
-      <SaveBar />
+        ))}
+      </Tabs>
+      <SaveIndicator />
     </AdminLayout>
   );
 }

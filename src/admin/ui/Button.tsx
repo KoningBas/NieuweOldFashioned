@@ -13,6 +13,8 @@ interface Look {
   icon?: IconType;
   /** Shows a spinner, keeps focus and ignores further clicks. */
   busy?: boolean;
+  /** Below 768 only the icon shows; the words are still read out. */
+  compact?: boolean;
   children: ReactNode;
 }
 
@@ -34,12 +36,12 @@ export function buttonClass(variant: ButtonVariant = 'secondary', size: 'md' | '
 }
 
 export function Button(props: AsButton | AsLink | AsAnchor) {
-  const { variant, size, icon: Icon, busy = false, children, className = '', ...rest } = props;
-  const cls = `${buttonClass(variant, size)} ${className}`;
+  const { variant, size, icon: Icon, busy = false, compact = false, children, className = '', ...rest } = props;
+  const cls = `${buttonClass(variant, size)} ${compact ? 'max-md:w-11 max-md:px-0' : ''} ${className}`;
   const content = (
     <>
       {busy ? <Spinner size={18} /> : Icon && <Icon size={18} className="shrink-0" />}
-      <span className="min-w-0">{children}</span>
+      <span className={compact ? 'sr-only md:not-sr-only' : 'min-w-0'}>{children}</span>
       {busy && <span className="sr-only">, bezig</span>}
     </>
   );

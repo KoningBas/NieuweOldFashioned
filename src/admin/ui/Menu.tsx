@@ -17,15 +17,16 @@ export interface MenuItem {
 interface Props {
   label: string;
   items: MenuItem[];
-  /** Show the label on the button. Without it the button is three dots. */
-  showLabel?: boolean;
+  /** Show the label on the button. Without it the button is three dots.
+   *  `wide`: three dots below 768, the label from there. */
+  showLabel?: boolean | 'wide';
   icon?: IconType;
   disabled?: boolean;
 }
 
 const EDGE = 8;
 
-export function Menu({ label, items, showLabel = false, icon = IconMore, disabled }: Props) {
+export function Menu({ label, items, showLabel = false, icon: Icon = IconMore, disabled }: Props) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
@@ -109,11 +110,17 @@ export function Menu({ label, items, showLabel = false, icon = IconMore, disable
   return (
     <>
       {showLabel ? (
-        <button type="button" {...triggerProps} className={buttonClass('secondary')}>
-          {label}<IconChevronDown size={18} className="shrink-0 text-prose" />
+        <button
+          type="button"
+          {...triggerProps}
+          className={`${buttonClass('secondary')} ${showLabel === 'wide' ? 'max-md:w-11 max-md:px-0' : ''}`}
+        >
+          {showLabel === 'wide' && <Icon size={20} className="shrink-0 md:hidden" />}
+          <span className={showLabel === 'wide' ? 'sr-only md:not-sr-only' : ''}>{label}</span>
+          <IconChevronDown size={18} className={`shrink-0 text-prose ${showLabel === 'wide' ? 'max-md:hidden' : ''}`} />
         </button>
       ) : (
-        <IconButton label={label} icon={icon} {...triggerProps} />
+        <IconButton label={label} icon={Icon} {...triggerProps} />
       )}
       {open && (
         <div
