@@ -6,6 +6,7 @@ import { useEffect } from 'react';
 import { supabase } from '../../shared/lib/supabase';
 import { CATEGORY_LABELS, CATEGORY_ORDER, PERISHABILITY_LABELS, PERISHABILITY_ORDER } from '../../shared/lib/packing';
 import { formatNumber } from '../lib/numbers';
+import { withEdits } from '../lib/saveState';
 import { unwrap, useLoad } from '../lib/useLoad';
 import { kindOf, useRows } from '../lib/useRows';
 import { Button } from '../ui/Button';
@@ -23,8 +24,6 @@ import type { CocktailIngredient } from '../../shared/types/db';
 /** Null while what is typed is not an amount. */
 type Row = Omit<CocktailIngredient, 'amount'> & { amount: number | null };
 
-const COLUMNS = ['name', 'amount', 'unit', 'category', 'perishability'] as const;
-
 const UNITS: { value: CocktailIngredient['unit']; label: string }[] = [
   { value: 'ml', label: 'ml' }, { value: 'cl', label: 'cl' }, { value: 'g', label: 'gram' }, { value: 'st', label: 'stuks' },
 ];
@@ -33,13 +32,15 @@ const PERISHABILITIES = PERISHABILITY_ORDER.map((p) => ({ value: p, label: PERIS
 
 interface Props {
   cocktailId: string;
+  cocktailName: string;
   /** Tells the list behind this sheet how many ingredients there are now. */
   onCount?: (count: number) => void;
 }
 
-export function IngredientEditor({ cocktailId, onCount }: Props) {
+export function IngredientEditor({ cocktailId, cocktailName, onCount }: Props) {
+  const key = `ingredienten-${cocktailId}`;
   const { data: rows, setData: setRows, error, loading, reload } = useLoad<Row[]>(async () =>
-    unwrap(await supabase.from('cocktail_ingredients').select('*').eq('cocktail_id', cocktailId).order('sort_order')) ?? [],
+    withEdits<Row>(key, unwrap(await supabase.from('cocktail_ingredients').select('*').eq('cocktail_id', cocktailId).order('sort_order')) ?? []),
   [cocktailId]);
 
   const count = rows?.length;
@@ -49,7 +50,7 @@ export function IngredientEditor({ cocktailId, onCount }: Props) {
   }, [count]);
 
   const edit = useRows<Row>({
-    key: `ingredienten-${cocktailId}`, table: 'cocktail_ingredients', rows: rows ?? [], setRows, columns: COLUMNS,
+    key, what: `recept van ${cocktailName}`, table: 'cocktail_ingredients', rows: rows ?? [], setRows,
   });
 
   if (error && !rows) return <ErrorState title="Het recept laden lukt niet" onRetry={() => void reload()} busy={loading} />;

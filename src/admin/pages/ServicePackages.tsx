@@ -10,6 +10,7 @@ import { AdminLayout } from '../layout/AdminLayout';
 import { formatNumber } from '../lib/numbers';
 import { SaveStatusProvider } from '../lib/saveState';
 import { unwrap, useLoad } from '../lib/useLoad';
+import { insertOnce, updateOnce } from '../lib/write';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { EmptyState } from '../ui/EmptyState';
@@ -82,6 +83,8 @@ function PackagesScreen() {
   const [editing, setEditing] = useState<Item | null | undefined>(undefined);
   const [form, setForm] = useState<Form>(EMPTY);
   const [baseline, setBaseline] = useState<Form>(EMPTY);
+  /** Stays the same while the form is open, so saving twice still adds one. */
+  const [newId, setNewId] = useState('');
   const [tried, setTried] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [packing, setPacking] = useState<Item | null>(null);
@@ -91,6 +94,7 @@ function PackagesScreen() {
     setForm(next);
     setBaseline(next);
     setTried(false);
+    setNewId(crypto.randomUUID());
     setEditing(item);
   }
   const set = (values: Partial<Form>) => setForm((f) => ({ ...f, ...values }));
@@ -101,14 +105,17 @@ function PackagesScreen() {
     if (!form.package_name.trim() || !form.description.trim() || !form.category.trim()
       || form.price === null || form.min_quantity === null) return 'invalid';
 
-    const { data, error: failed } = editing
-      ? await supabase.from('service_packages').update(form).eq('id', editing.id).select().single()
-      : await supabase.from('service_packages').insert(form).select().single();
-    if (failed || !data) {
-      console.error('Failed to save package', failed);
+    let saved: ServicePackage;
+    try {
+      if (!editing) saved = await insertOnce<ServicePackage>('service_packages', { ...form, id: newId });
+      else if (await updateOnce('service_packages', editing.id, form) === 'stored') saved = { ...editing, ...form } as ServicePackage;
+      else throw new Error('Not stored');
+    } catch (cause) {
+      console.error('Failed to save package', cause);
+      // The list behind the form shows what is stored.
+      void reload();
       return 'failed';
     }
-    const saved = data as ServicePackage;
     setPackages((all) => (editing
       ? all.map((p) => (p.id === saved.id ? { ...p, ...saved } : p))
       : [...all, { ...saved, packingRows: 0 }]));
@@ -202,7 +209,7 @@ function PackagesScreen() {
           <NumberField
             label={form.price_unit === 'per_cocktail' ? 'Prijs per cocktail (€)' : 'Prijs per persoon (€)'} decimals={2} money showErrors={tried}
             value={form.price} onChange={(price) => set({ price })}
-            hint={form.price_unit === 'per_cocktail' && 'Komt op de site en in een nieuwe offerte. De schatting die de klant ziet, rekent met de prijs in Instellingen.'}
+            hint={form.price_unit === 'per_cocktail' && 'Komt op de site en in een nieuwe offerte. Het bedrag achter Geschat bij een aanvraag rekent met de prijs in Instellingen; dat ziet de klant niet.'}
           />
           <NumberField
             label={form.price_unit === 'per_cocktail' ? 'Minimale afname (cocktails)' : 'Minimale afname (personen)'} min={1} showErrors={tried}

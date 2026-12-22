@@ -3,7 +3,6 @@
 
 import { useMemo, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { supabase } from '../../shared/lib/supabase';
 import { parseDateOnly, toDateOnly } from '../../shared/lib/format';
 import { loadAgenda, type AgendaDay } from '../components/agenda/data';
 import { DayGrid, DayGridSkeleton } from '../components/agenda/DayGrid';
@@ -15,7 +14,8 @@ import {
 import { Legend } from '../components/agenda/marks';
 import { IconChevronLeft, IconChevronRight } from '../components/icons';
 import { AdminLayout } from '../layout/AdminLayout';
-import { unwrap, useLoad } from '../lib/useLoad';
+import { useLoad } from '../lib/useLoad';
+import { insertOnce, removeOnce } from '../lib/write';
 import { Button } from '../ui/Button';
 import { Disclosure } from '../ui/Disclosure';
 import { EmptyState } from '../ui/EmptyState';
@@ -23,6 +23,7 @@ import { ErrorState } from '../ui/ErrorState';
 import { IconButton } from '../ui/IconButton';
 import { Segmented } from '../ui/Segmented';
 import { useToast } from '../ui/Toast';
+import type { BlockedDate } from '../../shared/types/db';
 
 const VIEWS = [{ value: 'maand', label: 'Maand' }, { value: 'week', label: 'Week' }] as const;
 
@@ -97,8 +98,9 @@ export function Agenda() {
 
   async function blockDay(date: string, reason: string): Promise<boolean> {
     try {
-      const row = unwrap(await supabase.from('blocked_dates')
-        .insert({ blocked_date: date, reason: reason.trim() || null }).select().single());
+      const row = await insertOnce<BlockedDate>('blocked_dates', {
+        id: crypto.randomUUID(), blocked_date: date, reason: reason.trim() || null,
+      });
       setData((d) => ({ ...d, blocked: [...d.blocked.filter((b) => b.blocked_date !== date), row] }));
       toast.success(`${dayMonth(date)} is geblokkeerd`);
       return true;
@@ -117,12 +119,12 @@ export function Agenda() {
   async function unblockDay({ date, block }: AgendaDay): Promise<boolean> {
     if (!block) return true;
     try {
-      unwrap(await supabase.from('blocked_dates').delete().eq('id', block.id));
+      if (!(await removeOnce('blocked_dates', block.id)).gone) throw new Error('Not removed');
       setData((d) => ({ ...d, blocked: d.blocked.filter((b) => b.id !== block.id) }));
       toast.undo('Blokkade opgeheven', async () => {
         try {
           // The whole row, so the reason and the id are what they were.
-          unwrap(await supabase.from('blocked_dates').insert(block));
+          await insertOnce('blocked_dates', { ...block });
           setData((d) => ({ ...d, blocked: [...d.blocked.filter((b) => b.blocked_date !== date), block] }));
           toast.success(`${dayMonth(date)} is weer geblokkeerd`);
         } catch (err) {

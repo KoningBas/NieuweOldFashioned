@@ -20,13 +20,7 @@ export function SaveIndicator() {
   useEffect(() => {
     if (!atRisk) return;
     setUnsavedWork(true);
-    // The browser's own question is the only thing that can hold a closing tab.
-    function warn(e: BeforeUnloadEvent) { e.preventDefault(); }
-    window.addEventListener('beforeunload', warn);
-    return () => {
-      setUnsavedWork(false);
-      window.removeEventListener('beforeunload', warn);
-    };
+    return () => setUnsavedWork(false);
   }, [atRisk]);
 
   return (

@@ -6,11 +6,15 @@ import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../../shared/lib/supabase';
 import { logActivity } from '../../lib/activity';
 import { formatNumber } from '../../lib/numbers';
-import { useAutosave, usePageSaveState, useRowSaver } from '../../lib/saveState';
+import { usePageSaveState, useRowSaver, withEdits } from '../../lib/saveState';
+import {
+  attemptFor, newestQuote, readQuoteTotal, storeQuote, storeQuoteTotal, type QuoteWithLines,
+} from '../../lib/storeQuote';
 import { unwrap, useLoad } from '../../lib/useLoad';
 import { useMedia } from '../../lib/useMedia';
 import { useNumberDrafts } from '../../lib/useNumberDrafts';
 import { useUnsavedForm } from '../../lib/useUnsavedForm';
+import { insertOnce, removeOnce, updateOnce } from '../../lib/write';
 import { IconNote, IconPlus, IconPrinter, IconTrash } from '../../components/icons';
 import { Button } from '../../ui/Button';
 import { ConfirmDialog } from '../../ui/ConfirmDialog';
@@ -45,27 +49,14 @@ const DOC_STATUS: Record<Quote['status'], { label: string; className: string }> 
   expired: { label: 'Verlopen', className: 'text-danger' },
 };
 
-interface Loaded {
-  quote: Quote | null;
-  lines: QuoteLine[];
-}
-
 const bySort = (a: QuoteLine, b: QuoteLine) => a.sort_order - b.sort_order;
 
-/** A quote without its lines is worse than none, so a half-made one goes. */
-async function insertQuote(quote: Partial<Quote>, lines: Omit<QuoteLine, 'id' | 'quote_id'>[]): Promise<Loaded> {
-  const created: Quote = unwrap(await supabase.from('quotes').insert(quote).select().single()) as Quote;
-  if (lines.length === 0) return { quote: created, lines: [] };
-  try {
-    const stored: QuoteLine[] = unwrap(await supabase.from('quote_lines')
-      .insert(lines.map((line) => ({ ...line, quote_id: created.id }))).select()) ?? [];
-    return { quote: created, lines: stored.sort(bySort) };
-  } catch (cause) {
-    const { error } = await supabase.from('quotes').delete().eq('id', created.id);
-    if (error) console.error('Failed to remove a half-made quote', error);
-    throw cause;
-  }
-}
+/** A line, or under the id of the quote only its total. */
+type LineEdit = QuoteLine & { totalOnly: true };
+
+/** The quote tabs on screen, per request. An undo can come from a tab that was
+ *  closed and opened again since. */
+const onScreen = new Map<string, () => Promise<void>>();
 
 export function QuoteTab({ request, packageName, onLogged, writeStatus }: Props) {
   const toast = useToast();
@@ -75,16 +66,17 @@ export function QuoteTab({ request, packageName, onLogged, writeStatus }: Props)
   const [declining, setDeclining] = useState(false);
   const [freshId, setFreshId] = useState<string | null>(null);
 
-  const { data, error, loading, reload, setData } = useLoad<Loaded>(async () => {
-    const quote: Quote | null = unwrap(await supabase
-      .from('quotes').select('*').eq('request_id', request.id)
-      .order('version', { ascending: false }).limit(1).maybeSingle());
-    const lines: QuoteLine[] = quote
-      ? unwrap(await supabase.from('quote_lines').select('*').eq('quote_id', quote.id).order('sort_order')) ?? []
-      : [];
-    resetTotal(documentTotals(lines).totalIncl);
-    return { quote, lines };
+  const key = `offerteregels-${request.id}`;
+  const { data, error, loading, reload, setData } = useLoad<QuoteWithLines>(async () => {
+    const { quote, lines } = await newestQuote(request.id);
+    // Left behind by a line that changed where the total could not follow.
+    if (quote?.status === 'draft' && documentTotals(lines).totalIncl !== quote.total_incl) void storeQuoteTotal(quote.id);
+    return { quote, lines: withEdits(key, lines) };
   }, [request.id]);
+  useEffect(() => {
+    onScreen.set(request.id, reload);
+    return () => { if (onScreen.get(request.id) === reload) onScreen.delete(request.id); };
+  }, [request.id, reload]);
 
   const quote = data?.quote ?? null;
   const lines = useMemo(() => data?.lines ?? [], [data]);
@@ -92,38 +84,22 @@ export function QuoteTab({ request, packageName, onLogged, writeStatus }: Props)
   const editable = quote?.status === 'draft';
   useUnsavedForm(drafts.any);
 
-  const linesRef = useRef(lines);
-  linesRef.current = lines;
   const setLines = (change: (lines: QuoteLine[]) => QuoteLine[]) => setData((d) => ({ ...d, lines: change(d.lines) }));
   const setQuote = (patch: Partial<Quote>) => setData((d) => ({ ...d, quote: d.quote && { ...d.quote, ...patch } }));
 
-  const saver = useRowSaver({
-    key: 'offerteregels',
-    save: async (id) => {
-      const line = linesRef.current.find((l) => l.id === id);
-      if (!line) return null;
-      const { error: err } = await supabase.from('quote_lines').update({
-        description: line.description,
-        quantity: line.quantity,
-        unit: line.unit,
-        unit_price_incl: line.unit_price_incl,
-      }).eq('id', id);
-      if (err) console.error('Failed to save quote line', err);
-      return err ? `Regel “${line.description || 'zonder omschrijving'}” opslaan lukt niet.` : null;
-    },
-  });
-
-  // The total on the quote follows from the lines, whoever changed them.
-  const { reset: resetTotal } = useAutosave({
-    key: 'offertetotaal',
-    value: totals.totalIncl,
-    enabled: editable,
-    save: async (total) => {
-      if (!quote) return null;
-      const { error: err } = await supabase.from('quotes').update({ total_incl: total }).eq('id', quote.id);
-      if (err) { console.error('Failed to save quote total', err); return 'Offertetotaal opslaan lukt niet.'; }
-      setQuote({ total_incl: total });
-      return null;
+  // A line is saved once the total on the quote has followed it.
+  const saver = useRowSaver<LineEdit>({
+    key,
+    what: `offerte van ${request.full_name}`,
+    save: async (id, edit) => {
+      if (edit.totalOnly) return storeQuoteTotal(id);
+      const { data: line, error: err } = await supabase.from('quote_lines').update(edit).eq('id', id).select('quote_id, description').maybeSingle();
+      if (err) {
+        console.error('Failed to save quote line', err);
+        return 'Offerteregel opslaan lukt niet.';
+      }
+      // No row: the line was deleted in another tab.
+      return line && ('quantity' in edit || 'unit_price_incl' in edit) ? storeQuoteTotal(line.quote_id) : null;
     },
   });
 
@@ -136,9 +112,24 @@ export function QuoteTab({ request, packageName, onLogged, writeStatus }: Props)
     } catch (cause) {
       console.error(failed, cause);
       toast.error(`${failed} Probeer het opnieuw.`);
-      await reload();
+      void reload();
     }
     setBusy(null);
+  }
+
+  /** The update of a status, which counts as done when it is stored. */
+  async function writeQuote(id: string, patch: Partial<Quote>) {
+    if (await updateOnce('quotes', id, patch) !== 'stored') throw new Error('Quote not updated');
+    setQuote(patch);
+  }
+
+  /** Made from another tab, or by a try whose answer got lost. */
+  async function showStored(version: number): Promise<boolean> {
+    const stored = await newestQuote(request.id);
+    if (!stored.quote || stored.quote.version < version) return false;
+    setData(stored);
+    toast.success(`Offerte ${stored.quote.quote_number} was al gemaakt en staat hier nu`);
+    return true;
   }
 
   async function log(text: string) {
@@ -154,6 +145,7 @@ export function QuoteTab({ request, packageName, onLogged, writeStatus }: Props)
   }
 
   const createQuote = () => run('create', 'Offerte maken lukt niet.', async () => {
+    if (await showStored(1)) return;
     const [pkgRes, setRes] = await Promise.all([
       supabase.from('service_packages').select('package_name, price, price_unit').eq('id', request.package_id).single(),
       supabase.from('service_settings').select('*').limit(1).single(),
@@ -161,41 +153,43 @@ export function QuoteTab({ request, packageName, onLogged, writeStatus }: Props)
     const pkg = unwrap(pkgRes)!;
     const settings = unwrap(setRes)!;
     // Last of the reads: a number that is handed out is used up.
-    const number = unwrap(await supabase.rpc('next_document_number', { p_kind: 'quote', p_year: new Date().getFullYear() })) as string;
+    const attempt = attemptFor(request.id, 1);
+    const number = attempt.number ??= unwrap(await supabase.rpc('next_document_number', { p_kind: 'quote', p_year: new Date().getFullYear() })) as string;
 
     const prefill = prefillQuoteLines(request, pkg, settings);
     const validUntil = new Date();
     validUntil.setDate(validUntil.getDate() + (settings.quote_valid_days ?? 14));
-    const total = documentTotals(prefill).totalIncl;
-    const made = await insertQuote({
-      request_id: request.id, quote_number: number, valid_until: toDateOnly(validUntil), total_incl: total,
-    }, prefill);
-    resetTotal(total);
-    setData(made);
+    setData(await storeQuote(attempt, {
+      request_id: request.id, quote_number: number, version: 1, valid_until: toDateOnly(validUntil),
+      total_incl: documentTotals(prefill).totalIncl,
+    }, prefill));
     toast.success(`Offerte ${number} gemaakt`);
     await log(`Offerte ${number} aangemaakt`);
   });
 
   const newVersion = () => run('version', 'Nieuwe versie maken lukt niet.', async () => {
     if (!quote) return;
-    const made = await insertQuote({
+    const version = quote.version + 1;
+    if (await showStored(version)) return;
+    setData(await storeQuote(attemptFor(request.id, version), {
       request_id: request.id,
       quote_number: quote.quote_number,
-      version: quote.version + 1,
+      version,
       valid_until: quote.valid_until,
       total_incl: totals.totalIncl,
-    }, lines.map(({ id: _id, quote_id: _quote, ...line }) => line));
-    resetTotal(totals.totalIncl);
-    setData(made);
-    toast.success(`Versie ${quote.version + 1} staat klaar als concept`);
-    await log(`Nieuwe versie van offerte ${quote.quote_number} (v${quote.version + 1})`);
+    }, lines.map(({ id: _id, quote_id: _quote, ...line }) => line)));
+    toast.success(`Versie ${version} staat klaar als concept`);
+    await log(`Nieuwe versie van offerte ${quote.quote_number} (v${version})`);
   });
 
   const markSent = () => run('sent', 'Markeren als verstuurd lukt niet.', async () => {
     if (!quote || !await storeFirst()) return;
-    const patch = { status: 'sent' as const, sent_at: new Date().toISOString(), total_incl: totals.totalIncl };
-    unwrap(await supabase.from('quotes').update(patch).eq('id', quote.id));
-    setQuote(patch);
+    if (await readQuoteTotal(quote.id) !== totals.totalIncl) {
+      toast.error('Deze offerte is in een ander venster gewijzigd. Kijk de regels na en probeer het opnieuw.');
+      await reload();
+      return;
+    }
+    await writeQuote(quote.id, { status: 'sent', sent_at: new Date().toISOString(), total_incl: totals.totalIncl });
     await log(`Offerte ${quote.quote_number} gemarkeerd als verstuurd (${formatEuro(totals.totalIncl)})`);
     const from = normalizeStatus(request.status);
     if (quoteAdvances(from, 'quoted') && !await writeStatus(from, 'quoted')) return;
@@ -204,9 +198,7 @@ export function QuoteTab({ request, packageName, onLogged, writeStatus }: Props)
 
   const accept = () => run('accept', 'Akkoord vastleggen lukt niet.', async () => {
     if (!quote) return;
-    const patch = { status: 'accepted' as const, accepted_at: new Date().toISOString() };
-    unwrap(await supabase.from('quotes').update(patch).eq('id', quote.id));
-    setQuote(patch);
+    await writeQuote(quote.id, { status: 'accepted', accepted_at: new Date().toISOString() });
     await log(`Klant akkoord met offerte ${quote.quote_number}`);
     const from = normalizeStatus(request.status);
     if (quoteAdvances(from, 'booked') && !await writeStatus(from, 'booked')) return;
@@ -217,8 +209,7 @@ export function QuoteTab({ request, packageName, onLogged, writeStatus }: Props)
   const declineEndsRequest = isTransitionAllowed(from, 'declined');
   const decline = () => run('decline', 'Afwijzing vastleggen lukt niet.', async () => {
     if (!quote) return;
-    unwrap(await supabase.from('quotes').update({ status: 'declined' }).eq('id', quote.id));
-    setQuote({ status: 'declined' });
+    await writeQuote(quote.id, { status: 'declined' });
     await log(`Klant heeft offerte ${quote.quote_number} afgewezen`);
     if (declineEndsRequest && !await writeStatus(from, 'declined')) return;
     toast.success(`Offerte ${quote.quote_number} is afgewezen`);
@@ -226,41 +217,46 @@ export function QuoteTab({ request, packageName, onLogged, writeStatus }: Props)
 
   function patchLine(id: string, patch: Partial<QuoteLine>) {
     setLines((prev) => prev.map((l) => (l.id === id ? { ...l, ...patch } : l)));
-    saver.touch(id);
+    saver.touch(id, patch);
   }
 
   const addLine = () => run('line', 'Regel toevoegen lukt niet.', async () => {
     if (!quote) return;
-    const line = unwrap(await supabase.from('quote_lines').insert({
-      quote_id: quote.id, description: '', quantity: 1, unit: 'st', unit_price_incl: 0,
+    const line = await insertOnce<QuoteLine>('quote_lines', {
+      id: crypto.randomUUID(), quote_id: quote.id, description: '', quantity: 1, unit: 'st', unit_price_incl: 0,
       vat_rate: lines[0]?.vat_rate ?? 21, sort_order: Math.max(-1, ...lines.map((l) => l.sort_order)) + 1,
-    }).select().single()) as QuoteLine;
+    });
     setLines((prev) => [...prev, line]);
     setFreshId(line.id);
   });
 
   async function removeLine(line: QuoteLine) {
     const name = line.description || 'Regel zonder omschrijving';
+    const edits = saver.edits(line.id);
     saver.forget(line.id);
     setLines((prev) => prev.filter((l) => l.id !== line.id));
-    const { error: err } = await supabase.from('quote_lines').delete().eq('id', line.id);
-    if (err) {
-      console.error('Failed to delete quote line', err);
+    if (!(await removeOnce('quote_lines', line.id)).gone) {
       setLines((prev) => [...prev, line].sort(bySort));
       // An edit that was waiting has to be written after all.
-      saver.touch(line.id);
+      saver.touch(line.id, edits);
       toast.error(`${name} verwijderen lukt niet. De regel staat er weer.`);
       return;
     }
     drafts.drop(line.id);
+    saver.touch(line.quote_id, { totalOnly: true });
     toast.undo(`${name} verwijderd`, async () => {
-      const { error: backErr } = await supabase.from('quote_lines').insert(line);
-      if (backErr) {
-        console.error('Failed to restore quote line', backErr);
+      try {
+        await insertOnce('quote_lines', { ...line });
+      } catch (cause) {
+        console.error('Failed to restore quote line', cause);
         toast.error(`${name} terugzetten lukt niet. Voeg de regel opnieuw toe.`);
         return;
       }
       setLines((prev) => [...prev, line].sort(bySort));
+      // Works without this screen too, unlike a total taken from the lines on it.
+      saver.touch(line.quote_id, { totalOnly: true });
+      const shown = onScreen.get(request.id);
+      if (shown !== reload) await shown?.();
     });
   }
 
@@ -418,9 +414,19 @@ function LineEditor({ lines, drafts, freshId, adding, onPatch, onRemove, onAdd }
 }) {
   const wide = useMedia('(min-width: 1024px)');
   const list = useRef<HTMLUListElement>(null);
+  const add = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (freshId) list.current?.querySelector<HTMLElement>(`[data-line="${freshId}"] input`)?.focus();
   }, [freshId]);
+
+  /** The button goes with its row; go on to the row that took its place. */
+  function remove(line: QuoteLine, index: number) {
+    onRemove(line);
+    requestAnimationFrame(() => {
+      const rows = list.current?.querySelectorAll('[data-line]') ?? [];
+      (rows[Math.min(index, rows.length - 1)] ?? add.current)?.querySelector('button')?.focus({ preventScroll: true });
+    });
+  }
 
   /** Typing replaces a number; nobody wants to delete the old one first. */
   function selectNumber(e: FocusEvent) {
@@ -455,7 +461,7 @@ function LineEditor({ lines, drafts, freshId, adding, onPatch, onRemove, onAdd }
             <IconButton
               tone="danger" icon={IconTrash}
               label={`${line.description || 'Regel zonder omschrijving'} verwijderen`}
-              onClick={() => onRemove(line)}
+              onClick={() => remove(line, i)}
             />
           );
           return (
@@ -493,7 +499,7 @@ function LineEditor({ lines, drafts, freshId, adding, onPatch, onRemove, onAdd }
           );
         })}
       </ul>
-      <div className="p-2">
+      <div ref={add} className="p-2">
         <Button variant="quiet" icon={IconPlus} busy={adding} onClick={onAdd}>Regel toevoegen</Button>
       </div>
     </div>

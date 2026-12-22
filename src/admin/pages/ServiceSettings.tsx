@@ -1,8 +1,9 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { supabase } from '../../shared/lib/supabase';
 import { AdminLayout } from '../layout/AdminLayout';
+import { emailProblem } from '../lib/email';
 import type { NumberRule } from '../lib/numbers';
-import { SaveStatusProvider, useAutosave } from '../lib/saveState';
+import { SaveStatusProvider, useRowSaver } from '../lib/saveState';
 import { unwrap, useLoad } from '../lib/useLoad';
 import { ErrorState } from '../ui/ErrorState';
 import { NumberField } from '../ui/NumberField';
@@ -48,33 +49,26 @@ export function ServiceSettings() {
 }
 
 function SettingsForm({ settings }: { settings: Settings }) {
-  const [form, setForm] = useState<Form>(() => valuesOf(settings));
-  const stored = useRef(valuesOf(settings));
-
-  // A field that does not hold a usable number keeps its stored value.
-  const value = Object.fromEntries(
-    Object.entries(form).map(([k, v]) => [k, v ?? stored.current[k as NumberKey]]),
-  ) as Values;
-
-  useAutosave({
+  const saver = useRowSaver<Values>({
     key: 'instellingen',
-    value,
-    save: async (next) => {
-      const { error } = await supabase.from('service_settings').update(next).eq('id', settings.id);
-      if (error) {
-        console.error('Failed to save settings', error);
-        return 'Opslaan lukt niet. Je wijzigingen staan er nog.';
-      }
-      stored.current = next;
-      return null;
+    what: 'instellingen',
+    save: async (id, edit) => {
+      const { error } = await supabase.from('service_settings').update(edit).eq('id', id);
+      if (!error) return null;
+      console.error('Failed to save settings', error);
+      return 'Opslaan lukt niet. Je wijzigingen staan er nog.';
     },
   });
+  const [form, setForm] = useState<Form>(() => ({ ...valuesOf(settings), ...saver.edits(settings.id) }));
 
-  const text = (key: TextKey) => ({
-    value: form[key], onChange: (v: string) => setForm((f) => ({ ...f, [key]: v })),
-  });
+  /** A field that does not hold something usable keeps its stored value. */
+  function set<K extends TextKey | NumberKey>(key: K, value: Form[K], usable = value !== null) {
+    setForm((f) => ({ ...f, [key]: value }));
+    saver.touch(settings.id, { [key]: usable ? value : undefined } as Partial<Values>);
+  }
+  const text = (key: TextKey) => ({ value: form[key], onChange: (v: string) => set(key, v) });
   const number = (key: NumberKey, rule: NumberRule & { money?: boolean } = {}) => ({
-    ...rule, autosaved: true, value: form[key], onChange: (v: number | null) => setForm((f) => ({ ...f, [key]: v })),
+    ...rule, autosaved: true, value: form[key], onChange: (v: number | null) => set(key, v),
   });
   const euros = { decimals: 2, money: true };
 
@@ -82,7 +76,7 @@ function SettingsForm({ settings }: { settings: Settings }) {
     <div className="flex max-w-2xl flex-col gap-10">
       <Group title="Bedrijf" text="Staat bovenaan elke offerte. Lege regels laat de offerte weg.">
         <TextField label="Bedrijfsnaam" autoComplete="organization" {...text('business_name')} />
-        <TextField label="E-mailadres" type="email" autoComplete="email" {...text('business_email')} />
+        <EmailField value={form.business_email} onChange={(v) => set('business_email', v.trim(), !emailProblem(v))} />
         <TextField label="Telefoonnummer" type="tel" autoComplete="tel" {...text('business_phone')} />
         <TextField label="Adres" autoComplete="street-address" {...text('business_address')} />
         <TextField label="KVK-nummer" inputMode="numeric" autoComplete="off" {...text('kvk_number')} />
@@ -90,7 +84,7 @@ function SettingsForm({ settings }: { settings: Settings }) {
         <TextField label="IBAN" autoComplete="off" autoCapitalize="characters" {...text('iban')} />
       </Group>
 
-      <Group title="Prijzen en offerte" text="De schatting in de offerteaanvraag op de site rekent hiermee. Een nieuwe offerte neemt de prijs van het pakket.">
+      <Group title="Prijzen en offerte" text="Met deze prijzen rekent de site het bedrag uit dat bij een aanvraag achter Geschat staat. De klant ziet dat bedrag niet. Een nieuwe offerte neemt de prijs van het pakket.">
         <NumberField label="Prijs per cocktail (€)" {...number('cocktail_price', euros)} />
         <NumberField label="Workshopprijs per persoon (€)" {...number('workshop_price_per_person', euros)} />
         <NumberField label="Btw-tarief (%)" hint="Voor de regels van een nieuwe offerte." {...number('vat_rate', { decimals: 2, max: 100 })} />
@@ -114,6 +108,22 @@ function SettingsForm({ settings }: { settings: Settings }) {
         <NumberField label="Offerte zonder reactie na (dagen)" hint="Telt vanaf het versturen, zolang de datum van de klus nog komt." {...number('nudge_quote_days')} />
       </Group>
     </div>
+  );
+}
+
+/** Goes on every quote, so an address that cannot be right is not stored. */
+function EmailField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const [text, setText] = useState(value);
+  const [left, setLeft] = useState(false);
+  const problem = left ? emailProblem(text) : null;
+  return (
+    <TextField
+      label="E-mailadres" type="email" autoComplete="email"
+      value={text}
+      onChange={(next) => { setText(next); onChange(next); }}
+      onBlur={() => setLeft(true)}
+      error={problem && `${problem} Dit veld is nog niet opgeslagen.`}
+    />
   );
 }
 

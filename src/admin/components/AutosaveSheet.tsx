@@ -1,5 +1,5 @@
 // A sheet around an editor that saves by itself. Closing waits for the last
-// change to be stored; when that fails you decide what happens to it.
+// change to be stored; when that fails you decide whether to stay.
 
 import { useEffect, useState, type ReactNode } from 'react';
 import { usePageSaveState } from '../lib/saveState';
@@ -52,13 +52,13 @@ export function AutosaveSheet({ open, title, onClose, children }: Props) {
       </Sheet>
       <ConfirmDialog
         open={asking}
-        title="Sluiten zonder opslaan?"
+        title="Toch sluiten?"
         confirmLabel="Sluiten"
         cancelLabel="Verder bewerken"
         onConfirm={() => { setAsking(false); onClose(); }}
         onCancel={() => setAsking(false)}
       >
-        Je laatste wijziging is niet opgeslagen. Sluit je nu, dan kan die verloren gaan.
+        Je laatste wijziging is nog niet opgeslagen. Na het sluiten probeert de app het nog één keer. Lukt dat niet, dan krijg je een melding.
       </ConfirmDialog>
     </>
   );

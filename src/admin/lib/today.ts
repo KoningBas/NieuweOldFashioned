@@ -52,6 +52,11 @@ export function figures(requests: FigureRequest[], quotes: FigureQuote[], now: D
   };
 }
 
+/** Requests nobody has answered yet, overdue or not. */
+export function waitingRequests(requests: Pick<QuoteRequest, 'status'>[]): number {
+  return requests.filter((r) => ['new', 'reviewed'].includes(normalizeStatus(r.status))).length;
+}
+
 /** Jobs within the horizon, soonest first. */
 export function upcomingJobs<R extends FigureRequest>(requests: R[], now: Date): R[] {
   const today = toDateOnly(now);

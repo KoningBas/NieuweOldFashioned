@@ -1,8 +1,8 @@
-import { useId, useRef } from 'react';
+import { useId } from 'react';
 import { supabase } from '../../shared/lib/supabase';
 import { AdminLayout } from '../layout/AdminLayout';
 import { closesAfterMidnight, hoursProblem } from '../lib/openingHours';
-import { SaveStatusProvider, useRowSaver } from '../lib/saveState';
+import { SaveStatusProvider, useRowSaver, withEdits } from '../lib/saveState';
 import { unwrap, useLoad, type SetData } from '../lib/useLoad';
 import { ErrorState } from '../ui/ErrorState';
 import { List } from '../ui/List';
@@ -16,6 +16,8 @@ const WEEKDAYS = ['Zondag', 'Maandag', 'Dinsdag', 'Woensdag', 'Donderdag', 'Vrij
 /** Monday first; the database counts from Sunday. */
 const mondayFirst = (list: Day[]) => [...list].sort((a, b) => ((a.weekday + 6) % 7) - ((b.weekday + 6) % 7));
 
+const KEY = 'openingstijden';
+
 /** The database adds seconds. */
 const hhmm = (time: string) => time.slice(0, 5);
 
@@ -23,7 +25,7 @@ export function Availability() {
   const { data, setData, error, loading, reload } = useLoad(async () => {
     const days: Day[] = unwrap(await supabase.from('availability').select('*')) ?? [];
     if (days.length === 0) throw new Error('No rows in availability');
-    return mondayFirst(days);
+    return mondayFirst(withEdits(KEY, days));
   }, []);
 
   return (
@@ -44,18 +46,11 @@ export function Availability() {
 }
 
 function Week({ days, setDays }: { days: Day[]; setDays: SetData<Day[]> }) {
-  const latest = useRef(days);
-  latest.current = days;
-
-  const saver = useRowSaver({
-    key: 'openingstijden',
-    save: async (id) => {
-      const day = latest.current.find((d) => d.id === id);
-      if (!day) return null;
-      // Times that cannot be right stay on the screen, with the reason beside them.
-      const times = hoursProblem(hhmm(day.start_time), hhmm(day.end_time))
-        ? {} : { start_time: day.start_time, end_time: day.end_time };
-      const { error } = await supabase.from('availability').update({ is_available: day.is_available, ...times }).eq('id', id);
+  const saver = useRowSaver<Day>({
+    key: KEY,
+    what: 'openingstijden',
+    save: async (id, edit) => {
+      const { error } = await supabase.from('availability').update(edit).eq('id', id);
       if (!error) return null;
       console.error('Failed to save opening hours', error);
       return 'Opslaan lukt niet. Je wijziging staat er nog.';
@@ -65,7 +60,13 @@ function Week({ days, setDays }: { days: Day[]; setDays: SetData<Day[]> }) {
   function update(day: Day, values: Partial<Day>) {
     const next = { ...day, ...values };
     setDays((all) => all.map((d) => (d.id === day.id ? next : d)));
-    if ('is_available' in values || !hoursProblem(hhmm(next.start_time), hhmm(next.end_time))) saver.touch(day.id);
+    if ('is_available' in values) { saver.touch(day.id, values); return; }
+    // Times that cannot be right stay on the screen, with the reason beside them.
+    // They belong together, so both go.
+    const problem = hoursProblem(hhmm(next.start_time), hhmm(next.end_time));
+    saver.touch(day.id, {
+      start_time: problem ? undefined : next.start_time, end_time: problem ? undefined : next.end_time,
+    });
   }
 
   return (

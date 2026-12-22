@@ -8,6 +8,7 @@ import { supabase } from '../../shared/lib/supabase';
 import { useToast } from '../ui/Toast';
 import { useRowSaver } from './saveState';
 import type { SetData } from './useLoad';
+import { insertOnce, removeOnce } from './write';
 import type { PackingCategory, Perishability } from '../../shared/types/db';
 
 export interface EditableRow {
@@ -25,17 +26,15 @@ export function kindOf({ category, perishability }: { category: PackingCategory;
 }
 
 interface Options<T extends EditableRow> {
-  /** Unique within the page; see useRowSaver. */
+  /** See useRowSaver. The load of the rows uses it too, with withEdits. */
   key: string;
+  what: string;
   table: 'cocktail_ingredients' | 'packing_template_items';
   rows: T[];
   setRows: SetData<T[]>;
-  /** What may be written back. A value of null means "not filled in correctly"
-   *  and stays out of the database. */
-  columns: readonly (keyof T & string)[];
 }
 
-export function useRows<T extends EditableRow>({ key, table, rows, setRows, columns }: Options<T>) {
+export function useRows<T extends EditableRow>({ key, what, table, rows, setRows }: Options<T>) {
   const toast = useToast();
   const [openId, setOpenId] = useState<string | null>(null);
   /** Just added: do not complain yet about what is still empty. */
@@ -44,17 +43,11 @@ export function useRows<T extends EditableRow>({ key, table, rows, setRows, colu
   /** Goes around the list and the add button, to find the next stop for focus. */
   const listRef = useRef<HTMLDivElement>(null);
 
-  const latest = useRef(rows);
-  latest.current = rows;
-
-  const filled = (row: T) => Object.fromEntries(columns.filter((c) => row[c] !== null).map((c) => [c, row[c]]));
-
-  const saver = useRowSaver({
+  const saver = useRowSaver<T>({
     key,
-    save: async (id) => {
-      const row = latest.current.find((r) => r.id === id);
-      if (!row) return null;
-      const { error } = await supabase.from(table).update(filled(row)).eq('id', id);
+    what,
+    save: async (id, edit) => {
+      const { error } = await supabase.from(table).update(edit as object).eq('id', id);
       if (!error) return null;
       console.error(`Failed to save ${table}`, error);
       return 'Opslaan lukt niet. Je wijziging staat er nog.';
@@ -63,7 +56,8 @@ export function useRows<T extends EditableRow>({ key, table, rows, setRows, colu
 
   function patch(id: string, values: Partial<T>) {
     setRows((current) => current.map((r) => (r.id === id ? { ...r, ...values } : r)));
-    if (Object.values(values).some((v) => v !== null)) saver.touch(id);
+    // Null means "not filled in correctly" and stays out of the database.
+    saver.touch(id, Object.fromEntries(Object.entries(values).map(([k, v]) => [k, v ?? undefined])) as Partial<T>);
   }
 
   const inOrder = (list: T[]) => [...list].sort((a, b) => a.sort_order - b.sort_order);
@@ -72,21 +66,22 @@ export function useRows<T extends EditableRow>({ key, table, rows, setRows, colu
   async function add(values: Record<string, unknown>, shown: Partial<T> = {}) {
     setAdding(true);
     const sort = rows.length ? Math.max(...rows.map((r) => r.sort_order)) + 1 : 0;
-    const { data, error } = await supabase.from(table).insert({ ...values, sort_order: sort }).select().single();
-    setAdding(false);
-    if (error || !data) {
-      console.error(`Failed to add to ${table}`, error);
+    try {
+      const added = await insertOnce<T>(table, { ...values, id: crypto.randomUUID(), sort_order: sort });
+      setRows((current) => [...current, { ...added, ...shown }]);
+      setFreshId(added.id);
+      setOpenId(added.id);
+    } catch (cause) {
+      console.error(`Failed to add to ${table}`, cause);
       toast.error('Toevoegen lukt niet. Probeer het opnieuw.');
-      return;
     }
-    setRows((current) => [...current, { ...(data as T), ...shown }]);
-    setFreshId(data.id);
-    setOpenId(data.id);
+    setAdding(false);
   }
 
   async function remove(row: T) {
     const label = row.name || 'Regel';
     const index = rows.findIndex((r) => r.id === row.id);
+    const edits = saver.edits(row.id);
     saver.forget(row.id);
     setRows((current) => current.filter((r) => r.id !== row.id));
     setOpenId(null);
@@ -96,25 +91,24 @@ export function useRows<T extends EditableRow>({ key, table, rows, setRows, colu
       (stops[Math.min(index, stops.length - 1)] ?? listRef.current?.querySelector('button'))?.focus({ preventScroll: true });
     });
 
-    const { data: gone, error } = await supabase.from(table).delete().eq('id', row.id).select().maybeSingle();
-    if (error || !gone) {
-      console.error(`Failed to delete from ${table}`, error);
+    const removed = await removeOnce(table, row.id);
+    if (!removed.gone) {
       setRows((current) => inOrder([...current, row]));
       // An edit that was still waiting has to go out after all.
-      saver.touch(row.id);
+      saver.touch(row.id, edits);
       toast.error(`${label} verwijderen lukt niet. Probeer het opnieuw.`);
       return;
     }
     // What was stored, plus edits that had not gone out yet.
-    const stored = { ...gone, ...filled(row) };
+    const back: Record<string, unknown> & { id: string } = { ...(removed.row ?? row), ...edits, id: row.id };
     toast.undo(`${label} verwijderd`, async () => {
-      const { data, error: failed } = await supabase.from(table).insert(stored).select().single();
-      if (failed || !data) {
-        console.error(`Failed to restore in ${table}`, failed);
+      try {
+        const restored = await insertOnce<T>(table, back);
+        setRows((current) => inOrder([...current, restored]));
+      } catch (cause) {
+        console.error(`Failed to restore in ${table}`, cause);
         toast.error(`${label} terugzetten lukt niet. Voeg de regel opnieuw toe.`);
-        return;
       }
-      setRows((current) => inOrder([...current, data as T]));
     });
   }
 

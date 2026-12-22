@@ -9,7 +9,7 @@ import { PackingProgress } from '../components/PackingProgress';
 import { AdminLayout } from '../layout/AdminLayout';
 import { generatePackingList } from '../lib/generatePacking';
 import {
-  countItems, figures, groupByWhen, upcomingJobs, type Figures, type Progress,
+  countItems, figures, groupByWhen, upcomingJobs, waitingRequests, type Figures, type Progress,
 } from '../lib/today';
 import { unwrap, useLoad } from '../lib/useLoad';
 import { Button } from '../ui/Button';
@@ -75,6 +75,7 @@ export function Today() {
     return {
       signals: attentionSignals(data.requests, data.lists, data.quotes, data.nudge, now),
       groups: groupByWhen(upcomingJobs(data.requests, now), now),
+      waiting: waitingRequests(data.requests),
       figures: figures(data.requests, data.quotes, now),
       requests: new Map(data.requests.map((r) => [r.id, r])),
     };
@@ -91,9 +92,7 @@ export function Today() {
               <h2 id={HEADING_ID} tabIndex={-1} className="mb-3 text-title outline-none">Eerst dit</h2>
               {!view ? <SkeletonList rows={3} />
                 : view.signals.length === 0 ? (
-                  <EmptyState title="Je bent bij" icon={IconCheck}>
-                    Elke aanvraag heeft antwoord en de klussen van komende week hebben een paklijst.
-                  </EmptyState>
+                  <NothingFirst waiting={view.waiting} nudgeDays={data!.nudge.nudge_new_days} />
                 ) : (
                   <List>
                     {view.signals.map((signal, i) => (
@@ -147,6 +146,24 @@ export function Today() {
   );
 }
 
+/** Nothing overdue is not the same as nothing to answer. */
+function NothingFirst({ waiting, nudgeDays }: { waiting: number; nudgeDays: number }) {
+  if (waiting === 0) {
+    return (
+      <EmptyState title="Je bent bij" icon={IconCheck}>
+        Elke aanvraag heeft antwoord en de klussen van komende week hebben een paklijst.
+      </EmptyState>
+    );
+  }
+  const one = waiting === 1;
+  return (
+    <EmptyState title="Niets dat haast heeft" icon={IconCheck} action={<Button to="/aanvragen">Naar aanvragen</Button>}>
+      {one ? 'Eén aanvraag wacht' : `${waiting} aanvragen wachten`} nog op antwoord.
+      {' '}Na {nudgeDays} {nudgeDays === 1 ? 'dag' : 'dagen'} komt {one ? 'die' : 'een aanvraag'} hier te staan.
+    </EmptyState>
+  );
+}
+
 function SignalRow({ signal, request, first, onSolved }: {
   signal: AttentionSignal;
   request: QuoteRequest;
@@ -169,6 +186,8 @@ function SignalRow({ signal, request, first, onSolved }: {
     } catch (err) {
       console.error('Failed to generate packing list', err);
       toast.error(`Paklijst voor ${request.full_name} maken lukt niet. Probeer het opnieuw.`);
+      // It may have failed halfway.
+      void onSolved();
     }
     setBusy(false);
   }

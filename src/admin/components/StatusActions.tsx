@@ -2,7 +2,7 @@
 // menu for every other step that is allowed. Forward can be undone from the
 // toast; back and off ask first.
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Button } from '../ui/Button';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Menu } from '../ui/Menu';
@@ -35,6 +35,7 @@ const holdsDate = (status: CanonicalStatus) =>
 export function StatusActions({ request, primary, onChange }: Props) {
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState<CanonicalStatus | null>(null);
+  const menu = useRef<HTMLSpanElement>(null);
 
   const current = normalizeStatus(request.status);
   const targets = allowedTransitions(request.status);
@@ -50,6 +51,11 @@ export function StatusActions({ request, primary, onChange }: Props) {
     await onChange(to);
     setBusy(false);
     setAsking(null);
+    // The last step takes its button with it, and a menu that was busy lost
+    // focus: the menu is what is left to go on with.
+    requestAnimationFrame(() => {
+      if (document.activeElement === document.body) menu.current?.querySelector('button')?.focus({ preventScroll: true });
+    });
   }
 
   return (
@@ -64,16 +70,18 @@ export function StatusActions({ request, primary, onChange }: Props) {
           {isDead(current) ? 'Heropenen' : stepLabel(current, next)}
         </Button>
       )}
-      <Menu
-        label="Andere status"
-        showLabel="wide"
-        disabled={busy}
-        items={others.map((to) => ({
-          label: stepLabel(current, to),
-          tone: isDead(to) ? 'danger' : 'neutral',
-          onSelect: () => { if (needsQuestion(to)) setAsking(to); else void change(to); },
-        }))}
-      />
+      <span ref={menu} className="contents">
+        <Menu
+          label="Andere status"
+          showLabel="wide"
+          disabled={busy}
+          items={others.map((to) => ({
+            label: stepLabel(current, to),
+            tone: isDead(to) ? 'danger' : 'neutral',
+            onSelect: () => { if (needsQuestion(to)) setAsking(to); else void change(to); },
+          }))}
+        />
+      </span>
       <ConfirmDialog
         open={asking !== null}
         title={asking ? `${stepLabel(current, asking)}?` : ''}

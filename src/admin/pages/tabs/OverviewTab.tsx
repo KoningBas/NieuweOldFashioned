@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from 'react';
 import { supabase } from '../../../shared/lib/supabase';
-import { useAutosave } from '../../lib/saveState';
+import { unsavedValue, useAutosave } from '../../lib/saveState';
 import { Facts } from '../../ui/Facts';
 import { TextArea } from '../../ui/TextArea';
 import { formatDateLongNL, formatEuro } from '../../../shared/lib/format';
@@ -19,9 +19,11 @@ interface Props {
 const LINK = '-my-2.5 inline-flex min-h-11 min-w-0 items-center break-all rounded-field text-gold-light underline underline-offset-4 hover:text-ink';
 
 export function OverviewTab({ request, packageName, logged, onPatch }: Props) {
-  const [note, setNote] = useState(request.internal_notes ?? '');
+  const noteKey = `notitie-${request.id}`;
+  const [note, setNote] = useState(() => unsavedValue<string>(noteKey) ?? request.internal_notes ?? '');
   useAutosave({
-    key: 'notitie',
+    key: noteKey,
+    what: `notitie bij ${request.full_name}`,
     value: note,
     save: async (text) => {
       const value = text || null;
