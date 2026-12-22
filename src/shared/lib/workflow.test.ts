@@ -88,7 +88,7 @@ describe('daysUntil', () => {
 });
 
 describe('attentionSignals', () => {
-  const settings = { nudge_new_days: 3 };
+  const settings = { nudge_new_days: 3, nudge_quote_days: 7 };
   const today = new Date(2026, 6, 18); // 18 juli 2026, local midnight
 
   const request = (over: Partial<Parameters<typeof attentionSignals>[0][number]> = {}) => ({
@@ -98,34 +98,35 @@ describe('attentionSignals', () => {
   });
 
   it('flags an unanswered request on the boundary day, not before', () => {
-    const onBoundary = attentionSignals([request({ created_at: '2026-07-15T00:00:00' })], [], settings, today);
+    const onBoundary = attentionSignals([request({ created_at: '2026-07-15T00:00:00' })], [], [], settings, today);
     expect(onBoundary).toHaveLength(1);
     expect(onBoundary[0].kind).toBe('unanswered');
-    expect(onBoundary[0].title).toBe('Jansen, bruiloft 12 sep');
+    expect(onBoundary[0].title).toBe('Jansen, bruiloft');
+    expect(onBoundary[0].date).toBe('12\u00a0sep');
 
-    const tooFresh = attentionSignals([request({ created_at: '2026-07-16T00:00:00' })], [], settings, today);
+    const tooFresh = attentionSignals([request({ created_at: '2026-07-16T00:00:00' })], [], [], settings, today);
     expect(tooFresh).toHaveLength(0);
   });
 
   it('asks for a packing list inside the week, and stays quiet outside it', () => {
     const soon = request({ status: 'booked', event_date: '2026-07-21', created_at: '2026-07-01T00:00:00' });
-    const hit = attentionSignals([soon], [], settings, today);
+    const hit = attentionSignals([soon], [], [], settings, today);
     expect(hit).toHaveLength(1);
     expect(hit[0].kind).toBe('packing_missing');
     expect(hit[0].detail).toBe('over 3 dagen, nog geen paklijst');
 
     const later = request({ status: 'booked', event_date: '2026-07-26', created_at: '2026-07-01T00:00:00' });
-    expect(attentionSignals([later], [], settings, today)).toHaveLength(0);
+    expect(attentionSignals([later], [], [], settings, today)).toHaveLength(0);
   });
 
   it('still asks when the job is paid for — money does not pack a crate', () => {
     const paid = request({ status: 'paid', event_date: '2026-07-19', created_at: '2026-07-01T00:00:00' });
-    expect(attentionSignals([paid], [], settings, today)[0].kind).toBe('packing_missing');
+    expect(attentionSignals([paid], [], [], settings, today)[0].kind).toBe('packing_missing');
   });
 
   it('says nothing about a job that has already happened', () => {
     const past = request({ status: 'booked', event_date: '2026-07-17', created_at: '2026-07-01T00:00:00' });
-    expect(attentionSignals([past], [], settings, today)).toHaveLength(0);
+    expect(attentionSignals([past], [], [], settings, today)).toHaveLength(0);
   });
 
   it('flags a list built before the cocktail choice moved on', () => {
@@ -134,19 +135,63 @@ describe('attentionSignals', () => {
       cocktails_updated_at: '2026-07-17T12:00:00Z',
     });
     const lists = [{ request_id: 'r1', generated_at: '2026-07-16T12:00:00Z' }];
-    const signals = attentionSignals([job], lists, settings, today);
+    const signals = attentionSignals([job], lists, [], settings, today);
     expect(signals).toHaveLength(1);
     expect(signals[0].kind).toBe('packing_stale');
 
     const fresh = [{ request_id: 'r1', generated_at: '2026-07-18T12:00:00Z' }];
-    expect(attentionSignals([job], fresh, settings, today)).toHaveLength(0);
+    expect(attentionSignals([job], fresh, [], settings, today)).toHaveLength(0);
   });
 
   it('puts the most imminent crate above a request that has been waiting', () => {
     const waiting = request({ id: 'a', created_at: '2026-07-01T00:00:00' });
     const tomorrow = request({ id: 'b', status: 'booked', event_date: '2026-07-19', created_at: '2026-07-01T00:00:00' });
-    const signals = attentionSignals([waiting, tomorrow], [], settings, today);
+    const signals = attentionSignals([waiting, tomorrow], [], [], settings, today);
     expect(signals.map((s) => s.requestId)).toEqual(['b', 'a']);
+  });
+});
+
+describe('attentionSignals: quote without an answer', () => {
+  const settings = { nudge_new_days: 3, nudge_quote_days: 7 };
+  const today = new Date(2026, 6, 18, 12);
+  const request = (over: Partial<Parameters<typeof attentionSignals>[0][number]> = {}) => ({
+    id: 'r1', full_name: 'Tom Mulder', event_type: 'Bruiloft', event_date: '2026-09-12',
+    status: 'quoted' as const, created_at: '2026-07-01T10:00:00', cocktails_updated_at: null, ...over,
+  });
+  const sent = (sent_at: string, request_id = 'r1') => ({ request_id, status: 'sent' as const, sent_at });
+  const kinds = (...args: [Parameters<typeof attentionSignals>[0], Parameters<typeof attentionSignals>[2]]) =>
+    attentionSignals(args[0], [], args[1], settings, today).map((s) => s.kind);
+
+  it('speaks up on the day the setting names, not before', () => {
+    const [signal] = attentionSignals([request()], [], [sent('2026-07-11T12:00:00')], settings, today);
+    expect(signal).toMatchObject({
+      kind: 'quote_silent', detail: 'offerte ligt 7 dagen bij de klant', href: '/aanvragen/r1?tab=offerte',
+    });
+    expect(kinds([request()], [sent('2026-07-12T12:00:00')])).toEqual([]);
+  });
+
+  it('counts from the newest version', () => {
+    expect(kinds([request()], [sent('2026-07-01T12:00:00'), sent('2026-07-16T12:00:00')])).toEqual([]);
+  });
+
+  it('stays quiet once answered, booked, past, or never sent', () => {
+    const old = '2026-07-01T12:00:00';
+    expect(kinds([request()], [{ request_id: 'r1', status: 'accepted', sent_at: old }])).toEqual([]);
+    expect(kinds([request({ status: 'booked' })], [sent(old)])).toEqual([]);
+    expect(kinds([request({ event_date: '2026-07-17' })], [sent(old)])).toEqual([]);
+    expect(kinds([request()], [{ request_id: 'r1', status: 'sent', sent_at: null }])).toEqual([]);
+  });
+
+  it('comes after packing and after requests without any answer', () => {
+    const requests = [
+      request({ id: 'silent' }),
+      request({ id: 'waiting', status: 'new', created_at: '2026-07-14T10:00:00' }),
+      request({ id: 'packing', status: 'booked', event_date: '2026-07-20' }),
+      request({ id: 'longer' }),
+    ];
+    const quotes = [sent('2026-07-10T10:00:00', 'silent'), sent('2026-06-01T10:00:00', 'longer')];
+    expect(attentionSignals(requests, [], quotes, settings, today).map((s) => s.requestId))
+      .toEqual(['packing', 'waiting', 'longer', 'silent']);
   });
 });
 

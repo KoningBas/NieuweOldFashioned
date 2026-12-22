@@ -1,21 +1,4 @@
 {
-  "src/admin/auth/IdleWarning.tsx": [
-    "jsx-a11y/no-autofocus"
-  ],
-  "src/admin/auth/Login.tsx": [
-    "jsx-a11y/no-autofocus"
-  ],
-  "src/admin/components/ConfirmDialog.tsx": [
-    "jsx-a11y/no-autofocus"
-  ],
-  "src/admin/components/Drawer.tsx": [
-    "jsx-a11y/click-events-have-key-events",
-    "jsx-a11y/no-static-element-interactions"
-  ],
-  "src/admin/layout/Sidebar.tsx": [
-    "jsx-a11y/click-events-have-key-events",
-    "jsx-a11y/no-static-element-interactions"
-  ],
   "src/admin/pages/tabs/TimelineTab.tsx": [
     "jsx-a11y/no-autofocus"
   ]

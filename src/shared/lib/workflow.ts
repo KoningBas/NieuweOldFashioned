@@ -1,7 +1,7 @@
 // Status chain, transitions and the dashboard attention signals.
 // Pure functions, no React, no Supabase — everything here is unit-testable.
 
-import type { QuoteRequest, QuoteStatus } from '../types/db';
+import type { Quote, QuoteRequest, QuoteStatus } from '../types/db';
 import { parseDateOnly, toDateOnly } from './format';
 
 /** Canonical status: migration 0003 renames 'confirmed' to 'booked', but the
@@ -103,15 +103,17 @@ export function isTransitionAllowed(from: QuoteStatus, to: QuoteStatus): boolean
 
 // --- Dashboard attention signals -------------------------------------------
 
-export type SignalKind = 'packing_missing' | 'packing_stale' | 'unanswered';
+export type SignalKind = 'packing_missing' | 'packing_stale' | 'unanswered' | 'quote_silent';
 
 export interface AttentionSignal {
   kind: SignalKind;
   requestId: string;
-  /** Who/what the row is about, e.g. "Jansen, bruiloft 12 sep". */
+  /** Who/what the row is about, e.g. "Jansen, bruiloft". */
   title: string;
   /** What is wrong, e.g. "over 3 dagen, nog geen paklijst". */
   detail: string;
+  /** The day of the job, e.g. "12 sep", on one line wherever it is shown. */
+  date: string;
   /** Sort key, higher is worse. Never rendered. */
   urgency: number;
   href: string;
@@ -119,6 +121,7 @@ export interface AttentionSignal {
 
 interface SignalSettings {
   nudge_new_days: number;
+  nudge_quote_days: number;
 }
 
 type SignalRequest = Pick<
@@ -131,6 +134,8 @@ export interface SignalPackingList {
   generated_at: string | null;
 }
 
+export type SignalQuote = Pick<Quote, 'request_id' | 'status' | 'sent_at'>;
+
 function daysSince(fromIso: string, today: Date): number {
   // Timestamps compare as instants; date-only strings as local calendar days.
   const from = fromIso.includes('T') ? new Date(fromIso) : parseDateOnly(fromIso);
@@ -141,10 +146,14 @@ const NL_DAY_MONTH = new Intl.DateTimeFormat('nl-NL', { day: 'numeric', month: '
 
 function requestTitle(r: SignalRequest): string {
   const surname = r.full_name.trim().split(/\s+/).slice(-1)[0] || r.full_name;
-  return `${surname}, ${r.event_type.toLowerCase()} ${NL_DAY_MONTH.format(parseDateOnly(r.event_date))}`;
+  return `${surname}, ${r.event_type.toLowerCase()}`;
 }
 
-function whenLabel(days: number): string {
+function dayMonth(r: SignalRequest): string {
+  return NL_DAY_MONTH.format(parseDateOnly(r.event_date)).replace(/ /g, '\u00a0');
+}
+
+export function whenLabel(days: number): string {
   if (days === 0) return 'vandaag';
   if (days === 1) return 'morgen';
   return `over ${days} dagen`;
@@ -154,20 +163,30 @@ function whenLabel(days: number): string {
 export const PACKING_HORIZON_DAYS = 7;
 
 /**
- * Three signals, all derivable from dates and statuses:
+ * Four signals, all derivable from dates and statuses:
  * 1. packing_missing — job within a week, no packing list yet
  * 2. packing_stale   — packing list older than the cocktail choice it is built on
  * 3. unanswered      — new/reviewed older than nudge_new_days
+ * 4. quote_silent    — quote sent nudge_quote_days ago, still no answer
  */
 export function attentionSignals(
   requests: SignalRequest[],
   packingLists: SignalPackingList[],
+  quotes: SignalQuote[],
   settings: SignalSettings,
   today: Date,
 ): AttentionSignal[] {
   const signals: AttentionSignal[] = [];
   const todayOnly = toDateOnly(today);
   const listByRequest = new Map(packingLists.map((l) => [l.request_id, l]));
+
+  // A request can carry several versions; the customer answers the newest one.
+  const lastSent = new Map<string, string>();
+  for (const q of quotes) {
+    if (q.status !== 'sent' || !q.sent_at) continue;
+    const known = lastSent.get(q.request_id);
+    if (!known || new Date(q.sent_at) > new Date(known)) lastSent.set(q.request_id, q.sent_at);
+  }
 
   for (const r of requests) {
     const status = normalizeStatus(r.status);
@@ -177,14 +196,14 @@ export function attentionSignals(
       const list = listByRequest.get(r.id);
       if (!list && until <= PACKING_HORIZON_DAYS) {
         signals.push({
-          kind: 'packing_missing', requestId: r.id, title: requestTitle(r),
+          kind: 'packing_missing', requestId: r.id, title: requestTitle(r), date: dayMonth(r),
           detail: `${whenLabel(until)}, nog geen paklijst`,
           urgency: 1000 - until, href: `/aanvragen/${r.id}?tab=paklijst`,
         });
       } else if (list?.generated_at && r.cocktails_updated_at &&
                  new Date(r.cocktails_updated_at) > new Date(list.generated_at)) {
         signals.push({
-          kind: 'packing_stale', requestId: r.id, title: requestTitle(r),
+          kind: 'packing_stale', requestId: r.id, title: requestTitle(r), date: dayMonth(r),
           detail: `${whenLabel(until)}, paklijst loopt achter op de cocktailkeuze`,
           urgency: 900 - until, href: `/aanvragen/${r.id}?tab=paklijst`,
         });
@@ -195,9 +214,22 @@ export function attentionSignals(
       const days = daysSince(r.created_at, today);
       if (days >= settings.nudge_new_days) {
         signals.push({
-          kind: 'unanswered', requestId: r.id, title: requestTitle(r),
+          kind: 'unanswered', requestId: r.id, title: requestTitle(r), date: dayMonth(r),
           detail: `aanvraag ligt ${days} ${days === 1 ? 'dag' : 'dagen'}`,
           urgency: 500 + days, href: `/aanvragen/${r.id}`,
+        });
+      }
+    }
+
+    const sentAt = lastSent.get(r.id);
+    if (status === 'quoted' && sentAt && isUpcoming(r, todayOnly)) {
+      const days = daysSince(sentAt, today);
+      if (days >= settings.nudge_quote_days) {
+        signals.push({
+          kind: 'quote_silent', requestId: r.id, title: requestTitle(r), date: dayMonth(r),
+          detail: `offerte ligt ${days} ${days === 1 ? 'dag' : 'dagen'} bij de klant`,
+          // Below every request that has had no answer at all.
+          urgency: 499 - 400 / (days + 1), href: `/aanvragen/${r.id}?tab=offerte`,
         });
       }
     }

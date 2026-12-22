@@ -28,7 +28,10 @@ async function countReferences(table: string, column: string, id: string): Promi
     .from(table)
     .select('id', { count: 'exact', head: true })
     .eq(column, id);
-  if (error) return `Controleren mislukt: ${error.message}`;
+  if (error) {
+    console.error(`Failed to count ${table}`, error);
+    return 'Verwijderen lukt niet: de app kan niet nagaan of er aanvragen bij horen. Probeer het opnieuw.';
+  }
   return count ?? 0;
 }
 
@@ -42,7 +45,10 @@ async function guardedDelete(
   if (references > 0) return { kind: 'in-use', count: references };
 
   const { error } = await supabase.from(table).delete().eq('id', id);
-  if (error) return { kind: 'failed', message: `Verwijderen mislukt: ${error.message}` };
+  if (error) {
+    console.error(`Failed to delete from ${table}`, error);
+    return { kind: 'failed', message: 'Verwijderen lukt niet. Probeer het opnieuw.' };
+  }
   return { kind: 'deleted' };
 }
 
@@ -59,12 +65,7 @@ export function deleteCocktail(id: string): Promise<DeleteOutcome> {
 /** Returns null on success, or the message to put in front of the user. */
 export async function setActive(table: Archivable, id: string, active: boolean): Promise<string | null> {
   const { error } = await supabase.from(table).update({ is_active: active }).eq('id', id);
-  return error ? `Archiveren mislukt: ${error.message}` : null;
-}
-
-export function usageSentence(kind: Archivable, name: string, count: number): string {
-  const jobs = count === 1 ? '1 aanvraag' : `${count} aanvragen`;
-  return kind === 'service_packages'
-    ? `“${name}” staat in ${jobs}. Verwijderen zou die offertes onvolledig maken. Op inactief zetten haalt het pakket van de site en uit de offerte-wizard, maar laat de historie heel.`
-    : `“${name}” staat ingepland bij ${jobs}. Verwijderen zou hem daar zonder waarschuwing uit halen. Op inactief zetten haalt hem van de kaart, maar laat de geplande klussen heel.`;
+  if (!error) return null;
+  console.error(`Failed to set ${table} active`, error);
+  return `Op ${active ? 'actief' : 'inactief'} zetten lukt niet. Probeer het opnieuw.`;
 }
