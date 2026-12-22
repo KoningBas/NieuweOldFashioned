@@ -25,22 +25,8 @@ export default {
         // The printed quote.
         document: '0.9375rem',
       },
-      // ---- LEGACY ALIASES: names the current screens still use. Tasks A1-A4
-      // rename them to the tokens above; T2 deletes this block together with
-      // the matching one in src/styles/app.css.
-      colors: {
-        paper: color('paper'),
-        white: color('ink'),
-        primary: color('gold'),
-        'primary-dark': color('gold-light'),
-        nav: color('nav'),
-        'line-strong': color('line-strong'),
-      },
-      boxShadow: {
-        'panel-hover': 'var(--shadow-panel-hover)',
-        nav: 'var(--shadow-nav)',
-      },
-      // ---- END LEGACY ALIASES
+      // The sheet of a printed quote: white in both themes.
+      colors: { paper: color('paper') },
     },
   },
 };

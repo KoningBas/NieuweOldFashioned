@@ -162,7 +162,7 @@ function Sheet({ doc: { quote, lines, request, settings } }: { doc: Doc }) {
         </thead>
         <tbody>
           {lines.map((l) => (
-            <tr key={l.id} className="break-inside-avoid border-b border-line-strong align-baseline">
+            <tr key={l.id} className="break-inside-avoid border-b border-field/45 align-baseline">
               <td className="break-words py-2.5 pr-3">
                 {l.description}
                 <span className="hidden text-small text-muted phone:block">
@@ -188,7 +188,7 @@ function Sheet({ doc: { quote, lines, request, settings } }: { doc: Doc }) {
         </div>
       </dl>
 
-      <footer className="mt-10 break-inside-avoid border-t border-line-strong pt-5 text-sm leading-relaxed text-muted">
+      <footer className="mt-10 break-inside-avoid border-t border-field/45 pt-5 text-sm leading-relaxed text-muted">
         Deze offerte is geldig tot {fmtDate(quote.valid_until)}. Alle bedragen zijn inclusief btw.
         Akkoord? Reageer op de e-mail of bel {settings.business_phone || 'ons'}. Dan leggen we de datum definitief vast.
       </footer>

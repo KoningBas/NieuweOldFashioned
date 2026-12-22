@@ -16,12 +16,12 @@ export interface EditableRow {
   sort_order: number;
 }
 
-/** "Glaswerk", or "Vers · Diepvries / ijs" when it needs keeping cool in a way the
- *  category does not say. */
-export function kindOf({ category, perishability }: { category: PackingCategory; perishability: Perishability }) {
+/** "Glaswerk", or "Vers" and "Diepvries / ijs" when it needs keeping cool in a way
+ *  the category does not say. */
+export function kindOf({ category, perishability }: { category: PackingCategory; perishability: Perishability }): string[] {
   const kind = CATEGORY_LABELS[category];
   const keeping = PERISHABILITY_LABELS[perishability];
-  return perishability === 'houdbaar' || keeping === kind ? kind : `${kind} · ${keeping}`;
+  return perishability === 'houdbaar' || keeping === kind ? [kind] : [kind, keeping];
 }
 
 interface Options<T extends EditableRow> {

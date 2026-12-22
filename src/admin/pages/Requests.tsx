@@ -16,6 +16,7 @@ import { useMedia } from '../lib/useMedia';
 import { Button } from '../ui/Button';
 import { EmptyState } from '../ui/EmptyState';
 import { ErrorState } from '../ui/ErrorState';
+import { Facts } from '../ui/Facts';
 import { List, ListRow } from '../ui/List';
 import { SearchField } from '../ui/SearchField';
 import { Segmented } from '../ui/Segmented';
@@ -299,7 +300,7 @@ function RequestList({ rows, data, now }: RowsProps) {
             title={r.full_name}
             meta={(
               <>
-                {[r.event_type, eventDate(r.event_date, now), r.event_city].filter(Boolean).join(' · ')}
+                <Facts items={[r.event_type, eventDate(r.event_date, now), r.event_city]} />
                 {/* Always on its own line on a phone, so rows look alike. */}
                 <span className="mt-2 block md:hidden">{status}</span>
               </>
@@ -341,7 +342,7 @@ function RequestTable({ rows, data, now }: RowsProps) {
               {r.full_name}
             </Link>
             <span className="block text-small text-muted">
-              {r.event_type} · {data.packageNames.get(r.package_id) ?? 'Onbekend pakket'}
+              <Facts items={[r.event_type, data.packageNames.get(r.package_id) ?? 'Onbekend pakket']} />
             </span>
           </span>
           <span role="cell" className="min-w-0 break-words text-ink">

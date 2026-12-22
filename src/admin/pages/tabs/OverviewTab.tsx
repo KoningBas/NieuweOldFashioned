@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from 'react';
 import { supabase } from '../../../shared/lib/supabase';
 import { useAutosave } from '../../lib/saveState';
+import { Facts } from '../../ui/Facts';
 import { TextArea } from '../../ui/TextArea';
 import { formatDateLongNL, formatEuro } from '../../../shared/lib/format';
 import { TimelineTab } from './TimelineTab';
@@ -44,9 +45,9 @@ export function OverviewTab({ request, packageName, logged, onPatch }: Props) {
           <h2 id="gegevens" className="text-title">Gegevens</h2>
           <dl className="mt-1">
             <Fact label="Datum">{formatDateLongNL(request.event_date)}{time}</Fact>
-            <Fact label="Locatie">{place} · {request.distance_km} km</Fact>
-            <Fact label="Aantallen">{request.guest_count} gasten · {request.cocktail_count} cocktails</Fact>
-            <Fact label="Pakket">{packageName || 'Onbekend'}{request.arrangement ? ` · ${request.arrangement}` : ''}</Fact>
+            <Fact label="Locatie"><Facts items={[place, `${request.distance_km} km`]} /></Fact>
+            <Fact label="Aantallen"><Facts items={[`${request.guest_count} gasten`, `${request.cocktail_count} cocktails`]} /></Fact>
+            <Fact label="Pakket"><Facts items={[packageName || 'Onbekend', request.arrangement]} /></Fact>
             <Fact label="Geschat">
               {formatEuro(request.estimated_total)} <span className="text-small text-muted">berekend op de website</span>
             </Fact>

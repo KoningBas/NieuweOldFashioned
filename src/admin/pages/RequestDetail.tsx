@@ -14,6 +14,7 @@ import { unwrap, useLoad } from '../lib/useLoad';
 import { Button } from '../ui/Button';
 import { EmptyState } from '../ui/EmptyState';
 import { ErrorState } from '../ui/ErrorState';
+import { Facts } from '../ui/Facts';
 import { SaveIndicator } from '../ui/SaveIndicator';
 import { Skeleton, SkeletonList } from '../ui/Skeleton';
 import { StatusBadge } from '../ui/StatusBadge';
@@ -149,7 +150,7 @@ function Detail({ request, packageName, onPatch }: {
       }}
       meta={(
         <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span>{request.event_type} · {formatDateNL(request.event_date)}</span>
+          <Facts items={[request.event_type, formatDateNL(request.event_date)]} />
           <StatusBadge status={request.status} />
         </span>
       )}

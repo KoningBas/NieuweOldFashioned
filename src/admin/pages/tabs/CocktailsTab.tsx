@@ -13,6 +13,7 @@ import { IconGlass } from '../../components/icons';
 import { Button } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
 import { ErrorState } from '../../ui/ErrorState';
+import { Facts } from '../../ui/Facts';
 import { List } from '../../ui/List';
 import { NumberField } from '../../ui/NumberField';
 import { SkeletonList } from '../../ui/Skeleton';
@@ -103,7 +104,9 @@ export function CocktailsTab({ request, onSaved }: Props) {
 
   const chosen = useMemo(() => planChanges([], plan).write, [plan]);
   const total = chosen.reduce((sum, c) => sum + c.planned_count, 0);
-  const difference = total - request.cocktail_count;
+  // A workshop request may carry no number: then there is nothing to divide.
+  const wanted = request.cocktail_count;
+  const difference = total - wanted;
 
   // Drink, mixers and fresh goods. Glasses and ice come out of the crate.
   const shopping = useMemo(() => {
@@ -133,9 +136,9 @@ export function CocktailsTab({ request, onSaved }: Props) {
     const ids = chosen.length > 0 ? chosen.map((c) => c.cocktail_id) : data!.menu.filter((c) => c.is_active).map((c) => c.id);
     if (ids.length === 0) return;
     drafts.clear();
-    setPlan({ ...plan, ...spreadEvenly(request.cocktail_count, ids) });
+    setPlan({ ...plan, ...spreadEvenly(wanted, ids) });
     toast.undo(
-      ids.length === 1 ? 'Alles op één cocktail gezet' : `${request.cocktail_count} cocktails verdeeld over ${ids.length} soorten`,
+      ids.length === 1 ? 'Alles op één cocktail gezet' : `${wanted} cocktails verdeeld over ${ids.length} soorten`,
       () => { drafts.clear(); setPlan(before); },
     );
   }
@@ -147,12 +150,13 @@ export function CocktailsTab({ request, onSaved }: Props) {
         <StickyBar className="-mt-3 mb-4 xl:static xl:mx-0 xl:mt-0 xl:border-b-0 xl:px-0 xl:pt-0">
           <div className="flex items-center justify-between gap-4">
             <p role="status" className="text-body text-ink">
-              {total} van {request.cocktail_count} verdeeld
-              <span className={`block text-small ${difference === 0 ? 'text-ok' : 'text-muted'}`}>
-                {difference === 0 ? 'Precies goed' : difference > 0 ? `${difference} te veel` : `Nog ${-difference} te gaan`}
+              {wanted > 0 ? `${total} van ${wanted} verdeeld` : `${total} gekozen`}
+              <span className={`block text-small ${wanted > 0 && difference === 0 ? 'text-ok' : 'text-muted'}`}>
+                {wanted === 0 ? 'Geen aantal aangevraagd'
+                  : difference === 0 ? 'Precies goed' : difference > 0 ? `${difference} te veel` : `Nog ${-difference} te gaan`}
               </span>
             </p>
-            <Button onClick={spread}>Verdeel gelijk</Button>
+            {wanted > 0 && <Button onClick={spread}>Verdeel gelijk</Button>}
           </div>
         </StickyBar>
         <List label="Cocktails">
@@ -160,7 +164,7 @@ export function CocktailsTab({ request, onSaved }: Props) {
             <li key={c.id} className="flex items-start gap-4 border-b border-line px-4 py-2 last:border-b-0">
               <span className="min-w-0 flex-1 self-center break-words">
                 <span className={`block text-body ${plan[c.id] > 0 ? 'font-medium text-ink' : 'text-prose'}`}>{c.name}</span>
-                <span className="block text-small text-muted">{c.category}{!c.is_active && ' · niet meer op de kaart'}</span>
+                <span className="block text-small text-muted"><Facts items={[c.category, !c.is_active && 'niet meer op de kaart']} /></span>
               </span>
               <NumberField
                 label={`Aantal ${c.name}`}

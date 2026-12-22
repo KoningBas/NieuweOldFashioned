@@ -1,17 +1,11 @@
 // Reports colours, sizes and motion that bypass the design tokens
 // (src/styles/tokens.css + tailwind.preset.js). Run with: npm run check:tokens
-//
-// Files that still have to be converted are listed per track in
-// tokens-pending.site.json (public pages, src/shared/components) and
-// tokens-pending.app.json (src/admin, src/shared/lib). A listed file must still
-// have hits: once it is clean, take it off the list so it stays clean.
 
-import { existsSync, globSync, readFileSync } from 'node:fs';
+import { globSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const PENDING = ['scripts/tokens-pending.site.json', 'scripts/tokens-pending.app.json'];
 
 const COLOUR_UTILITY =
   '(?:text|bg|border(?:-[trblxyse])?|ring|ring-offset|outline|divide|fill|stroke|accent|caret|decoration|placeholder|from|via|to|shadow)';
@@ -67,33 +61,16 @@ function sourceFiles() {
 }
 
 function main() {
-  const read = (file) => readFileSync(path.join(ROOT, file), 'utf8');
-  const pending = new Map();
-  for (const list of PENDING) {
-    if (!existsSync(path.join(ROOT, list))) continue;
-    for (const file of JSON.parse(read(list))) pending.set(file, list);
-  }
-
-  let failed = false;
-  const stillPending = new Set();
-  for (const file of sourceFiles()) {
-    const hits = findHits(read(file));
-    if (hits.length === 0) continue;
-    if (pending.has(file)) {
-      stillPending.add(file);
-      continue;
+  const files = sourceFiles();
+  let count = 0;
+  for (const file of files) {
+    for (const hit of findHits(readFileSync(path.join(ROOT, file), 'utf8'))) {
+      count += 1;
+      console.error(`${file}:${hit.line}  ${hit.rule}: ${hit.text}`);
     }
-    failed = true;
-    for (const hit of hits) console.error(`${file}:${hit.line}  ${hit.rule}: ${hit.text}`);
   }
-  for (const [file, list] of pending) {
-    if (stillPending.has(file)) continue;
-    failed = true;
-    console.error(`${file}  is clean (or gone): remove it from ${list}`);
-  }
-
-  console.log(`check-tokens: ${stillPending.size} file(s) still pending`);
-  if (failed) process.exitCode = 1;
+  console.log(`check-tokens: ${files.length} files, ${count} hit(s)`);
+  if (count > 0) process.exitCode = 1;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) main();

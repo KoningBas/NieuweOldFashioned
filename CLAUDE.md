@@ -39,20 +39,33 @@ checklists, drop its picks when they fight the brand.
 Vite MPA. React 19 + TypeScript. One folder per page, so pages stay independent.
 
 ```
-<page>/index.html      shell: head, tokens, <div id="root">
+<page>/index.html      shell: head, link to site.css, <div id="root">
 src/<page>/main.tsx    entry
 src/<page>/App.tsx     page composition
 src/<page>/components/ page-only components
-src/shared/            used by 2+ pages (Nav, Calendar, lib)
+src/shared/components/ used by 2+ pages (Button, Nav, Footer, Hero, Calendar, FormField, ...)
+src/shared/lib/        data, dates, prices and status rules, also used by the app
+src/styles/            tokens.css (site and app), site.css, app.css
 ```
 
+The homepage follows the same shape: shell in the root `index.html`, page in `src/home/`.
+
 - Every new page is React. Interactivity is the norm here, not the exception.
-- A new page is not wired up until it is in `vite.config.ts` `rollupOptions.input` **and**
-  in `redirectAppRoots()` for the trailing-slash redirect. Miss either and it 404s in dev
-  or vanishes from the build.
+- A new page is not wired up until it is in `vite.config.ts` (`rollupOptions.input` **and**
+  `APP_ROOTS` for the trailing-slash redirect), in `vercel.json` (the same redirect in
+  production), in `src/prerender.tsx` and in `content` of `tailwind.site.config.js`. Miss one
+  and it 404s, vanishes from the build, has no HTML without JS or has no styles.
 - A component used by a second page moves to `src/shared/` in the same change.
-- `index.html` (homepage) is still a 44KB static file with inline markup. It is the exception,
-  and it should be migrated to `src/home/` when it is next worked on.
+- `npm run build` writes the public pages into `dist` as HTML (`scripts/prerender.mjs`) and the
+  browser hydrates them. Anything that depends on today, the window or the database renders
+  after mount, or hydration fails. The dev server does not prerender.
+- Checks: `npm run typecheck`, `npm run lint` (ESLint plus `npm run check:tokens`, which reports
+  colours, sizes and motion outside the tokens), `npm test`.
+- `src/admin/` is the installable app behind `/admin/`: a client-side router with its own
+  Tailwind config (`tailwind.app.config.js`) and stylesheet (`src/styles/app.css`). It shares
+  `tokens.css` with the site and adds a light theme. Screens are in `pages/`, base components in
+  `ui/`, components for one kind of screen in `components/`, shell and navigation in `layout/`,
+  logic and hooks in `lib/`, login in `auth/`, the service worker in `sw/`.
 
 ## 3. Local server
 
@@ -112,33 +125,36 @@ Check `brand_assets/` before designing — see its README. Real asset present me
 ships; a placeholder next to an available photo is a mistake. `PRODUCT.md` holds brand
 personality, audience and anti-references.
 
-The `<head>` token block is copy-pasted into every page's `index.html`. Change one, change all.
-These values are the source of truth:
+The tokens are in `src/styles/tokens.css`, one set for every page and the app, and
+`tailwind.preset.js` gives them their class names. That file is the source of truth and has
+the full list. The ones the site uses most:
 
 | Token              | Value     | Role                        |
 |--------------------|-----------|-----------------------------|
-| `primary` / `gold` | `#C8922A` | brand, CTA                  |
-| `primary-dark`     | `#A57520` | pressed, deeper gold        |
+| `gold`             | `#C8922A` | brand, CTA                  |
+| `gold-dark`        | `#A57520` | pressed, deeper gold        |
 | `gold-light`       | `#E8B86D` | focus rings, underlines     |
 | `surface`          | `#0D0D0D` | page background             |
 | `surface-elevated` | `#1A1410` | cards, raised panels        |
 | `prose`            | `#C4B7A6` | body copy on dark           |
-| `muted`            | `#8A7A6A` | secondary copy, borders     |
+| `muted`            | `#A89985` | secondary copy              |
+| `line`             | `#2A231C` | dividers, purely visual     |
+| `field`            | `#7D6B57` | edge of a field or control  |
 | `danger`           | `#E8877A` | form errors                 |
 
 Type: **Bodoni Moda** headings, **Cormorant Garamond** body, `html { font-size: 120% }`.
-Shared classes `.btn-primary` and `.btn-ghost` are defined in each page's `<style>` block and
-must stay identical across pages.
+Shared classes `.btn-primary` and `.btn-ghost` are defined in `src/styles/site.css`; use them
+through `src/shared/components/Button.tsx`.
 
-`.btn-primary` carries near-black ink (`surface`), not white: white on the gold gradient
+`.btn-primary` carries near-black ink (`on-gold`), not white: white on the gold gradient
 measures 2.8:1. Its disabled state drops the gold entirely rather than dimming it.
-Section kickers all run through `.eyebrow`, defined in the same block.
+Section kickers all run through `.eyebrow`, defined in the same file.
 
 ## 7. Output defaults
 
-- Tailwind via CDN plus an inline `tailwind.config` in each page's `<head>`. Config blocks stay
-  identical across pages.
-- Page-level CSS goes in the shell's `<style>`; component CSS goes with the component.
+- Tailwind 3.4, built by Vite. The site uses `tailwind.site.config.js` on top of
+  `tailwind.preset.js`; there is no CDN and no config in a page.
+- Site-wide CSS goes in `src/styles/site.css`; component CSS goes with the component.
 - Site copy is Dutch. Comments and code are English.
 - Mobile-first.
 
@@ -151,10 +167,10 @@ Section kickers all run through `.eyebrow`, defined in the same block.
   observer never fires. Content is visible by default; the reveal is the enhancement. Use
   `@starting-style` or an animation that runs from a visible base.
 - Focus-visible states must survive on `#0D0D0D`. Gold on near-black needs `gold-light`, not
-  `primary`.
+  `gold`.
 - Body copy on dark uses `prose`, not `muted`. `muted` is for secondary text only.
-- Nav markup exists twice: `index.html` and `src/shared/components/Nav.tsx`. Change one,
-  change both, and screenshot both.
+- There is one nav: `src/shared/components/Nav.tsx`, used by the homepage, `/locatie/` and
+  `/workshops/` (privacy has none). Change it and screenshot all three.
 
 ## 9. Hard rules
 

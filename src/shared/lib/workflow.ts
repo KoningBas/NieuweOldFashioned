@@ -29,13 +29,6 @@ export const STATUS_LABELS: Record<CanonicalStatus, string> = {
   cancelled: 'Geannuleerd',
 };
 
-/** Short forms for the status stepper, where seven labels share one row. */
-export const STATUS_LABELS_SHORT: Record<CanonicalStatus, string> = {
-  ...STATUS_LABELS,
-  quoted: 'Offerte',
-  invoiced: 'Factuur',
-};
-
 /** A job that will never happen. The only statuses that archive on their own. */
 export const DEAD_STATUSES: CanonicalStatus[] = ['declined', 'cancelled'];
 
@@ -99,6 +92,16 @@ export function allowedTransitions(from: QuoteStatus): CanonicalStatus[] {
 
 export function isTransitionAllowed(from: QuoteStatus, to: QuoteStatus): boolean {
   return allowedTransitions(from).includes(normalizeStatus(to));
+}
+
+/**
+ * Whether a quote that is sent or accepted takes its request along to `step`.
+ * The quote is the evidence, so it may skip steps the status menu does not
+ * offer and it reopens a dead lead. A job that is further along stays put.
+ */
+export function quoteAdvances(from: QuoteStatus, step: 'quoted' | 'booked'): boolean {
+  const s = normalizeStatus(from);
+  return isDead(s) || STATUS_CHAIN.indexOf(s) < STATUS_CHAIN.indexOf(step);
 }
 
 // --- Dashboard attention signals -------------------------------------------

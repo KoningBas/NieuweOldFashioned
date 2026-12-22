@@ -15,6 +15,13 @@ Keuzes die ik zelf heb gemaakt omdat de opdracht ze openliet. Per keuze: wat, wa
 11. **Website en app door twee subagents tegelijk**, omdat ze verschillende bestanden raken. Gedeelde bestanden horen bij één van de twee.
 12. **Plan nagekeken door een aparte agent.** Twintig punten gevonden, allemaal verwerkt.
 13. **Website en app elk in een eigen werkkopie (git worktree)**, zodat half werk van de een de controles van de ander niet breekt. Ik voeg samen na goedkeuring.
+14. **Een verstuurde offerte zet de aanvraag altijd op "Offerte verstuurd"**, ook vanuit "Nieuw" of een afgewezen of geannuleerde aanvraag. Het statusmenu houdt zijn eigen stappen; een klus die al verder is, blijft staan. De regel staat in `quoteAdvances` in `workflow.ts` en geldt ook voor "Klant akkoord".
+15. **Zonder gevraagd aantal cocktails geen oordeel en geen "Verdeel gelijk".** Er staat dan hoeveel je koos en "Geen aantal aangevraagd".
+16. **Offerteregel noemt het arrangement tussen haakjes**, net als "Reiskosten (5 km)". Staat het al in de pakketnaam, dan komt het er niet nog eens achter. Bestaande offertes veranderen niet.
+17. **Lijnen op de geprinte offerte gebruiken nu `field` op 45%.** De oude tint `line-strong` had geen plek in de tokenset. Het verschil is hooguit 15 van 255 in één kleurkanaal, alleen in die lijnen.
+18. **`paper` blijft**, als eigen kleur van de app voor het witte offertevel. `white` heeft in de app geen eigen betekenis meer; gebruik `ink`.
+19. **De tijdelijke uitzonderingslijsten zijn weg.** `npm run lint` keurt vanaf nu elk bestand.
 
 ## Ontbrekende hulpmiddelen
 - `cdn.tailwindcss.com`, `esm.sh`, `*.supabase.co`, `placehold.co` en `w3.org` zijn in deze omgeving geblokkeerd. Testen gebeurt tegen een lokale database, gebouwd uit de eigen migraties. WCAG-teksten komen uit de officiële GitHub-bron.
+- De skill `frontend-design` is bij geen enkele taak geladen, door niemand.

@@ -16,6 +16,7 @@ import { Button } from '../ui/Button';
 import { DateBlock } from '../ui/DateBlock';
 import { EmptyState } from '../ui/EmptyState';
 import { ErrorState } from '../ui/ErrorState';
+import { Facts } from '../ui/Facts';
 import { List, ListRow } from '../ui/List';
 import { Skeleton, SkeletonList } from '../ui/Skeleton';
 import { useToast } from '../ui/Toast';
@@ -198,7 +199,7 @@ function SignalRow({ signal, request, first, onSolved }: {
       title={signal.title}
       meta={(
         <span className="text-prose">
-          {signal.date} · <span className={signal.kind === 'packing_missing' ? 'text-danger' : ''}>{keepUnits(signal.detail)}</span>
+          {signal.date}&nbsp;· <span className={signal.kind === 'packing_missing' ? 'text-danger' : ''}>{keepUnits(signal.detail)}</span>
         </span>
       )}
       actions={action}
@@ -207,7 +208,6 @@ function SignalRow({ signal, request, first, onSolved }: {
 }
 
 function JobRow({ job, packing }: { job: QuoteRequest; packing: Progress | null }) {
-  const facts = [job.event_city, `${job.guest_count} gasten`, job.event_time && `${job.event_time.slice(0, 5)} uur`];
   return (
     <ListRow
       to={`/aanvragen/${job.id}`}
@@ -215,7 +215,7 @@ function JobRow({ job, packing }: { job: QuoteRequest; packing: Progress | null 
       title={job.full_name}
       meta={(
         <>
-          {facts.filter(Boolean).join(' · ')}
+          <Facts items={[job.event_city, `${job.guest_count} gasten`, job.event_time && `${job.event_time.slice(0, 5)} uur`]} />
           <span className="mt-1 block max-w-xs">
             {LEADS.includes(normalizeStatus(job.status)) && !packing ? 'Nog niet geboekt, geen paklijst' : <PackingProgress packing={packing} />}
           </span>

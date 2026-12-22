@@ -16,6 +16,7 @@ import { Button } from '../../ui/Button';
 import { ConfirmDialog } from '../../ui/ConfirmDialog';
 import { EmptyState } from '../../ui/EmptyState';
 import { ErrorState } from '../../ui/ErrorState';
+import { Facts } from '../../ui/Facts';
 import { IconButton } from '../../ui/IconButton';
 import { NumberField } from '../../ui/NumberField';
 import { SkeletonList } from '../../ui/Skeleton';
@@ -25,7 +26,7 @@ import { useToast } from '../../ui/Toast';
 import { formatDateNL, formatEuro, toDateOnly } from '../../../shared/lib/format';
 import { documentTotals, lineTotalIncl, type DocumentTotals } from '../../../shared/lib/money';
 import { prefillQuoteLines } from '../../../shared/lib/documents';
-import { isDead, isTransitionAllowed, normalizeStatus, STATUS_CHAIN, type CanonicalStatus } from '../../../shared/lib/workflow';
+import { isTransitionAllowed, normalizeStatus, quoteAdvances, type CanonicalStatus } from '../../../shared/lib/workflow';
 import type { Quote, QuoteLine, QuoteRequest } from '../../../shared/types/db';
 
 interface Props {
@@ -197,7 +198,7 @@ export function QuoteTab({ request, packageName, onLogged, writeStatus }: Props)
     setQuote(patch);
     await log(`Offerte ${quote.quote_number} gemarkeerd als verstuurd (${formatEuro(totals.totalIncl)})`);
     const from = normalizeStatus(request.status);
-    if (isTransitionAllowed(from, 'quoted') && !await writeStatus(from, 'quoted')) return;
+    if (quoteAdvances(from, 'quoted') && !await writeStatus(from, 'quoted')) return;
     toast.success(`Offerte ${quote.quote_number} staat op verstuurd`);
   });
 
@@ -207,10 +208,8 @@ export function QuoteTab({ request, packageName, onLogged, writeStatus }: Props)
     unwrap(await supabase.from('quotes').update(patch).eq('id', quote.id));
     setQuote(patch);
     await log(`Klant akkoord met offerte ${quote.quote_number}`);
-    // A job that is already further along does not go back to booked.
     const from = normalizeStatus(request.status);
-    const booked = STATUS_CHAIN.indexOf('booked');
-    if ((isDead(from) || STATUS_CHAIN.indexOf(from) < booked) && !await writeStatus(from, 'booked')) return;
+    if (quoteAdvances(from, 'booked') && !await writeStatus(from, 'booked')) return;
     toast.success('Klant akkoord, de klus is geboekt');
   });
 
@@ -288,7 +287,7 @@ export function QuoteTab({ request, packageName, onLogged, writeStatus }: Props)
   const overdue = quote.status === 'sent' && quote.valid_until < toDateOnly(new Date());
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_15rem] xl:gap-x-8">
+    <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_16rem] xl:gap-x-8">
       <div className="flex flex-col gap-4 xl:col-span-2 xl:flex-row xl:items-center xl:justify-between">
         <div>
           <h2 className="flex flex-wrap items-center gap-x-3 gap-y-1 text-title">
@@ -296,8 +295,10 @@ export function QuoteTab({ request, packageName, onLogged, writeStatus }: Props)
             <span className={`rounded-full border border-line bg-surface px-2.5 py-1 text-caption font-medium ${status.className}`}>{status.label}</span>
           </h2>
           <p className="mt-1 text-small text-prose">
-            {quote.version > 1 && `Versie ${quote.version} · `}
-            <span className={overdue ? 'text-danger' : ''}>{overdue ? 'was geldig tot' : 'geldig tot'} {formatDateNL(quote.valid_until)}</span>
+            <Facts items={[
+              quote.version > 1 && `Versie ${quote.version}`,
+              <span className={overdue ? 'text-danger' : ''}>{overdue ? 'was geldig tot' : 'geldig tot'} {formatDateNL(quote.valid_until)}</span>,
+            ]} />
           </p>
         </div>
         <div className="flex flex-wrap gap-3">
@@ -404,7 +405,7 @@ function LineList({ lines }: { lines: QuoteLine[] }) {
 
 const PRICE = { decimals: 2, min: -999_999, max: 999_999, money: true, autosaved: true } as const;
 const QUANTITY = { decimals: 2, autosaved: true } as const;
-const COLUMNS = 'grid-cols-[minmax(0,1fr)_5rem_6rem_6.5rem_6rem_2.75rem]';
+const COLUMNS = 'grid-cols-[minmax(0,1fr)_5rem_6rem_6.5rem_6.5rem_2.75rem]';
 
 function LineEditor({ lines, drafts, freshId, adding, onPatch, onRemove, onAdd }: {
   lines: QuoteLine[];
@@ -502,7 +503,7 @@ function LineEditor({ lines, drafts, freshId, adding, onPatch, onRemove, onAdd }
 function Totals({ totals }: { totals: DocumentTotals }) {
   return (
     <section aria-label="Totalen" className="w-full sm:ml-auto sm:max-w-xs xl:sticky xl:top-6 xl:max-w-none xl:self-start">
-      <dl className="flex flex-col gap-2 text-body">
+      <dl className="flex flex-col gap-2 whitespace-nowrap text-body">
         <div className="flex justify-between gap-4 text-prose"><dt>Subtotaal excl. btw</dt><dd>{formatEuro(totals.totalEx)}</dd></div>
         {totals.groups.map((g) => (
           <div key={g.rate} className="flex justify-between gap-4 text-prose"><dt>Btw {formatNumber(g.rate)}%</dt><dd>{formatEuro(g.vat)}</dd></div>

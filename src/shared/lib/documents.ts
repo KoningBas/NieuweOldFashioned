@@ -31,8 +31,11 @@ export function prefillQuoteLines(request: PrefillRequest, pkg: PrefillPackage, 
       sort_order: 0,
     });
   } else {
+    // "Workshop in de Bar (Bites)" already says which arrangement it is.
+    const { arrangement } = request;
+    const named = !arrangement || pkg.package_name.includes(arrangement);
     lines.push({
-      description: request.arrangement ? `${pkg.package_name} — ${request.arrangement}` : pkg.package_name,
+      description: named ? pkg.package_name : `${pkg.package_name} (${arrangement})`,
       quantity: request.guest_count,
       unit: 'pers.',
       unit_price_incl: pkg.price,

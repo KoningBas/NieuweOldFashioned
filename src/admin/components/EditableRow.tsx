@@ -4,13 +4,14 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Button } from '../ui/Button';
 import { Disclosure } from '../ui/Disclosure';
+import { Facts } from '../ui/Facts';
 import { IconTrash } from './icons';
 
 interface Props {
   name: string;
   /** Shown while there is no name yet. */
   unnamed: string;
-  meta: string;
+  meta: string[];
   amount: string;
   /** What the amount is counted by: "per cocktail". */
   basis: string;
@@ -39,7 +40,7 @@ export function EditableRow({ name, unnamed, meta, amount, basis, problem, open,
           <span className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
             <span className="min-w-0 flex-1 basis-32 break-words">
               <span className={`block text-body font-medium ${name ? 'text-ink' : 'text-muted'}`}>{name || unnamed}</span>
-              <span className="block text-small text-muted">{meta}</span>
+              <span className="block text-small text-muted"><Facts items={meta} /></span>
             </span>
             {problem ? <span className="text-small text-danger">{problem}</span> : (
               <span className="text-right">

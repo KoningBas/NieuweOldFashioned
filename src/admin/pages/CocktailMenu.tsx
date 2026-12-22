@@ -12,6 +12,7 @@ import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { EmptyState } from '../ui/EmptyState';
 import { ErrorState } from '../ui/ErrorState';
+import { Facts } from '../ui/Facts';
 import { List, ListRow } from '../ui/List';
 import { SaveIndicator } from '../ui/SaveIndicator';
 import { SkeletonList } from '../ui/Skeleton';
@@ -134,12 +135,12 @@ function CocktailScreen() {
                 meta={(
                   <>
                     {item.description}
-                    <span className="block">
-                      {item.ingredients === 0
+                    <Facts items={[
+                      item.ingredients === 0
                         ? <span className="text-danger">Nog geen recept</span>
-                        : `${item.ingredients} ${item.ingredients === 1 ? 'ingrediënt' : 'ingrediënten'}`}
-                      {item.category && ` · ${item.category}`}
-                    </span>
+                        : `${item.ingredients} ${item.ingredients === 1 ? 'ingrediënt' : 'ingrediënten'}`,
+                      item.category,
+                    ]} />
                   </>
                 )}
                 trailing={(item.is_featured || !item.is_active) && (

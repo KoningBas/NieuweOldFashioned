@@ -22,8 +22,8 @@
 | A2 App: aanvragen en detail | klaar |
 | A3 App: agenda en inpakken | klaar |
 | A4 App: beheerschermen, print, inloggen | klaar |
-| T2 Opruimen en documentatie | bezig |
-| C1 Onafhankelijke controle | open |
+| T2 Opruimen en documentatie | klaar |
+| C1 Onafhankelijke controle | bezig |
 
 ## Fase 1 in het kort
 
@@ -194,6 +194,8 @@ Samengevoegd: klantgegevens + notitie + tijdlijn; "Meer" + losse beheerlinks; tw
 - Schatting rekent met de prijs uit Instellingen, de kaart op de site met de prijs van het pakket; die kunnen uiteenlopen.
 - `AuthProvider` haalt een scherm weg als de beheerderscontrole halverwege door een verbindingsfout mislukt. Echte oplossing raakt het inlogsysteem.
 - Bestaande workshopaanvragen op locatie hebben mogelijk een te laag cocktailaantal (zie W31).
+- De mailtekst van een workshopaanvraag in de bar bevat nog een gedachtestreepje: "Arrangement: Bites (€ 32 p.p. — 1,5 tot 2 uur)" in `src/workshops/lib/reservering.ts`. Een test legt die tekst vast.
+- De twee afbeeldingen in `public/kaarten/` worden door geen enkele pagina gebruikt.
 
 ---
 
@@ -202,66 +204,69 @@ Samengevoegd: klantgegevens + notitie + tijdlijn; "Meer" + losse beheerlinks; tw
 ### T1: Fundament
 **Bestanden:** nieuw `tailwind.preset.js`, `tailwind.site.config.js`, `tailwind.app.config.js`, `postcss.config.js`, `src/styles/{tokens,site,app}.css`, `eslint.config.js`, `scripts/check-tokens.mjs`; wijzig de vijf `index.html`, `vite.config.ts`, `package.json`, `tsconfig.json`, `vercel.json`, `src/shared/lib/{contact,format}.ts`, `scripts/copy-static.mjs`.
 **Levert:** de tokennamen uit de tabel als Tailwind-klassen; `.btn-primary`, `.btn-ghost`, `.eyebrow` in `site.css`; scripts `typecheck`, `lint`, `check:tokens`; `formatEuro` toont `€ 1.240` en `€ 8,50`.
-- [ ] Test voor `formatEuro(8.5) === '€ 8,50'`, `formatEuro(1487.5) === '€ 1.487,50'`, `formatEuro(1240) === '€ 1.240'` (vaste spatie), eerst falend.
-- [ ] Tailwind 3.4.17 via PostCSS met `@config` per CSS-bestand. CDN-script en inline config uit alle pagina's. `index.html` wordt een gewone Vite-entry; het module-script importeert `src/shared/lib/supabase`.
-- [ ] ESLint 9 flat config met typescript-eslint, react-hooks, jsx-a11y. `check-tokens.mjs` kent een tijdelijke lijst van nog niet omgebouwde bestanden; elke latere taak haalt zijn bestanden eraf.
-- [ ] `.btn-primary`, `.btn-ghost`, `.eyebrow` in `@layer components`, zodat utilities blijven winnen. `.save-bar`, `.undo-toast` en oude tokennamen blijven als alias tot T2. `copy-static.mjs` weg.
-- [ ] Pixelvergelijking met de nulmeting. Website: alleen W12, W19, W20 zichtbaar. App: ook achtergrond- en paneelkleur.
+- [x] Test voor `formatEuro(8.5) === '€ 8,50'`, `formatEuro(1487.5) === '€ 1.487,50'`, `formatEuro(1240) === '€ 1.240'` (vaste spatie), eerst falend.
+- [x] Tailwind 3.4.17 via PostCSS met `@config` per CSS-bestand. CDN-script en inline config uit alle pagina's. `index.html` wordt een gewone Vite-entry; het module-script importeert `src/shared/lib/supabase`.
+- [x] ESLint 9 flat config met typescript-eslint, react-hooks, jsx-a11y. `check-tokens.mjs` kent een tijdelijke lijst van nog niet omgebouwde bestanden; elke latere taak haalt zijn bestanden eraf.
+- [x] `.btn-primary`, `.btn-ghost`, `.eyebrow` in `@layer components`, zodat utilities blijven winnen. `.save-bar`, `.undo-toast` en oude tokennamen blijven als alias tot T2. `copy-static.mjs` weg.
+- [ ] (niet in de code na te gaan; de beelden stonden buiten de repo) Pixelvergelijking met de nulmeting. Website: alleen W12, W19, W20 zichtbaar. App: ook achtergrond- en paneelkleur.
 
 ### S1: Gedeelde sitecomponenten en homepage
 **Bestanden:** `src/shared/components/{Button,Nav,Footer,Hero,PhotoText,Carousel,Faq,SectionHeading,Reveal}.tsx`, `src/home/**`, `index.html`, `scripts/prerender.mjs`, `src/{locatie,workshops}/App.tsx` en hun Hero/About/Sfeer/Faq/Footer.
 **Levert:** `<Button variant="primary"|"ghost" size="md"|"sm" href?>`, `<SectionHeading eyebrow title intro align="center"|"left">`, `<Footer page>`; homepage in React met dezelfde inhoud; alle publieke pagina's staan als HTML in `dist`.
 **Ook:** `src/*/main.tsx` van de publieke pagina's, `src/privacy/App.tsx` (alleen Footer/entry), `package.json`, `vite.config.ts`.
-- [ ] Voorrenderen via een Vite SSR-build. De Supabase-client wordt pas in effecten geladen, dus de build werkt zonder env. `hydrateRoot`; datumafhankelijke delen (kalender) pas na mount. Formulieren krijgen een `<noscript>` met telefoon en e-mail. Geen hydration-waarschuwingen.
-- [ ] Homepage-inhoud één op één overzetten; openingstijden via `src/shared/lib/data`, met dezelfde vaste tijden als terugval.
-- [ ] W5–W7, W9, W13–W15, W21–W24, W27, W29 (eigen bestanden).
-- [ ] Controle met JavaScript uit: alle vier de pagina's tonen hun tekst.
+- [x] Voorrenderen via een Vite SSR-build. De Supabase-client wordt pas in effecten geladen, dus de build werkt zonder env. `hydrateRoot`; datumafhankelijke delen (kalender) pas na mount. Formulieren krijgen een `<noscript>` met telefoon en e-mail. Geen hydration-waarschuwingen.
+- [x] Homepage-inhoud één op één overzetten; openingstijden via `src/shared/lib/data`, met dezelfde vaste tijden als terugval.
+- [x] W5–W7, W9, W13–W15, W21–W24, W27, W29 (eigen bestanden).
+- [x] Controle met JavaScript uit: alle vier de pagina's tonen hun tekst.
 
 ### S2: Offerteaanvraag
 **Bestanden:** `src/locatie/components/QuoteWizard/**`, `src/shared/components/{StepIndicator,Calendar,FormField}.tsx`, tests ernaast.
 **Levert:** `<StepIndicator steps={string[]} current={number}>`, `<FormField label error hint>`, `validateStep(step, state, ctx): Record<string,string>` met tests.
-- [ ] Tests voor `validateStep`: lege velden, 0 gasten, 49 cocktails bij minimum 50, meer dan `max_guests`, datum in verleden of geblokkeerd, ongeldig e-mailadres, geldig geheel geeft `{}`.
-- [ ] W1, W2, W8, W10, W16–W19, W26, W28. Dubbel klikken op versturen geeft één rij.
-- [ ] Bij mislukt versturen blijft alles ingevuld en noemt de melding e-mail en telefoon.
+- [x] Tests voor `validateStep`: lege velden, 0 gasten, 49 cocktails bij minimum 50, meer dan `max_guests`, datum in verleden of geblokkeerd, ongeldig e-mailadres, geldig geheel geeft `{}`.
+- [x] W1, W2, W8, W10, W16–W19, W26, W28. Dubbel klikken op versturen geeft één rij.
+- [x] Bij mislukt versturen blijft alles ingevuld en noemt de melding e-mail en telefoon.
 
 ### S3: Workshops, privacy, restfouten
 **Bestanden:** `src/workshops/**`, `src/privacy/**`, `src/shared/components/KaartDialog.tsx`.
-- [ ] W11, W16, W17, W19, W21, W24, W25, W29. Mailto-gedrag en invoer in de database blijven zoals ze zijn.
-- [ ] Lijst van nog niet omgebouwde sitebestanden in `check-tokens.mjs` is leeg.
+- [x] W11, W16, W17, W19, W21, W24, W25, W29. Mailto-gedrag en invoer in de database blijven zoals ze zijn.
+- [x] Lijst van nog niet omgebouwde sitebestanden in `check-tokens.mjs` is leeg.
 
 ### A1: Appbasis, navigatie, installatie, Vandaag
 **Bestanden:** `src/shared/lib/workflow.ts` + test, `src/admin/ui/**` (nieuw), `src/admin/pages/BaseKit.tsx`, `src/admin/layout/**`, `src/admin/App.tsx`, `src/admin/theme.tsx`, `src/admin/pages/{Overview→Today,Manage}.tsx`, `admin/index.html`, `public/admin/{manifest.webmanifest,sw.js,icon-192.png,icon-512.png,icon-maskable-512.png}`, `src/admin/lib/{useLoad,install}.ts`, `vercel.json`, `vite.config.ts`.
 **Levert:** `Button` (`primary|secondary|quiet|danger`, `busy`), `IconButton`, `TextField`, `SelectField`, `TextArea`, `Switch`, `Checkbox`, `CheckRow`, `SearchField`, `Disclosure`, `ProgressBar`, `Segmented`, `Tabs`, `Sheet` (native `<dialog>`: onderin op telefoon, rechts vanaf 768; `onRequestClose` voor niet-opgeslagen werk), `ConfirmDialog`, `Menu`, `List`/`ListRow`, `StatusBadge`, `Skeleton`, `EmptyState`, `ErrorState({onRetry})`, `useToast()` (`success|error|undo`), `SaveIndicator` (vervangt `SaveBar`: alleen zichtbaar bij wijziging, bezig, fout en kort na opslaan; knop "Nu opslaan"), `PageHeader`; `useLoad<T>(fn, deps): {data, setData, error, loading, reload}`. Toasts renderen in de bovenste open dialoog, zodat "Ongedaan maken" ook daar werkt.
-- [ ] Tests voor `useLoad`-logica (verouderd antwoord genegeerd, fout, herkansing) en voor de volgorde van "Eerst dit".
-- [ ] Serviceworker met bereik `/admin/`: de build schrijft bestandslijst en versiehash in `dist/admin/sw.js`; alleen in productie geregistreerd. Navigatie eerst via netwerk, daarna de bewaarde schil; `/assets/` uit cache; Supabase-antwoorden nooit bewaren. Nieuwe versie: herladen bij een schermwissel, alleen als niets onopgeslagen is.
-- [ ] Offline-balk. Als het controleren van de beheerder door een verbindingsfout mislukt, toont `Gate` "Geen verbinding" met herkansing in plaats van "geen toegang" (alleen weergave; `AuthProvider` blijft zoals hij is).
-- [ ] `viewport-fit=cover`, apple-touch-icon, theme-color, zelf gehoste Inter en Bodoni (`@fontsource-variable/inter`, `@fontsource/bodoni-moda`). Onbekend adres: scherm "Niet gevonden" met link naar Vandaag. Error boundary met herladen.
-- [ ] "Eerst dit" krijgt het signaal "offerte zonder reactie" op basis van `nudge_quote_days`; die instelling deed tot nu toe niets. Route `/basisuitrusting` erbij.
-- [ ] Installeren: knop in Beheer als de browser het aanbiedt; op iPhone/iPad uitleg "Deel, Zet op beginscherm".
-- [ ] Weergave: automatisch, licht, donker; bestaande keuze in `admin-theme` blijft gelden.
+- [x] Tests voor `useLoad`-logica (verouderd antwoord genegeerd, fout, herkansing) en voor de volgorde van "Eerst dit".
+- [x] Serviceworker met bereik `/admin/`: de build schrijft bestandslijst en versiehash in `dist/admin/sw.js`; alleen in productie geregistreerd. Navigatie eerst via netwerk, daarna de bewaarde schil; `/assets/` uit cache; Supabase-antwoorden nooit bewaren. Nieuwe versie: herladen bij een schermwissel, alleen als niets onopgeslagen is.
+- [x] Offline-balk. Als het controleren van de beheerder door een verbindingsfout mislukt, toont `Gate` "Geen verbinding" met herkansing in plaats van "geen toegang" (alleen weergave; `AuthProvider` blijft zoals hij is).
+- [x] `viewport-fit=cover`, apple-touch-icon, theme-color, zelf gehoste Inter en Bodoni (`@fontsource-variable/inter`, `@fontsource/bodoni-moda`). Onbekend adres: scherm "Niet gevonden" met link naar Vandaag. Error boundary met herladen.
+- [x] "Eerst dit" krijgt het signaal "offerte zonder reactie" op basis van `nudge_quote_days`; die instelling deed tot nu toe niets. Route `/basisuitrusting` erbij.
+- [x] Installeren: knop in Beheer als de browser het aanbiedt; op iPhone/iPad uitleg "Deel, Zet op beginscherm".
+- [x] Weergave: automatisch, licht, donker; bestaande keuze in `admin-theme` blijft gelden.
 
 ### A2: Aanvragen en detail
 **Bestanden:** `src/admin/pages/{Requests,RequestDetail}.tsx`, `pages/tabs/**`, `components/StatusStepper.tsx`, `lib/generatePacking.ts`, `lib/saveState.tsx`, `components/SaveBar.tsx`.
-- [ ] Eerst: mislukte rijen gaan terug in de wachtrij van `useRowSaver`, met test (mislukt, daarna herkansing slaagt).
-- [ ] Fase-indeling met tellers: Open = nieuw + bekeken; Offerte = offerte verstuurd; Geboekt = geboekt t/m betaald (deze drie alleen als de datum nog komt); Archief = `isArchived` (datum voorbij, afgewezen, geannuleerd); Alles = alles. Termijnkolom gebruikt `nudge_new_days`. Tests voor fase, periode, status en zoekterm.
-- [ ] Paklijst herbouwen: eerst nieuwe rijen toevoegen, dan de oude op id verwijderen. Cocktails: upsert op `(request_id, cocktail_id)`, daarna alleen de verwijderde weg.
-- [ ] Bestaande functies blijven: Gebeld/Gemaild/WhatsApp/Notitie vastleggen, interne notitie, Verdeel gelijk, inkooplijst, sorteren op categorie/houdbaarheid, melding verouderde lijst, eigen regels, opnieuw genereren met waarschuwing, regel wijzigen/verwijderen, nieuwe offerteversie, verstuurd, klant akkoord/wijst af, voorbeeld/afdrukken, waarschuwing bij verlaten.
-- [ ] Alle overgangen uit `allowedTransitions` bereikbaar; elke mutatie toont een fout als hij mislukt en draait de weergave terug.
-- [ ] Offerteregels en totalen passen op 320 px. Paklijst: rijen 56 px, voortgang blijft in beeld, afvinken direct zichtbaar en teruggedraaid bij een fout.
+- [x] Eerst: mislukte rijen gaan terug in de wachtrij van `useRowSaver`, met test (mislukt, daarna herkansing slaagt).
+- [x] Fase-indeling met tellers: Open = nieuw + bekeken; Offerte = offerte verstuurd; Geboekt = geboekt t/m betaald (deze drie alleen als de datum nog komt); Archief = `isArchived` (datum voorbij, afgewezen, geannuleerd); Alles = alles. Termijnkolom gebruikt `nudge_new_days`. Tests voor fase, periode, status en zoekterm.
+- [x] Paklijst herbouwen: eerst nieuwe rijen toevoegen, dan de oude op id verwijderen. Cocktails: upsert op `(request_id, cocktail_id)`, daarna alleen de verwijderde weg.
+- [x] Bestaande functies blijven: Gebeld/Gemaild/WhatsApp/Notitie vastleggen, interne notitie, Verdeel gelijk, inkooplijst, sorteren op categorie/houdbaarheid, melding verouderde lijst, eigen regels, opnieuw genereren met waarschuwing, regel wijzigen/verwijderen, nieuwe offerteversie, verstuurd, klant akkoord/wijst af, voorbeeld/afdrukken, waarschuwing bij verlaten.
+- [x] Alle overgangen uit `allowedTransitions` bereikbaar; elke mutatie toont een fout als hij mislukt en draait de weergave terug.
+- [x] Offerteregels en totalen passen op 320 px. Paklijst: rijen 56 px, voortgang blijft in beeld, afvinken direct zichtbaar en teruggedraaid bij een fout.
 
 ### A3: Agenda en Inpakken
 **Bestanden:** `src/admin/pages/{Agenda,PackingLists}.tsx`, `src/admin/components/agenda/**`.
-- [ ] Maandraster op telefoon met stippen en daglijst; dagen met pijltoetsen te bedienen; legenda ook voor schermlezers.
-- [ ] Maand en week blijven op elke breedte; week is op de telefoon een daglijst. Dagsheet houdt gegevens, bellen, mailen, open aanvraag. `/paklijsten?tab=basis` stuurt door naar `/basisuitrusting`.
-- [ ] Blokkeren en opheffen melden gelukt of mislukt, opheffen met "Ongedaan maken".
+- [x] Maandraster op telefoon met stippen en daglijst; dagen met pijltoetsen te bedienen; legenda ook voor schermlezers.
+- [x] Maand en week blijven op elke breedte; week is op de telefoon een daglijst. Dagsheet houdt gegevens, bellen, mailen, open aanvraag. `/paklijsten?tab=basis` stuurt door naar `/basisuitrusting`.
+- [x] Blokkeren en opheffen melden gelukt of mislukt, opheffen met "Ongedaan maken".
 
 ### A4: Beheerschermen, print, inloggen
 **Bestanden:** `src/admin/pages/{ServicePackages,CocktailMenu,Availability,ServiceSettings,PrintQuote,BaseKit}.tsx`, `components/{IngredientEditor,PackingTemplateEditor}.tsx`, `auth/{Login,IdleWarning}.tsx` (alleen opmaak).
-- [ ] Bestaande functies blijven: voorbeeldberekening met gasten en cocktails, sjabloon aanmaken, inactief zetten als iets in gebruik is, waarschuwing bij weggooien, uitgelicht/actief, ongedaan maken. Print opent in de geïnstalleerde app in hetzelfde venster, met "Terug".
-- [ ] Recepten en sjablonen als kaartrijen onder 1024 px. Schakelaars in tokenkleuren. Print past op 375 px en blijft wit op papier.
+- [x] Bestaande functies blijven: voorbeeldberekening met gasten en cocktails, sjabloon aanmaken, inactief zetten als iets in gebruik is, waarschuwing bij weggooien, uitgelicht/actief, ongedaan maken. Print opent in de geïnstalleerde app in hetzelfde venster, met "Terug".
+- [x] Recepten en sjablonen als kaartrijen onder 1024 px. Schakelaars in tokenkleuren. Print past op 375 px en blijft wit op papier.
 
 ### T2: Opruimen en documentatie
-- [ ] Ongebruikte bestanden weg die door deze ombouw overbodig zijn (`BlockedDates.tsx`, `MetricCard.tsx`, oude `components/`), uitzonderingenlijst in `check-tokens.mjs` leeg en verwijderd, `CLAUDE.md` §2, §3, §6, §7 bijgewerkt.
+- [x] Ongebruikte bestanden weg die door deze ombouw overbodig zijn: de elf doorverwijzingen en oude onderdelen in `src/admin/components/`, `lib/undo.ts`, vijf iconen en `STATUS_LABELS_SHORT`.
+- [x] Lijsten met nog niet omgebouwde bestanden weg voor tokens én ESLint; beide controles gelden voor elk bestand. Oude tokennamen weg uit `app.css` en de twee Tailwind-configuraties.
+- [x] `CLAUDE.md` §2, §6, §7, §8 bijgewerkt. §3 klopte nog.
+- [x] Offerte verstuurd vanuit "Nieuw" zet de aanvraag op "Offerte verstuurd". Cocktails zonder gevraagd aantal krijgen geen oordeel. Totalen van de offerte blijven op één regel. Een regel begint nergens meer met een punt (`ui/Facts.tsx`).
 
 ### C1: Onafhankelijke controle
 - [ ] Nieuwe subagent loopt alle eisen uit fase 4 na; bevindingen gaan terug naar bouwers tot de lijst leeg is.

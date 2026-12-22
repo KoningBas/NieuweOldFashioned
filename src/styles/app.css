@@ -37,28 +37,6 @@
   :root { --tabbar: 0px; }
 }
 
-/* ---- LEGACY ALIASES: read by the current screens and by the matching block in
-   tailwind.app.config.js. Delete both together (T2). */
-:root {
-  --c-bg: var(--c-surface);
-  --c-panel: var(--c-surface-elevated);
-  --c-panel-2: var(--c-surface-raised);
-  --c-ink-mute: var(--c-muted);
-  --c-accent: var(--c-gold);
-  --c-accent-2: var(--c-gold-light);
-  --c-nav: 16 13 11;
-  --c-line-strong: 61 51 41;
-  --shadow-panel-hover: inset 0 1px 0 rgb(255 244 226 / 0.06), 0 2px 4px rgb(0 0 0 / 0.5), 0 18px 36px -22px rgb(0 0 0 / 0.95);
-  --shadow-nav: 0 -10px 28px -18px rgb(0 0 0 / 0.9);
-}
-[data-theme='light'] {
-  --c-nav: 237 231 221;
-  --c-line-strong: 203 189 168;
-  --shadow-panel-hover: 0 2px 4px rgb(66 50 24 / 0.09), 0 16px 32px -20px rgb(66 50 24 / 0.34);
-  --shadow-nav: 0 -10px 28px -20px rgb(66 50 24 / 0.3);
-}
-/* ---- END LEGACY ALIASES */
-
 html {
   font-size: 100%;
   /* Keyboard focus never lands behind the tab bar. */

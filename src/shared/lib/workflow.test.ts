@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   allowedTransitions, attentionSignals, daysUntil, isArchived, isTransitionAllowed, isUpcoming, normalizeStatus,
+  quoteAdvances,
 } from './workflow';
 import { documentTotals, lineTotalIncl } from './money';
 
@@ -229,5 +230,23 @@ describe('documentTotals', () => {
 
   it('computes line totals in cents', () => {
     expect(lineTotalIncl({ quantity: 2.5, unit_price_incl: 3.333, vat_rate: 21 })).toBe(8.33);
+  });
+});
+
+describe('quoteAdvances', () => {
+  it.each(['new', 'reviewed', 'declined', 'cancelled'] as const)('sending a quote moves %s to quoted', (from) => {
+    expect(quoteAdvances(from, 'quoted')).toBe(true);
+  });
+
+  it.each(['quoted', 'booked', 'confirmed', 'completed', 'invoiced', 'paid'] as const)('sending a quote leaves %s alone', (from) => {
+    expect(quoteAdvances(from, 'quoted')).toBe(false);
+  });
+
+  it('an accepted quote books a request from any earlier step', () => {
+    expect((['new', 'reviewed', 'quoted', 'declined', 'cancelled'] as const).every((from) => quoteAdvances(from, 'booked'))).toBe(true);
+  });
+
+  it('an accepted quote never moves a job back to booked', () => {
+    expect((['booked', 'confirmed', 'completed', 'invoiced', 'paid'] as const).some((from) => quoteAdvances(from, 'booked'))).toBe(false);
   });
 });

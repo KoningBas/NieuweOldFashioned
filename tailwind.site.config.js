@@ -10,12 +10,6 @@ export default {
   ],
   theme: {
     extend: {
-      // ---- LEGACY ALIASES: old names for gold and gold-dark. T2 deletes these.
-      colors: {
-        primary: 'rgb(var(--c-gold) / <alpha-value>)',
-        'primary-dark': 'rgb(var(--c-gold-dark) / <alpha-value>)',
-      },
-      // ---- END LEGACY ALIASES
       fontFamily: {
         heading: ['"Bodoni Moda"', 'Georgia', 'serif'],
         body: ['"Cormorant Garamond"', 'Georgia', 'serif'],

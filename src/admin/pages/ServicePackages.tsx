@@ -14,6 +14,7 @@ import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { EmptyState } from '../ui/EmptyState';
 import { ErrorState } from '../ui/ErrorState';
+import { Facts } from '../ui/Facts';
 import { List, ListRow } from '../ui/List';
 import { NumberField } from '../ui/NumberField';
 import { SaveIndicator } from '../ui/SaveIndicator';
@@ -241,7 +242,10 @@ function PackageFacts({ pkg }: { pkg: Item }) {
   const perCocktail = pkg.price_unit === 'per_cocktail';
   return (
     <>
-      {formatEuro(pkg.price)} {perCocktail ? 'per cocktail' : 'per persoon'} · vanaf {formatNumber(pkg.min_quantity)} {perCocktail ? 'cocktails' : 'personen'}
+      <Facts items={[
+        `${formatEuro(pkg.price)} ${perCocktail ? 'per cocktail' : 'per persoon'}`,
+        `vanaf ${formatNumber(pkg.min_quantity)} ${perCocktail ? 'cocktails' : 'personen'}`,
+      ]} />
       <span className="block">
         {pkg.packingRows ? `Paklijst met ${pkg.packingRows} ${pkg.packingRows === 1 ? 'regel' : 'regels'}` : 'Nog geen paklijst'}
       </span>
