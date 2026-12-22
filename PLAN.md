@@ -15,13 +15,13 @@
 | Taak | Status |
 |---|---|
 | T1 Fundament: tokens, CSS-build, lint | klaar |
-| S1 Website: gedeelde componenten, homepage | bezig |
-| S2 Website: offerteaanvraag | open |
-| S3 Website: workshops, privacy, restfouten | open |
-| A1 App: basis, navigatie, installatie, Vandaag | bezig |
-| A2 App: aanvragen en detail | open |
-| A3 App: agenda en inpakken | open |
-| A4 App: beheerschermen, print, inloggen | open |
+| S1 Website: gedeelde componenten, homepage | klaar |
+| S2 Website: offerteaanvraag | klaar |
+| S3 Website: workshops, privacy, restfouten | klaar |
+| A1 App: basis, navigatie, installatie, Vandaag | klaar |
+| A2 App: aanvragen en detail | bezig |
+| A3 App: agenda en inpakken | bezig |
+| A4 App: beheerschermen, print, inloggen | bezig |
 | T2 Opruimen en documentatie | open |
 | C1 Onafhankelijke controle | open |
 
