@@ -18,12 +18,14 @@ interface Props {
    *  <Button type="submit" form={formId}>. */
   footer?: ReactNode;
   size?: 'md' | 'lg';
+  /** Fixed height on a phone, for content that grows and shrinks as you work. */
+  tall?: boolean;
 }
 
 /** Matches --duration-base: the content stays until the panel is out of view. */
 const CLOSE_MS = 200;
 
-export function Sheet({ open, title, onClose, onRequestClose, children, footer, size = 'md' }: Props) {
+export function Sheet({ open, title, onClose, onRequestClose, children, footer, size = 'md', tall = false }: Props) {
   const titleId = useId();
 
   function requestClose() {
@@ -50,7 +52,7 @@ export function Sheet({ open, title, onClose, onRequestClose, children, footer, 
     <dialog ref={ref} aria-labelledby={titleId} className="modal items-end md:items-stretch md:justify-end">
       {(open || closing) && (
         <div
-          className={`modal-panel modal-panel-sheet flex max-h-[90dvh] w-full flex-col rounded-t-card bg-surface-elevated shadow-pop md:max-h-none md:rounded-none md:border-l md:border-line ${
+          className={`modal-panel modal-panel-sheet flex max-h-[90dvh] ${tall ? 'h-[90dvh] md:h-auto' : ''} w-full flex-col rounded-t-card bg-surface-elevated shadow-pop md:max-h-none md:rounded-none md:border-l md:border-line ${
             size === 'lg' ? 'md:max-w-2xl' : 'md:max-w-md'
           }`}
         >

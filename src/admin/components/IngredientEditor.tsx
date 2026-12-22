@@ -1,175 +1,123 @@
-// Recipe rows behind a cocktail. The packing generator multiplies `amount` by
-// the planned number of cocktails and keeps the unit you typed here, so a
-// recipe in millilitres stays millilitres all the way to the crate.
-//
-// Rows write themselves back shortly after you stop typing, one row per write.
-// Deleting is immediate — the undo toast puts the row back by its own id rather
-// than holding a delete in limbo, so the table always matches the database.
+// The recipe of a cocktail. The packing list multiplies each amount by the
+// planned number of cocktails and keeps the unit: 45 ml for 200 cocktails is
+// 9000 ml.
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect } from 'react';
 import { supabase } from '../../shared/lib/supabase';
-import { SkeletonBlock } from './Skeleton';
-import { CELL_INPUT_CLS } from './Form';
-import { UndoToast } from './UndoToast';
-import { useRowSaver } from '../lib/saveState';
-import { useUndoable } from '../lib/undo';
-import { IconPlus, IconTrash } from './icons';
 import { CATEGORY_LABELS, CATEGORY_ORDER, PERISHABILITY_LABELS, PERISHABILITY_ORDER } from '../../shared/lib/packing';
-import type { CocktailIngredient, PackingCategory, Perishability } from '../../shared/types/db';
+import { formatNumber } from '../lib/numbers';
+import { unwrap, useLoad } from '../lib/useLoad';
+import { kindOf, useRows } from '../lib/useRows';
+import { Button } from '../ui/Button';
+import { EmptyState } from '../ui/EmptyState';
+import { ErrorState } from '../ui/ErrorState';
+import { List } from '../ui/List';
+import { NumberField } from '../ui/NumberField';
+import { SelectField } from '../ui/SelectField';
+import { SkeletonList } from '../ui/Skeleton';
+import { TextField } from '../ui/TextField';
+import { EditableRow } from './EditableRow';
+import { IconPlus } from './icons';
+import type { CocktailIngredient } from '../../shared/types/db';
 
-const AMOUNT_UNITS: CocktailIngredient['unit'][] = ['ml', 'cl', 'g', 'st'];
+/** Null while what is typed is not an amount. */
+type Row = Omit<CocktailIngredient, 'amount'> & { amount: number | null };
 
-export function IngredientEditor({ cocktailId }: { cocktailId: string }) {
-  const [rows, setRows] = useState<CocktailIngredient[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+const COLUMNS = ['name', 'amount', 'unit', 'category', 'perishability'] as const;
 
-  const rowsRef = useRef(rows);
-  rowsRef.current = rows;
+const UNITS: { value: CocktailIngredient['unit']; label: string }[] = [
+  { value: 'ml', label: 'ml' }, { value: 'cl', label: 'cl' }, { value: 'g', label: 'gram' }, { value: 'st', label: 'stuks' },
+];
+const CATEGORIES = CATEGORY_ORDER.map((c) => ({ value: c, label: CATEGORY_LABELS[c] }));
+const PERISHABILITIES = PERISHABILITY_ORDER.map((p) => ({ value: p, label: PERISHABILITY_LABELS[p] }));
 
-  const undo = useUndoable();
+interface Props {
+  cocktailId: string;
+  /** Tells the list behind this sheet how many ingredients there are now. */
+  onCount?: (count: number) => void;
+}
 
-  const saver = useRowSaver({
-    key: `ingredienten-${cocktailId}`,
-    save: async (id) => {
-      const row = rowsRef.current.find((r) => r.id === id);
-      if (!row) return null;
-      const { error: err } = await supabase.from('cocktail_ingredients').update({
-        name: row.name, amount: row.amount, unit: row.unit, category: row.category,
-        perishability: row.perishability,
-      }).eq('id', row.id);
-      return err ? `Opslaan mislukt: ${err.message}` : null;
-    },
+export function IngredientEditor({ cocktailId, onCount }: Props) {
+  const { data: rows, setData: setRows, error, loading, reload } = useLoad<Row[]>(async () =>
+    unwrap(await supabase.from('cocktail_ingredients').select('*').eq('cocktail_id', cocktailId).order('sort_order')) ?? [],
+  [cocktailId]);
+
+  const count = rows?.length;
+  useEffect(() => {
+    if (count !== undefined) onCount?.(count);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new count is news
+  }, [count]);
+
+  const edit = useRows<Row>({
+    key: `ingredienten-${cocktailId}`, table: 'cocktail_ingredients', rows: rows ?? [], setRows, columns: COLUMNS,
   });
 
-  useEffect(() => {
-    let alive = true;
-    supabase.from('cocktail_ingredients').select('*').eq('cocktail_id', cocktailId).order('sort_order')
-      .then(({ data, error: err }) => {
-        if (!alive) return;
-        if (err) setError('Ingrediënten niet beschikbaar. Voer migratie 0005_packing.sql uit.');
-        else setRows(data ?? []);
-        setLoading(false);
-      });
-    return () => { alive = false; };
-  }, [cocktailId]);
+  if (error && !rows) return <ErrorState title="Het recept laden lukt niet" onRetry={() => void reload()} busy={loading} />;
+  if (!rows) return <SkeletonList rows={5} />;
 
-  /** Edit locally and put the row in the queue; the saver decides when. */
-  function patch(id: string, values: Partial<CocktailIngredient>) {
-    setRows((prev) => prev.map((r) => (r.id === id ? { ...r, ...values } : r)));
-    saver.touch(id);
-  }
-
-  async function addRow() {
-    const sort = rows.length ? Math.max(...rows.map((r) => r.sort_order)) + 1 : 0;
-    const { data, error: err } = await supabase.from('cocktail_ingredients').insert({
-      cocktail_id: cocktailId, name: '', amount: 0, unit: 'ml',
-      category: 'sterke_drank', perishability: 'houdbaar', sort_order: sort,
-    }).select().single();
-    if (err || !data) { setError(`Toevoegen mislukt: ${err?.message ?? 'onbekende fout'}`); return; }
-    setRows((prev) => [...prev, data]);
-  }
-
-  async function removeRow(row: CocktailIngredient) {
-    saver.forget(row.id);
-    setRows((prev) => prev.filter((r) => r.id !== row.id));
-
-    const { error: err } = await supabase.from('cocktail_ingredients').delete().eq('id', row.id);
-    if (err) {
-      setError(`Verwijderen mislukt: ${err.message}`);
-      setRows((prev) => [...prev, row].sort((a, b) => a.sort_order - b.sort_order));
-      return;
-    }
-
-    undo.offer(`${row.name || 'Ingrediënt'} verwijderd`, async () => {
-      const { data, error: backErr } = await supabase.from('cocktail_ingredients').insert(row).select().single();
-      if (backErr || !data) { setError(`Terugzetten mislukt: ${backErr?.message ?? 'onbekende fout'}`); return; }
-      setRows((prev) => [...prev, data].sort((a, b) => a.sort_order - b.sort_order));
-    });
-  }
-
-  if (loading) return <SkeletonBlock className="h-24" />;
-  if (error && rows.length === 0) {
-    return <p role="alert" className="rounded-lg border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">{error}</p>;
-  }
+  const addButton = (
+    <Button
+      icon={IconPlus}
+      busy={edit.adding}
+      onClick={() => void edit.add(
+        { cocktail_id: cocktailId, name: '', amount: 0, unit: 'ml', category: 'sterke_drank', perishability: 'houdbaar' },
+        { amount: null },
+      )}
+    >
+      Ingrediënt toevoegen
+    </Button>
+  );
 
   return (
-    <div className="flex flex-col gap-3">
-      <p className="max-w-prose text-sm text-muted">
-        Hoeveelheid per cocktail. Inkooplijst en paklijst rekenen hiermee door in dezelfde eenheid:
-        45 ml maal 200 cocktails wordt 9000 ml.
+    <div ref={edit.listRef} className="flex flex-col items-start gap-4">
+      <p className="max-w-prose text-body text-prose">
+        Vul in wat er in één cocktail gaat. De inkooplijst en de paklijst rekenen dat om naar het aantal cocktails van de klus.
       </p>
-
       {rows.length === 0 ? (
-        <p className="text-sm text-muted">Nog geen ingrediënten. Zonder recept telt deze cocktail niet mee in de paklijst.</p>
-      ) : (
-        <div className="overflow-x-auto rounded-lg border border-line">
-          <table className="w-full min-w-[40rem] border-collapse text-left">
-            <thead>
-              <tr className="border-b border-line-strong text-xs uppercase tracking-wider text-muted">
-                <th className="px-3 py-2.5 font-medium">Ingrediënt</th>
-                <th className="w-24 px-2 py-2.5 text-right font-medium">Per stuk</th>
-                <th className="w-20 px-2 py-2.5 font-medium">Eenheid</th>
-                <th className="w-48 px-2 py-2.5 font-medium">Categorie</th>
-                <th className="w-40 px-2 py-2.5 font-medium">Houdbaarheid</th>
-                <th className="w-12 px-2 py-2.5"><span className="sr-only">Verwijderen</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.id} className="border-b border-line last:border-b-0">
-                  <td className="px-2 py-1">
-                    <input aria-label="Naam" value={row.name} onChange={(e) => patch(row.id, { name: e.target.value })} className={CELL_INPUT_CLS} placeholder="Bourbon" />
-                  </td>
-                  <td className="px-2 py-1">
-                    <input aria-label="Hoeveelheid per cocktail" type="number" step="0.01" inputMode="decimal" value={row.amount} onChange={(e) => patch(row.id, { amount: Number(e.target.value) })} className={`${CELL_INPUT_CLS} text-right`} />
-                  </td>
-                  <td className="px-2 py-1">
-                    <select aria-label="Eenheid" value={row.unit} onChange={(e) => patch(row.id, { unit: e.target.value as CocktailIngredient['unit'] })} className={CELL_INPUT_CLS}>
-                      {AMOUNT_UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
-                    </select>
-                  </td>
-                  <td className="px-2 py-1">
-                    <select aria-label="Categorie" value={row.category} onChange={(e) => patch(row.id, { category: e.target.value as PackingCategory })} className={CELL_INPUT_CLS}>
-                      {CATEGORY_ORDER.map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>)}
-                    </select>
-                  </td>
-                  <td className="px-2 py-1">
-                    <select aria-label="Houdbaarheid" value={row.perishability} onChange={(e) => patch(row.id, { perishability: e.target.value as Perishability })} className={CELL_INPUT_CLS}>
-                      {PERISHABILITY_ORDER.map((p) => <option key={p} value={p}>{PERISHABILITY_LABELS[p]}</option>)}
-                    </select>
-                  </td>
-                  <td className="px-2 py-1 text-center">
-                    <button
-                      type="button"
-                      onClick={() => removeRow(row)}
-                      aria-label={`Verwijder ${row.name || 'ingrediënt'}`}
-                      className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted transition-colors duration-150 hover:bg-danger/10 hover:text-danger focus-visible:outline focus-visible:outline-2 focus-visible:outline-danger focus-visible:outline-offset-2"
-                    >
-                      <IconTrash size={16} />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="w-full">
+          <EmptyState title="Nog geen ingrediënten" action={addButton}>
+            Zonder recept telt deze cocktail niet mee in de paklijst.
+          </EmptyState>
         </div>
+      ) : (
+        <>
+          <div className="w-full">
+            <List label="Ingrediënten">
+              {rows.map((row) => {
+                const fresh = edit.isFresh(row.id);
+                return (
+                  <EditableRow
+                    key={row.id}
+                    name={row.name}
+                    unnamed="Ingrediënt zonder naam"
+                    meta={kindOf(row)}
+                    amount={row.amount === null ? '' : `${formatNumber(row.amount)} ${row.unit}`}
+                    basis="per cocktail"
+                    problem={row.amount || fresh ? undefined : 'Hoeveelheid ontbreekt'}
+                    open={edit.isOpen(row.id)}
+                    onToggle={(open) => edit.toggle(row.id, open)}
+                    onRemove={() => void edit.remove(row)}
+                    fresh={fresh}
+                  >
+                    <TextField
+                      label="Naam" autoComplete="off" className="sm:col-span-2"
+                      value={row.name} onChange={(name) => edit.patch(row.id, { name })}
+                    />
+                    <NumberField
+                      label={`Hoeveelheid per cocktail (${row.unit})`} decimals={2} min={0.01} autosaved showErrors={!fresh}
+                      value={row.amount} onChange={(amount) => edit.patch(row.id, { amount })}
+                    />
+                    <SelectField label="Eenheid" options={UNITS} value={row.unit} onChange={(unit) => edit.patch(row.id, { unit })} />
+                    <SelectField label="Categorie" options={CATEGORIES} value={row.category} onChange={(category) => edit.patch(row.id, { category })} />
+                    <SelectField label="Houdbaarheid" options={PERISHABILITIES} value={row.perishability} onChange={(perishability) => edit.patch(row.id, { perishability })} />
+                  </EditableRow>
+                );
+              })}
+            </List>
+          </div>
+          {addButton}
+        </>
       )}
-
-      {(error || saver.error) && <p role="alert" className="text-sm text-danger">{saver.error ?? error}</p>}
-
-      <div>
-        <button
-          type="button"
-          onClick={addRow}
-          className="inline-flex h-11 items-center gap-2 rounded-lg border border-line-strong px-4 text-[0.9375rem] text-white/85 transition-colors duration-200 hover:border-white/30 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2"
-        >
-          <IconPlus size={16} aria-hidden="true" />
-          Ingrediënt toevoegen
-        </button>
-      </div>
-
-      <UndoToast pending={undo.pending} onUndo={() => { void undo.run(); }} onDismiss={undo.dismiss} />
     </div>
   );
 }

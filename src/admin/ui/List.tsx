@@ -48,7 +48,7 @@ export function ListRow({ title, meta, leading, leadingAt = 'middle', trailing, 
           <div className="min-w-36 flex-1 break-words">
             <div className="text-body font-medium text-ink">
               {to ? <Link to={to} className={COVER}>{title}</Link>
-                : onClick ? <button type="button" onClick={onClick} className={COVER}>{title}</button>
+                : onClick ? <button type="button" onClick={onClick} className={`max-w-full break-words ${COVER}`}>{title}</button>
                 : title}
             </div>
             {meta && <div className="text-small text-muted">{meta}</div>}
