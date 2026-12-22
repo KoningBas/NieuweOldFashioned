@@ -1,74 +1,71 @@
-import { BrowserRouter, Navigate, Routes, Route } from 'react-router-dom';
-import { AuthProvider, useAuth } from './auth/AuthProvider';
-import { Login } from './auth/Login';
-import { Overview } from './pages/Overview';
-import { Requests } from './pages/Requests';
-import { RequestDetail } from './pages/RequestDetail';
+import { useCallback, useState } from 'react';
+import { BrowserRouter, Navigate, Routes, Route, useSearchParams } from 'react-router-dom';
+import { AuthProvider } from './auth/AuthProvider';
+import { AppShell } from './layout/AppShell';
+import { ErrorBoundary } from './layout/ErrorBoundary';
+import { Gate } from './layout/Gate';
 import { Agenda } from './pages/Agenda';
+import { Availability } from './pages/Availability';
+import { BaseKit } from './pages/BaseKit';
+import { CocktailMenu } from './pages/CocktailMenu';
+import { Manage } from './pages/Manage';
+import { NotFound } from './pages/NotFound';
 import { PackingLists } from './pages/PackingLists';
 import { PrintQuote } from './pages/PrintQuote';
+import { RequestDetail } from './pages/RequestDetail';
+import { Requests } from './pages/Requests';
 import { ServicePackages } from './pages/ServicePackages';
-import { CocktailMenu } from './pages/CocktailMenu';
-import { Availability } from './pages/Availability';
 import { ServiceSettings } from './pages/ServiceSettings';
+import { Today } from './pages/Today';
+import { FloatHost } from './ui/FloatHost';
+import { ToastProvider } from './ui/Toast';
 
-function Gate() {
-  const { status, signOut } = useAuth();
-
-  if (status === 'loading') {
-    return (
-      <div className="flex min-h-screen items-center justify-center px-6">
-        <span className="h-6 w-6 animate-spin rounded-full border-2 border-line-strong border-t-gold motion-reduce:animate-none" role="status" aria-label="Laden" />
-      </div>
-    );
-  }
-  if (status === 'signed-out') {
-    return <Login />;
-  }
-  if (status === 'unauthorized') {
-    return (
-      <div className="flex min-h-screen items-center justify-center px-6 py-12">
-        <div className="flex w-full max-w-sm flex-col items-center gap-6 rounded-2xl border border-line bg-surface-elevated p-8 text-center shadow-pop">
-          <p className="text-[0.9375rem] leading-relaxed text-muted">Je bent ingelogd, maar je bent niet geautoriseerd als beheerder.</p>
-          <button
-            onClick={() => signOut()}
-            className="h-11 rounded-lg border border-line-strong px-6 text-[0.9375rem] text-white transition-colors duration-200 hover:border-gold/50 hover:text-gold-light focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2"
-          >
-            Uitloggen
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <BrowserRouter basename="/admin">
-      <Routes>
-        <Route path="/" element={<Overview />} />
-        <Route path="/aanvragen" element={<Requests />} />
-        <Route path="/aanvragen/:id" element={<RequestDetail />} />
-        {/* Old bookmarks keep working */}
-        <Route path="/quotes" element={<Navigate to="/aanvragen" replace />} />
-        <Route path="/agenda" element={<Agenda />} />
-        <Route path="/paklijsten" element={<PackingLists />} />
-        {/* Invoicing happens outside this panel; old bookmarks land on the list */}
-        <Route path="/facturen" element={<Navigate to="/aanvragen" replace />} />
-        <Route path="/print/offerte/:id" element={<PrintQuote />} />
-        <Route path="/packages" element={<ServicePackages />} />
-        <Route path="/cocktails" element={<CocktailMenu />} />
-        <Route path="/openingstijden" element={<Availability />} />
-        {/* Blocking dates now happens inside the agenda */}
-        <Route path="/blocked-dates" element={<Navigate to="/agenda" replace />} />
-        <Route path="/settings" element={<ServiceSettings />} />
-      </Routes>
-    </BrowserRouter>
-  );
+/** The base kit used to be a tab here; it has its own screen now. */
+function Packing() {
+  const [params] = useSearchParams();
+  return params.get('tab') === 'basis' ? <Navigate to="/basisuitrusting" replace /> : <PackingLists />;
 }
 
 export function App() {
+  // A new key starts AuthProvider over, which is the only way to have it look
+  // at the session again.
+  const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
+
   return (
-    <AuthProvider>
-      <Gate />
-    </AuthProvider>
+    <ErrorBoundary fullPage>
+      <AuthProvider key={attempt}>
+        <Gate onRetry={retry}>
+          <FloatHost>
+            <ToastProvider>
+              <BrowserRouter basename="/admin">
+                <Routes>
+                  <Route element={<AppShell />}>
+                    <Route path="/" element={<Today />} />
+                    <Route path="/aanvragen" element={<Requests />} />
+                    <Route path="/aanvragen/:id" element={<RequestDetail />} />
+                    <Route path="/agenda" element={<Agenda />} />
+                    <Route path="/paklijsten" element={<Packing />} />
+                    <Route path="/beheer" element={<Manage />} />
+                    <Route path="/packages" element={<ServicePackages />} />
+                    <Route path="/cocktails" element={<CocktailMenu />} />
+                    <Route path="/basisuitrusting" element={<BaseKit />} />
+                    <Route path="/openingstijden" element={<Availability />} />
+                    <Route path="/settings" element={<ServiceSettings />} />
+                    <Route path="*" element={<NotFound />} />
+                  </Route>
+                  <Route path="/print/offerte/:id" element={<PrintQuote />} />
+                  {/* Old bookmarks. Invoicing left this app; blocking a day
+                      happens in the agenda. */}
+                  <Route path="/quotes" element={<Navigate to="/aanvragen" replace />} />
+                  <Route path="/facturen" element={<Navigate to="/aanvragen" replace />} />
+                  <Route path="/blocked-dates" element={<Navigate to="/agenda" replace />} />
+                </Routes>
+              </BrowserRouter>
+            </ToastProvider>
+          </FloatHost>
+        </Gate>
+      </AuthProvider>
+    </ErrorBoundary>
   );
 }

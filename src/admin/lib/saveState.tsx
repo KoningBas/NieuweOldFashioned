@@ -179,6 +179,9 @@ export function useAutosave<T>({ key, value, save, enabled = true, delay = 800 }
   const mounted = useRef(true);
 
   const announce = useCallback((next: SaveStatus, message: string | null = null) => {
+    // The fade of an earlier 'saved' must not wipe out what happened since,
+    // a failed write above all.
+    if (settle.current) { clearTimeout(settle.current); settle.current = null; }
     if (mounted.current) {
       setStatus(next);
       setError(message);
@@ -199,7 +202,6 @@ export function useAutosave<T>({ key, value, save, enabled = true, delay = 800 }
       if (message) { announce('error', message); return; }
       baseline.current = snapshot;
       announce('saved');
-      if (settle.current) clearTimeout(settle.current);
       settle.current = window.setTimeout(() => announce('idle'), 2500);
     })();
 
@@ -266,6 +268,9 @@ export function useRowSaver({ key, save, delay = 800 }: RowSaverOptions) {
   const mounted = useRef(true);
 
   const announce = useCallback((next: SaveStatus, message: string | null = null) => {
+    // The fade of an earlier 'saved' must not wipe out what happened since,
+    // a failed write above all.
+    if (settle.current) { clearTimeout(settle.current); settle.current = null; }
     if (mounted.current) {
       setStatus(next);
       setError(message);
@@ -282,11 +287,12 @@ export function useRowSaver({ key, save, delay = 800 }: RowSaverOptions) {
     announce('saving');
 
     const results = await Promise.all(ids.map((id) => saveRef.current(id)));
+    // What failed goes back in the queue, or 'try again' would have nothing to do.
+    ids.forEach((id, i) => { if (results[i]) queue.current.add(id); });
     const failure = results.find((r): r is string => Boolean(r));
     if (failure) { announce('error', failure); return; }
 
     announce('saved');
-    if (settle.current) clearTimeout(settle.current);
     settle.current = window.setTimeout(() => announce('idle'), 2500);
   }, [announce]);
 

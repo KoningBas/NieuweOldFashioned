@@ -69,22 +69,15 @@ export function Login() {
         <form
           onSubmit={handleSubmit}
           noValidate
-          className="relative overflow-hidden rounded-2xl border border-line bg-surface-elevated p-7 shadow-pop sm:p-8"
+          className="rounded-2xl border border-line bg-surface-elevated p-7 shadow-pop sm:p-8"
         >
-          {/* A single gold filament along the top edge: the one decoration on
-              the screen, and the same accent the public site opens with. */}
-          <span
-            aria-hidden="true"
-            className="absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-gold to-transparent"
-          />
-
           <header className="mb-8 text-center">
             {/* The one screen where the display face carries the brand rather
                 than labelling a task, so it keeps Bodoni. */}
             <h1 className="font-heading text-[1.625rem] leading-tight tracking-[0.01em] text-white">
               The Old Fashioned
             </h1>
-            <p className="mt-2 text-[0.8125rem] uppercase tracking-[0.18em] text-muted">Beheer</p>
+            <p className="mt-1 text-body text-muted">Beheer</p>
           </header>
 
           <div className="flex flex-col gap-5">

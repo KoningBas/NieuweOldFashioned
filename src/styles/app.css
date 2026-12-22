@@ -4,18 +4,37 @@
 @tailwind base;
 @tailwind components;
 
-:root {
-  /* Ambient warmth so the empty half of a short screen still has a floor. */
-  --ambient:
-    radial-gradient(72rem 36rem at 34% -14%, rgb(200 146 42 / 0.10), transparent 62%),
-    radial-gradient(54rem 32rem at 98% 2%, rgb(200 146 42 / 0.06), transparent 58%);
-  color-scheme: dark;
+/* The app carries its own fonts so it can open without a connection. */
+@font-face {
+  font-family: Inter;
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2-variations');
 }
-[data-theme='light'] {
-  --ambient:
-    radial-gradient(72rem 36rem at 34% -14%, rgb(200 146 42 / 0.15), transparent 62%),
-    radial-gradient(54rem 32rem at 98% 2%, rgb(200 146 42 / 0.09), transparent 58%);
-  color-scheme: light;
+@font-face {
+  font-family: 'Bodoni Moda';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url('@fontsource/bodoni-moda/files/bodoni-moda-latin-500-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Bodoni Moda';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url('@fontsource/bodoni-moda/files/bodoni-moda-latin-600-normal.woff2') format('woff2');
+}
+
+:root {
+  color-scheme: dark;
+  /* Height the phone tab bar takes from the bottom of the window. */
+  --tabbar: calc(3.5rem + env(safe-area-inset-bottom));
+}
+[data-theme='light'] { color-scheme: light; }
+@media (min-width: 768px) {
+  :root { --tabbar: 0px; }
 }
 
 /* ---- LEGACY ALIASES: read by the current screens and by the matching block in
@@ -40,50 +59,94 @@
 }
 /* ---- END LEGACY ALIASES */
 
-html { font-size: 100%; }
+html {
+  font-size: 100%;
+  /* Keyboard focus never lands behind the tab bar. */
+  scroll-padding: 1rem 0 calc(var(--tabbar) + 1rem);
+}
 body {
   font-family: Inter, system-ui, sans-serif;
   background-color: rgb(var(--c-surface));
-  background-image: var(--ambient);
-  /* Fixed, so the glow belongs to the window rather than to the top of a
-     long page that scrolls away from it. */
-  background-attachment: fixed;
-  background-repeat: no-repeat;
   color: rgb(var(--c-ink));
   margin: 0;
-  /* Admin is full of amounts and counts; keep digits aligned everywhere. */
+  /* The app is full of amounts and counts; keep digits aligned everywhere. */
   font-variant-numeric: tabular-nums;
 }
 
-/* The save bar follows the page down. On phones it has to clear the tab bar
-   and the gesture area; from md up that bar is gone. Kept in CSS because
-   env() inside a Tailwind arbitrary value is not worth the gamble. */
-.save-bar {
-  position: sticky;
-  bottom: calc(3.5rem + env(safe-area-inset-bottom) + 0.5rem);
-  z-index: 30;
-}
-@media (min-width: 768px) {
-  .save-bar { bottom: 1rem; }
+@layer base {
+  :focus-visible {
+    outline: 2px solid rgb(var(--c-gold-light));
+    outline-offset: 2px;
+  }
 }
 
-/* Backdrop for the confirm dialog; ::backdrop cannot be reached from a
-   Tailwind class. */
+/* ::backdrop cannot be reached from a Tailwind class. */
 dialog::backdrop { background: rgb(0 0 0 / 0.6); }
 
-/* Undo toast: clears the tab bar the same way the save bar does, and stays
-   out of the way of the save button on the right. */
-.undo-toast {
-  position: fixed;
-  left: 1rem;
-  right: 1rem;
-  bottom: calc(3.5rem + env(safe-area-inset-bottom) + 0.5rem);
-  z-index: 45;
-  display: flex;
-  justify-content: center;
-}
-@media (min-width: 768px) {
-  .undo-toast { left: 16rem; right: auto; bottom: 1rem; justify-content: flex-start; }
+@layer components {
+  /* A modal fills the window and stays transparent; its panel is a child. That
+     way a toast inside the dialog is placed against the window, and a click on
+     the dialog itself is a click beside the panel. */
+  .modal {
+    position: fixed;
+    inset: 0;
+    display: none;
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    background: transparent;
+    color: rgb(var(--c-ink));
+    overflow: hidden;
+    transition: display var(--duration-base) allow-discrete, overlay var(--duration-base) allow-discrete;
+  }
+  .modal[open] { display: flex; }
+  .modal::backdrop { opacity: 0; transition: opacity var(--duration-base) var(--ease-out); }
+  .modal[open]::backdrop { opacity: 1; }
+
+  .modal-panel {
+    opacity: 0;
+    transition: transform var(--duration-base) var(--ease-out), opacity var(--duration-base) var(--ease-out);
+  }
+  .modal-panel-sheet { opacity: 1; transform: translateY(100%); }
+  .modal[open] .modal-panel { opacity: 1; transform: none; transition-duration: var(--duration-slow); }
+  @media (min-width: 768px) {
+    .modal-panel-sheet { transform: translateX(100%); }
+  }
+  @starting-style {
+    .modal[open]::backdrop { opacity: 0; }
+    .modal[open] .modal-panel { opacity: 0; }
+    .modal[open] .modal-panel-sheet { opacity: 1; transform: translateY(100%); }
+    @media (min-width: 768px) {
+      .modal[open] .modal-panel-sheet { transform: translateX(100%); }
+    }
+  }
+  html:has(.modal[open]) { overflow: hidden; }
+
+  /* Where toasts and the save indicator float: above the tab bar on a phone,
+     bottom right from 768. Inside a dialog they keep clear of the panel. */
+  .float-host {
+    position: fixed;
+    left: 1rem;
+    right: 1rem;
+    bottom: calc(var(--tabbar) + 0.75rem);
+    z-index: 45;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    pointer-events: none;
+  }
+  .float-host > * { pointer-events: auto; }
+  .modal > .float-host { top: calc(env(safe-area-inset-top) + 0.5rem); bottom: auto; }
+  @media (min-width: 768px) {
+    .float-host { left: auto; right: 2rem; bottom: 1.5rem; align-items: flex-end; }
+    .modal > .float-host { top: auto; bottom: 1.5rem; left: 2rem; right: auto; align-items: flex-start; }
+  }
+  @media print {
+    .float-host { display: none; }
+  }
 }
 
 @tailwind utilities;

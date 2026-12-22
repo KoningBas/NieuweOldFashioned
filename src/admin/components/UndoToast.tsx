@@ -1,7 +1,9 @@
-// Sits above the phone tab bar and never takes focus: you should be able to
-// carry on deleting rows while it is up.
+// TO BE REMOVED (T2): screens move to useToast().undo one task at a time.
 
 import type { Undoable } from '../lib/undo';
+import { Button } from '../ui/Button';
+import { Floating } from '../ui/FloatHost';
+import { IconButton } from '../ui/IconButton';
 import { IconX } from './icons';
 
 interface Props {
@@ -11,28 +13,17 @@ interface Props {
 }
 
 export function UndoToast({ pending, onUndo, onDismiss }: Props) {
-  if (!pending) return null;
-
   return (
-    <div className="undo-toast" role="status" aria-live="polite">
-      <div className="flex items-center gap-3 rounded-xl border border-line-strong bg-surface-raised px-4 py-3 shadow-[0_16px_40px_-16px_rgb(0_0_0/0.7)]">
-        <span className="text-[0.9375rem] text-white/85">{pending.label}</span>
-        <button
-          type="button"
-          onClick={onUndo}
-          className="h-9 rounded-lg px-3 text-[0.9375rem] font-medium text-gold-light transition-colors duration-150 hover:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2"
-        >
-          Ongedaan maken
-        </button>
-        <button
-          type="button"
-          onClick={onDismiss}
-          aria-label="Melding sluiten"
-          className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted transition-colors duration-150 hover:bg-white/5 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:outline-offset-2"
-        >
-          <IconX size={16} />
-        </button>
+    <Floating>
+      <div role="status" className="order-1">
+        {pending && (
+          <div className="flex items-center gap-1 rounded-field border border-line bg-surface-raised py-0.5 pl-4 pr-1 text-body text-ink shadow-pop">
+            {pending.label}
+            <Button variant="quiet" className="ml-2" onClick={onUndo}>Ongedaan maken</Button>
+            <IconButton label="Melding sluiten" icon={IconX} onClick={onDismiss} />
+          </div>
+        )}
       </div>
-    </div>
+    </Floating>
   );
 }

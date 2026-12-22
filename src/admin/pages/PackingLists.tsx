@@ -1,11 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { supabase } from '../../shared/lib/supabase';
 import { AdminLayout } from '../layout/AdminLayout';
-import { PackingTemplateEditor } from '../components/PackingTemplateEditor';
 import { SkeletonRows } from '../components/Skeleton';
-import { SaveBar } from '../components/SaveBar';
-import { SaveStatusProvider } from '../lib/saveState';
 import { generatePackingList } from '../lib/generatePacking';
 import { IconChecklist, IconChevronRight } from '../components/icons';
 import { EmptyState } from '../components/EmptyState';
@@ -20,12 +17,6 @@ interface JobRow {
   checked: number;
 }
 
-type PaneId = 'klussen' | 'basis';
-const PANES: { id: PaneId; label: string }[] = [
-  { id: 'klussen', label: 'Klussen' },
-  { id: 'basis', label: 'Basisuitrusting' },
-];
-
 /** Upcoming jobs with the state of their packing list. Built for the phone
  *  first — this is the screen you open next to the van. */
 export function PackingLists() {
@@ -34,9 +25,6 @@ export function PackingLists() {
   const [unavailable, setUnavailable] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [searchParams, setSearchParams] = useSearchParams();
-  const rawPane = searchParams.get('tab');
-  const pane: PaneId = (PANES.some((p) => p.id === rawPane) ? rawPane : 'klussen') as PaneId;
 
   useEffect(() => {
     let alive = true;
@@ -107,34 +95,8 @@ export function PackingLists() {
   }
 
   return (
-    <AdminLayout title="Paklijsten">
-      <div role="tablist" aria-label="Paklijstweergave" className="mb-6 flex gap-1 border-b border-line-strong">
-        {PANES.map((p) => {
-          const active = pane === p.id;
-          return (
-            <button
-              key={p.id}
-              role="tab"
-              aria-selected={active}
-              onClick={() => setSearchParams(p.id === 'klussen' ? {} : { tab: p.id }, { replace: true })}
-              className={`relative -mb-px h-12 shrink-0 px-4 text-[0.9375rem] transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold-light focus-visible:-outline-offset-2 ${
-                active ? 'border-b-2 border-gold text-gold-light' : 'border-b-2 border-transparent text-muted hover:text-white'
-              }`}
-            >
-              {p.label}
-            </button>
-          );
-        })}
-      </div>
-
-      {pane === 'basis' ? (
-        <SaveStatusProvider>
-          <section aria-label="Basisuitrusting" className="rounded-xl border border-line bg-surface-elevated shadow-panel p-5 sm:p-6">
-            <PackingTemplateEditor packageId={null} packageName="Basisuitrusting op locatie" />
-          </section>
-          <SaveBar />
-        </SaveStatusProvider>
-      ) : loading ? (
+    <AdminLayout title="Inpakken">
+      {loading ? (
         <SkeletonRows rows={3} height="h-20" />
       ) : unavailable ? (
         <p role="alert" className="rounded-lg border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">

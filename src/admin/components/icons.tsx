@@ -1,5 +1,5 @@
 // Single stroke-icon set for the whole admin (lucide-style, 24px grid).
-// One family, one stroke width — no emoji, no mixed styles.
+// One family, one stroke width — no mixed styles.
 
 import type { SVGProps } from 'react';
 
@@ -102,4 +102,28 @@ export const IconEye = (p: P) => (
 );
 export const IconEyeOff = (p: P) => (
   <Icon {...p}><path d="M10.6 5.1A9.9 9.9 0 0 1 12 5c6.4 0 10 7 10 7a17.9 17.9 0 0 1-3.1 4.1" /><path d="M6.6 6.6A17.7 17.7 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6" /><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" /><line x1="3" y1="3" x2="21" y2="21" /></Icon>
+);
+export const IconSliders = (p: P) => (
+  <Icon {...p}><path d="M4 6h8" /><path d="M18 6h2" /><circle cx="15" cy="6" r="3" /><path d="M4 18h2" /><path d="M12 18h8" /><circle cx="9" cy="18" r="3" /><path d="M4 12h16" /></Icon>
+);
+export const IconCrate = (p: P) => (
+  <Icon {...p}><path d="M3 9h18l-1.5 11h-15Z" /><path d="M8 9V6a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v3" /><path d="M9.5 13v3" /><path d="M14.5 13v3" /></Icon>
+);
+export const IconOffline = (p: P) => (
+  <Icon {...p}><path d="M2 2l20 20" /><path d="M8.5 16.4a5 5 0 0 1 7 0" /><path d="M5 12.9a10 10 0 0 1 5.2-2.7" /><path d="M19 12.9a10 10 0 0 0-2-1.5" /><path d="M2 8.8a15 15 0 0 1 4.2-2.6" /><path d="M22 8.8a15 15 0 0 0-11.3-3.8" /><path d="M12 20h.01" /></Icon>
+);
+export const IconInstall = (p: P) => (
+  <Icon {...p}><rect x="6" y="2" width="12" height="20" rx="2" /><path d="M12 7v7" /><path d="m9 11 3 3 3-3" /></Icon>
+);
+export const IconShare = (p: P) => (
+  <Icon {...p}><path d="M8 9H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-2" /><path d="M12 14V3" /><path d="m8 6 4-4 4 4" /></Icon>
+);
+export const IconAlert = (p: P) => (
+  <Icon {...p}><circle cx="12" cy="12" r="10" /><path d="M12 7v6" /><path d="M12 16.5h.01" /></Icon>
+);
+export const IconMore = (p: P) => (
+  <Icon {...p}><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></Icon>
+);
+export const IconChevronDown = (p: P) => (
+  <Icon {...p}><polyline points="6 9 12 15 18 9" /></Icon>
 );
